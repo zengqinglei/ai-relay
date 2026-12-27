@@ -73,6 +73,9 @@ def check_response(action, status):
     # Only emit known categories. Exception messages and request data may contain secrets.
     logs = run("docker", "logs", "--tail", "200", "ai-relay")
     diagnostic = (logs.stdout + logs.stderr).lower()
+    if ("encryptionoptions.getkeybytes" in diagnostic and
+            "encryption key must be either a base64-encoded 32-byte key" in diagnostic):
+        print("HTTP diagnostic: encryption configuration rejected by key format validation")
     for category in ("authentication failed", "unable to resolve service", "idistributedlock",
                      "invalidoperationexception", "nullable object", "argumentexception",
                      "nullreferenceexception", "notimplementedexception", "invalidcastexception",
