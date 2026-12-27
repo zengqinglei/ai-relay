@@ -14,6 +14,7 @@ using AiRelay.Domain;
 using AiRelay.Domain.Auth.Options;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.Json;
+using AiRelay.Domain.Shared.Security.Aes.Options;
 using AiRelay.Domain.UsageRecords.Options;
 using AiRelay.Domain.Users.Options;
 using AiRelay.Infrastructure;
@@ -26,6 +27,8 @@ using Leistd.Tracing.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using OpenIddict.Validation.AspNetCore;
 using Serilog;
@@ -294,6 +297,22 @@ try
     {
         var db = scope.ServiceProvider.GetRequiredService<AiRelayDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+        if (!app.Environment.IsDevelopment())
+        {
+            var encryption = scope.ServiceProvider.GetRequiredService<IOptions<EncryptionOptions>>().Value;
+            var defaults = ((IConfigurationRoot)app.Configuration).Providers.OfType<JsonConfigurationProvider>()
+                .FirstOrDefault(p => p.Source.Path == "appsettings.json");
+            string? baseKey = null;
+            defaults?.TryGet("Encryption:Key", out baseKey);
+            if (encryption.UsesDefaultKey(baseKey))
+            {
+                logger.LogWarning(
+                    "Using the base or fallback encryption key. Set Encryption__Key for this deployment. " +
+                    "To rotate existing API keys, back up the database, stop all instances, set the new Encryption__Key " +
+                    "and the original Encryption__PreviousKey, then restart, verify and remove Encryption__PreviousKey.");
+            }
+        }
 
         if (db.Database.IsRelational())
         {

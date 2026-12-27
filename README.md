@@ -105,6 +105,7 @@ Docker Compose 是**首选部署方式**，自动配置数据库、Redis 和应�
    ```
 
    **必须修改的配置项**：
+   - `ENCRYPTION_KEY`：启动 Compose 前在部署环境中设置。新部署请[生成并保存密钥](#api-key-加密密钥)，已有数据库请先确认原密钥或按下文轮换。
    - `DefaultAdmin__Password`：管理员密码
    - `Jwt__SecretKey`：JWT 密钥（至少 32 字符）
    - `ConnectionStrings__Default`：PostgreSQL 连接字符串
@@ -130,12 +131,15 @@ Docker Compose 是**首选部署方式**，自动配置数据库、Redis 和应�
 
 ### 🐋 Docker 部署
 
+先通过密钥管理器向当前环境注入 `Encryption__Key`，再将其传入容器。
+
 ```bash
 docker run -d \
   --name ai-relay \
   -p 8080:8080 \
   -e TZ=Asia/Shanghai \
   -e ASPNETCORE_ENVIRONMENT=Production \
+  -e Encryption__Key \
   -e ConnectionStrings__Default="Host=your-db-host;Database=AiRelay;Username=postgres;Password=YourPassword;GSS Encryption Mode=Disable" \
   -e ConnectionStrings__Redis="your-redis-host:6379,password=YourRedisPassword" \
   -e DefaultAdmin__Password="YourAdminPassword" \
@@ -323,11 +327,35 @@ requires_openai_auth = true
 | 变量                          | 默认值      | 说明                                                      |
 | ----------------------------- | ----------- | --------------------------------------------------------- |
 | `ASPNETCORE_ENVIRONMENT`      | `Production` | 运行环境（Development/Production）                        |
+| `Encryption__Key` | 部署时提供 | 当前 API Key 加密密钥，Compose 读取必填变量 `ENCRYPTION_KEY` |
+| `Encryption__PreviousKey` | 未设置 | 仅轮换时设置，Compose 读取 `ENCRYPTION_PREVIOUS_KEY` |
 | `DefaultAdmin__Password`      | -           | **必须修改**：管理员密码                                  |
 | `Jwt__SecretKey`              | -           | **必须修改**：JWT 密钥（至少 32 字符）                    |
 | `ConnectionStrings__Default`  | -           | PostgreSQL 连接字符串                                     |
 | `ConnectionStrings__Redis`    | -           | Redis 连接字符串（可选，用于缓存和分布式锁）              |
 | `Serilog__MinimumLevel__Default` | `Information` | 日志级别（Verbose/Debug/Information/Warning/Error）    |
+
+### API Key 加密密钥
+
+**新部署**请为每套环境单独生成 32 字节随机密钥，使用 Base64 或 64 位十六进制字符串。以下命令将新密钥保存在当前 shell 变量中，不会打印到终端：
+
+```bash
+export ENCRYPTION_KEY="$(openssl rand -base64 32)"
+```
+
+请在首次启动前将密钥安全保存到密钥管理器，并验证备份能够恢复。所有实例和后续重启都必须使用同一把密钥。不要在启动脚本中重复生成，也不要将密钥提交到仓库或复制到日志中。**密钥丢失后，仅凭数据库备份无法恢复原有 API Key。**
+
+**已有部署升级**时，如暂不轮换，请沿用原密钥。Compose 使用上表中的大写变量，直接部署使用 `Encryption__Key` 和 `Encryption__PreviousKey`，分别对应配置项 `Encryption:Key` 和 `Encryption:PreviousKey`。若原部署未显式配置密钥，请先安全确认原版本实际使用的密钥，无法确认时请勿更换。
+
+**轮换步骤（PostgreSQL）**
+
+1. 暂停写入，备份数据库，确认备份和原密钥均可恢复。
+2. 生成并保存新密钥。在待启动的配置中把新密钥填入 `Key`，原密钥填入 `PreviousKey`。两者不能相同。
+3. **停止全部旧实例后再启动一个新实例，禁止滚动升级。** 新旧配置的实例不能同时提供服务。应用会在数据库迁移后、接收请求前轮换并校验全部 API Key，包括软删除记录。
+4. 确认应用启动成功，使用原有 API Key 发起一次请求并验证结果。保留相同配置再次启动时，已完成轮换的行会跳过。
+5. 移除 `PreviousKey`，仅保留新密钥。用一致的配置重新启动所有实例，验证后恢复流量。旧备份仍需要原密钥，请按备份保留期妥善保管。
+
+**失败退回**时保持流量暂停，停止全部实例。任一行验证失败都会回滚轮换事务并终止启动。如需退回，请恢复轮换前的数据库备份，换回原密钥，移除 `PreviousKey`，再启动原版本并验证。
 
 ### PostgreSQL 连接字符串格式
 

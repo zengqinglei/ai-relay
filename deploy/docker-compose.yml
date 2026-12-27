@@ -11,6 +11,10 @@ services:
       - TZ=Asia/Shanghai
       - ASPNETCORE_ENVIRONMENT=Production
 
+      # API key encryption
+      - Encryption__Key=${ENCRYPTION_KEY:?Set ENCRYPTION_KEY before starting the backend}
+      - Encryption__PreviousKey=${ENCRYPTION_PREVIOUS_KEY:-}
+
       # Database Configuration (PostgreSQL)
       - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=postgres;Password=YourSecurePassword;GSS Encryption Mode=Disable!
 

@@ -24,6 +24,28 @@ public class EncryptionOptions
     public string? PreviousKey { get; set; }
 
     /// <summary>
+    /// 判断是否使用基础配置或内置回退值。比较解码后的字节，兼容两种编码。
+    /// </summary>
+    public bool UsesDefaultKey(string? baseKey)
+    {
+        if (string.IsNullOrEmpty(Key))
+            return true;
+
+        try
+        {
+            var current = GetKeyBytes();
+            return current.AsSpan().SequenceEqual(GenerateDefaultKey()) ||
+                   (!string.IsNullOrEmpty(baseKey) &&
+                    current.AsSpan().SequenceEqual(new EncryptionOptions { Key = baseKey }.GetKeyBytes()));
+        }
+        catch (InvalidOperationException)
+        {
+            // 仅用于升级提示，格式校验仍由实际使用密钥的服务处理。
+            return false;
+        }
+    }
+
+    /// <summary>
     /// 获取加密密钥字节数组
     /// </summary>
     public byte[] GetKeyBytes()
