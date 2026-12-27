@@ -12,6 +12,7 @@ import time
 
 
 OLD_IMAGE = "ghcr.io/zengqinglei/ai-relay:v1.13.2"
+LEGACY_IMAGE = "ghcr.io/zengqinglei/ai-relay:v1.11.0"
 NEW_IMAGE = "ai-relay:smoke"
 
 
@@ -107,6 +108,17 @@ def verify_proxy(secret):
     require(status == 200 and isinstance(json.loads(body).get("data"), list), "Expected a model list response")
 
 
+def verify_legacy_proxy(secret):
+    # v1.11.0 predates /v1/models. Only an authenticated request can reach group selection.
+    path = "/v1/chat/completions"
+    payload = {"model": "smoke", "messages": [{"role": "user", "content": "test"}]}
+    status, _, _ = request(path, payload)
+    require(status == 401, f"Legacy anonymous request returned HTTP {status}")
+    status, _, body = request(path, payload, {"x-api-key": secret})
+    require(status == 403, f"Legacy proxy request returned HTTP {status}")
+    require("未绑定任何资源池" in json.loads(body).get("detail", ""), "Legacy group check not reached")
+
+
 def random_key():
     return mask(base64.b64encode(secrets.token_bytes(32)).decode())
 
@@ -127,9 +139,13 @@ def main():
                SMOKE_IMAGE=NEW_IMAGE)
     env.pop("ENCRYPTION_KEY", None)
     env.pop("ENCRYPTION_PREVIOUS_KEY", None)
+    env.pop("ENCRYPTION_INCLUDE_FALLBACK_KEY", None)
 
     def compose(*args, expected=0):
-        result = run("docker", "compose", "-p", "upgrade-smoke", "-f", "-", *args, stdin=template, env=env)
+        config = template
+        if env["SMOKE_IMAGE"] == LEGACY_IMAGE:
+            config = re.sub(r"(?m)^ +[-] Encryption__.*$", "", config)
+        result = run("docker", "compose", "-p", "upgrade-smoke", "-f", "-", *args, stdin=config, env=env)
         if expected == 0:
             require(result.returncode == 0, f"Compose {args[0]} failed ({result.returncode})")
         else:
@@ -145,6 +161,25 @@ def main():
 
     def clean():
         compose("down", "--volumes", "--remove-orphans")
+
+    def preflight(counts, expected=0):
+        check = compose("run", "--rm", "--no-deps", "backend", "--check-encryption", expected=expected)
+        require(check.returncode == expected and f"active {counts}" in check.stdout and
+                "deleted current=0 previous=0 fallback=0 unavailable=0" in check.stdout,
+                "Unexpected encryption preflight result")
+        return check
+
+    def verify_rotation(secret, version, option):
+        start()
+        verify_proxy(secret)
+        print(f"PASS {version} upgrade authenticated the original API key", flush=True)
+        stop()
+        del env[option]
+        preflight("current=1 previous=0 fallback=0 unavailable=0")
+        start()
+        verify_proxy(secret)
+        print(f"PASS {version} restart with only the new key authenticated the original API key", flush=True)
+        clean()
 
     missing = compose("config", "--quiet", expected=1)
     require("ENCRYPTION_KEY" in missing.stderr, "Missing encryption key not reported")
@@ -167,9 +202,7 @@ def main():
 
         env["SMOKE_IMAGE"] = NEW_IMAGE
         env["ENCRYPTION_KEY"] = random_key()
-        check = compose("run", "--rm", "--no-deps", "backend", "--check-encryption", expected=1)
-        require(check.returncode == 1 and "active current=0 previous=0" in check.stdout,
-                "Expected an incompatible row before adding PreviousKey")
+        preflight("current=0 previous=0 fallback=0 unavailable=1", expected=1)
         start()
         logs = run("docker", "logs", "ai-relay")
         require("1 active API key rows failed encryption verification" in logs.stdout + logs.stderr,
@@ -178,18 +211,27 @@ def main():
         stop()
 
         env["ENCRYPTION_PREVIOUS_KEY"] = previous
-        check = compose("run", "--rm", "--no-deps", "backend", "--check-encryption")
-        require("active current=0 previous=1 fallback=0 unavailable=0" in check.stdout,
-                "Expected one row covered by PreviousKey")
+        preflight("current=0 previous=1 fallback=0 unavailable=0")
         print("PASS Read-only preflight recognized the original key", flush=True)
+        verify_rotation(secret, "v1.13.2", "ENCRYPTION_PREVIOUS_KEY")
+
+        require(run("docker", "pull", LEGACY_IMAGE).returncode == 0, "Cannot pull v1.11.0")
+        env["SMOKE_IMAGE"] = LEGACY_IMAGE
+        del env["ENCRYPTION_KEY"]
         start()
-        verify_proxy(secret)
-        print("PASS Upgraded deployment authenticated the original API key", flush=True)
+        secret = create_key(env["SMOKE_ADMIN"])
+        verify_legacy_proxy(secret)
+        print("PASS v1.11.0 created an API key without configuration and authenticated the proxy request", flush=True)
         stop()
-        del env["ENCRYPTION_PREVIOUS_KEY"]
-        start()
-        verify_proxy(secret)
-        print("PASS Restart without PreviousKey authenticated the original API key", flush=True)
+
+        env["SMOKE_IMAGE"] = NEW_IMAGE
+        env["ENCRYPTION_KEY"] = random_key()
+        blocked = preflight("current=0 previous=0 fallback=1 unavailable=0", expected=1)
+        require("Encryption__IncludeFallbackKey=true" in blocked.stderr, "Missing legacy fallback guidance")
+        env["ENCRYPTION_INCLUDE_FALLBACK_KEY"] = "true"
+        preflight("current=0 previous=0 fallback=1 unavailable=0")
+        print("PASS Legacy fallback preflight required explicit opt-in", flush=True)
+        verify_rotation(secret, "v1.11.0", "ENCRYPTION_INCLUDE_FALLBACK_KEY")
     finally:
         clean()
 
