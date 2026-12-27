@@ -93,7 +93,47 @@ public class ApiKeyRotationTests : IAsyncLifetime
         var before = await SnapshotAsync();
 
         var error = await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync());
-        Assert.True(error.Message == $"Invalid row Id {last} among 2 rows.");
+        Assert.True(error.Message == $"Invalid row Id {last}. Total rows 2.");
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_HashChangedDuringWrite_RechecksBeforeCommit()
+    {
+        var (id, _) = await InsertAsync(_previous);
+        var before = await SnapshotAsync();
+        await Db.Database.ExecuteSqlRawAsync("""
+            CREATE FUNCTION keep_original_hash() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                NEW."SecretHash" := OLD."SecretHash";
+                RETURN NEW;
+            END; $$;
+            CREATE TRIGGER change_hash BEFORE UPDATE ON "ApiKeys"
+            FOR EACH ROW EXECUTE FUNCTION keep_original_hash();
+            """);
+
+        var error = await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync());
+        Assert.True(error.Message == $"Invalid row Id {id}. Total rows 1.");
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_RowCountChangedDuringWrite_RollsBack()
+    {
+        await InsertAsync(_previous);
+        var before = await SnapshotAsync();
+        await Db.Database.ExecuteSqlRawAsync("""
+            CREATE FUNCTION remove_updated_row() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                DELETE FROM "ApiKeys" WHERE "Id" = NEW."Id";
+                RETURN NEW;
+            END; $$;
+            CREATE TRIGGER remove_row AFTER UPDATE ON "ApiKeys"
+            FOR EACH ROW EXECUTE FUNCTION remove_updated_row();
+            """);
+
+        var error = await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync());
+        Assert.True(error.Message == "Row count changed from 1 to 0.");
         Assert.True(before.SequenceEqual(await SnapshotAsync()));
     }
 
@@ -121,7 +161,27 @@ public class ApiKeyRotationTests : IAsyncLifetime
         var (second, secondSecret) = await InsertAsync(_previous);
         await using var other = ApiKeyPostgres.CreateProvider(_database, _key, _previous);
 
-        var counts = await Task.WhenAll(RotateAsync(), RotateAsync(other));
+        // 暂时挡住两个实例，确认两者都在等待同一张表再放行。
+        await using var gate = await Db.Database.BeginTransactionAsync();
+        await Db.Database.ExecuteSqlRawAsync("""LOCK TABLE "ApiKeys" IN SHARE ROW EXCLUSIVE MODE""");
+        var rotations = Task.WhenAll(RotateAsync(), RotateAsync(other));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await Db.Database.SqlQueryRaw<int>("""
+                SELECT count(*)::int AS "Value" FROM pg_locks
+                WHERE relation = '"ApiKeys"'::regclass AND NOT granted
+                """).SingleAsync(timeout.Token) < 2)
+            {
+                await Task.Delay(50, timeout.Token);
+            }
+        }
+        finally
+        {
+            await gate.RollbackAsync();
+        }
+
+        var counts = await rotations;
 
         Assert.Equal(new[] { 0, 2 }, counts.Order());
         AssertVerified(await ReadAsync(first), firstSecret);

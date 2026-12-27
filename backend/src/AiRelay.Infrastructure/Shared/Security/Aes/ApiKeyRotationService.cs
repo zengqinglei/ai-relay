@@ -99,7 +99,7 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
         }
 
         if (verified != count)
-            throw new ApiKeyRotationException($"Expected {count} rows, verified {verified}.");
+            throw new ApiKeyRotationException($"Row count changed from {count} to {verified}.");
 
         await transaction.CommitAsync(cancellationToken);
         return rotated;
@@ -121,5 +121,5 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
     }
 
     private static ApiKeyRotationException InvalidRow(Guid id, int count) =>
-        new($"Invalid row Id {id} among {count} rows.");
+        new($"Invalid row Id {id}. Total rows {count}.");
 }
