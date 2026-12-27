@@ -50,7 +50,18 @@ public class ApiKeyValidationTests
         Assert.False(saved.IsActive);
     }
 
-    private static async Task<ApiKey> ValidateWithConcurrentChangeAsync(Action<ApiKey> change)
+    [PostgresFact]
+    public async Task ValidateKeyAsync_UntrackedKey_PreservesConcurrentRename()
+    {
+        var saved = await ValidateWithConcurrentChangeAsync(
+            key => key.Update("renamed", null), QueryTrackingBehavior.NoTracking);
+
+        Assert.NotNull(saved.LastUsedAt);
+        Assert.Equal("renamed", saved.Name);
+    }
+
+    private static async Task<ApiKey> ValidateWithConcurrentChangeAsync(
+        Action<ApiKey> change, QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
     {
         var database = new NpgsqlConnectionStringBuilder
         {
@@ -76,6 +87,8 @@ public class ApiKeyValidationTests
         db.ChangeTracker.Clear();
 
         var contexts = validationScope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>();
+        var validationDb = await contexts.GetDbContextAsync();
+        validationDb.ChangeTracker.QueryTrackingBehavior = tracking;
         var uow = validationScope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
         var repository = new InterleavedRepository(contexts, uow, async () =>
         {

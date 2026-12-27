@@ -13,6 +13,19 @@ public class ApiKeyRepository(
     IUnitOfWorkManager uow)
     : EfCoreRepository<AiRelayDbContext, ApiKey, Guid>(dbContextProvider, uow), IApiKeyRepository
 {
+    public async Task UpdateLastUsedAtAsync(ApiKey apiKey, CancellationToken cancellationToken = default)
+    {
+        var dbContext = await GetDbContextAsync(cancellationToken);
+        var entry = dbContext.Entry(apiKey);
+        if (entry.State == EntityState.Detached)
+        {
+            entry = dbContext.ApiKeys.Attach(apiKey);
+        }
+
+        entry.Property(k => k.LastUsedAt).IsModified = true;
+        await SaveChangesIfNeededAsync(cancellationToken);
+    }
+
     public async Task<ApiKey?> GetWithBindingsAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var dbSet = await GetDbSetAsync(cancellationToken);
