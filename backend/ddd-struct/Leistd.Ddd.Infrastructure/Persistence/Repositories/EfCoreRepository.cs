@@ -89,9 +89,11 @@ public class EfCoreRepository<TDbContext, TEntity>(
     public override async Task<TEntity> UpdateAsync(TEntity entity, CancellationToken cancellationToken = default)
     {
         var dbSet = await GetDbSetAsync(cancellationToken);
-        var entry = dbSet.Update(entity);
+        // 已跟踪实体保留原始快照，由 EF 只写入真正变化的属性。
+        if (dbSet.Entry(entity).State == EntityState.Detached)
+            dbSet.Update(entity);
         await SaveChangesIfNeededAsync(cancellationToken);
-        return entry.Entity;
+        return entity;
     }
 
     public override async Task UpdateManyAsync([NotNull] IEnumerable<TEntity> entities, CancellationToken cancellationToken = default)
