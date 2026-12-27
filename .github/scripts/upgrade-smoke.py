@@ -9,6 +9,7 @@ import re
 import secrets
 import subprocess
 import time
+from urllib.parse import urlsplit
 
 
 OLD_IMAGE = "ghcr.io/zengqinglei/ai-relay:v1.13.2"
@@ -103,6 +104,8 @@ def create_key(password):
 
 
 def verify_proxy(secret):
+    anonymous = request("/v1/models")[0]
+    require(anonymous == 401, f"Anonymous model request returned HTTP {anonymous}")
     status, _, body = request("/v1/models", headers={"x-api-key": secret})
     check_response("Proxy authentication", status)
     require(status == 200 and isinstance(json.loads(body).get("data"), list), "Expected a model list response")
@@ -112,8 +115,10 @@ def verify_legacy_proxy(secret):
     # v1.11.0 predates /v1/models. Only an authenticated request can reach group selection.
     path = "/v1/chat/completions"
     payload = {"model": "smoke", "messages": [{"role": "user", "content": "test"}]}
-    status, _, _ = request(path, payload)
-    require(status == 401, f"Legacy anonymous request returned HTTP {status}")
+    # The legacy policy also challenges anonymous requests through its cookie login.
+    status, headers, _ = request(path, payload)
+    require(status == 302 and urlsplit(headers.get("Location", "")).path == "/auth/login",
+            f"Legacy anonymous request returned HTTP {status} without the expected login redirect")
     status, _, body = request(path, payload, {"x-api-key": secret})
     require(status == 403, f"Legacy proxy request returned HTTP {status}")
     require("未绑定任何资源池" in json.loads(body).get("detail", ""), "Legacy group check not reached")
