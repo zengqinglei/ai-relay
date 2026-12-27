@@ -13,7 +13,8 @@ internal static class ApiKeyPostgres
 {
     public const string PortVariable = "AIRELAY_TEST_POSTGRES_PORT";
 
-    public static ServiceProvider CreateProvider(string databaseName, string? key = null, string? previousKey = null)
+    public static ServiceProvider CreateProvider(string databaseName, string? key = null, string? previousKey = null,
+        Action<IServiceCollection>? configure = null)
     {
         var database = new NpgsqlConnectionStringBuilder
         {
@@ -32,6 +33,7 @@ internal static class ApiKeyPostgres
             ["Encryption:Key"] = key,
             ["Encryption:PreviousKey"] = previousKey
         });
+        configure?.Invoke(services);
         return services.BuildServiceProvider();
     }
 
