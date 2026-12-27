@@ -341,7 +341,7 @@ Host=localhost;Port=5432;Database=AiRelay;Username=postgres;Password=YourPasswor
 redis:6379,password=YourRedisPassword（可选）,,ssl=true（可选）,abortConnect=false（可选）
 ```
 
-> **注意**：Redis 为可选配置，不配置时仅做**单机部署**系统将使用内存缓存和数据库锁。
+> **注意**：未配置 Redis 时，系统使用内存缓存和内存锁，锁仅在**单个进程内**互斥。多进程或多实例部署时请配置 Redis。
 
 
 ## 🤝 贡献指南

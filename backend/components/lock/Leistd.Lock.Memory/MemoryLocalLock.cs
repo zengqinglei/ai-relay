@@ -9,7 +9,7 @@ namespace Leistd.Lock.Memory;
 /// 内存本地锁实现
 /// 使用 SemaphoreSlim(1,1) per key，适用于单机/测试场景
 /// </summary>
-public sealed class MemoryLocalLock(ILogger<MemoryLocalLock> logger) : ILocalLock, IDisposable
+public sealed class MemoryLocalLock(ILogger<MemoryLocalLock> logger) : ILocalLock, IDistributedLock, IDisposable
 {
     private readonly ConcurrentDictionary<string, SemaphoreEntry> _semaphores = new();
 
