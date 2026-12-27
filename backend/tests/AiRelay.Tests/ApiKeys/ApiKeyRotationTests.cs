@@ -81,6 +81,90 @@ public class ApiKeyRotationTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task RotateAsync_FallbackOnly_RequiresExplicitOptInAndPreservesSecret()
+    {
+        var (id, secret) = await InsertAsync(null);
+        var before = await SnapshotAsync();
+        await using var off = ApiKeyPostgres.CreateProvider(_database, _key);
+        var blocked = await CheckAsync(off);
+        Assert.Equal(1, blocked.Active.Fallback);
+        Assert.True(blocked.NeedsFallbackKey);
+        Assert.False(blocked.Ready);
+        Assert.Equal(0, await RotateAsync(off));
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+
+        await using var on = ApiKeyPostgres.CreateProvider(_database, _key, includeFallbackKey: true);
+        var ready = await CheckAsync(on);
+        Assert.Equal(1, ready.Active.Fallback);
+        Assert.True(ready.Ready);
+        Assert.False(ready.NeedsFallbackKey);
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+        Assert.Equal(1, await RotateAsync(on));
+        AssertVerified(await ReadAsync(id), secret);
+        Assert.Equal(1, (await CheckAsync(off)).Active.Current);
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_PreviousAndFallback_HandlesMixedRowsIncludingSoftDeleted()
+    {
+        var (currentId, currentSecret) = await InsertAsync(_key);
+        var (previousId, previousSecret) = await InsertAsync(_previous);
+        var (fallbackId, fallbackSecret) = await InsertAsync(null);
+        Db.Remove(await Db.ApiKeys.SingleAsync(k => k.Id == fallbackId));
+        await Db.SaveChangesAsync();
+
+        var before = await SnapshotAsync();
+        var blocked = await CheckAsync(_provider);
+        Assert.False(blocked.Ready);
+        Assert.True(blocked.NeedsFallbackKey);
+        await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync());
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+
+        await using var provider = ApiKeyPostgres.CreateProvider(_database, _key, _previous, includeFallbackKey: true);
+        var check = await CheckAsync(provider);
+        Assert.True(check.Ready);
+        Assert.Equal(1, check.Active.Current);
+        Assert.Equal(1, check.Active.Previous);
+        Assert.Equal(1, check.Deleted.Fallback);
+        var otherColumns = await OtherColumnsAsync();
+        Assert.Equal(2, await RotateAsync(provider));
+        AssertVerified(await ReadAsync(currentId), currentSecret);
+        AssertVerified(await ReadAsync(previousId), previousSecret);
+        AssertVerified(await ReadAsync(fallbackId), fallbackSecret);
+        Assert.True(otherColumns.SequenceEqual(await OtherColumnsAsync()));
+        var after = await SnapshotAsync();
+        Assert.Equal(0, await RotateAsync(provider));
+        Assert.True(after.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_FallbackWithInvalidHash_IsRejected()
+    {
+        await InsertAsync(null);
+        await Db.Database.ExecuteSqlRawAsync("""UPDATE "ApiKeys" SET "SecretHash" = reverse("SecretHash")""");
+        var before = await SnapshotAsync();
+        await using var provider = ApiKeyPostgres.CreateProvider(_database, _key, includeFallbackKey: true);
+        var result = await CheckAsync(provider);
+        Assert.False(result.Ready);
+        Assert.Equal(1, result.Active.Unavailable);
+        await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync(provider));
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_FallbackAsTarget_RejectsPreflightAndRotation()
+    {
+        await InsertAsync(_previous);
+        var before = await SnapshotAsync();
+        await using var provider = ApiKeyPostgres.CreateProvider(_database, previousKey: _previous);
+        await Assert.ThrowsAsync<ApiKeyRotationException>(() => CheckAsync(provider));
+        await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync(provider));
+        await using var enabled = ApiKeyPostgres.CreateProvider(_database, includeFallbackKey: true);
+        await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync(enabled));
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
     public async Task RotateAsync_OriginalSecretValidatesAndDecrypts_OnlyTwoColumnsChange()
     {
         var (id, secret) = await InsertAsync(_previous);
@@ -244,6 +328,12 @@ public class ApiKeyRotationTests : IAsyncLifetime
         await using var provider = ApiKeyPostgres.CreateProvider(_database, _key, equivalent);
         var error = await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync(provider));
         Assert.True(error.Message.Contains("must differ", StringComparison.Ordinal));
+    }
+
+    private static async Task<EncryptionCheckResult> CheckAsync(ServiceProvider provider)
+    {
+        await using var scope = provider.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>().CheckAsync();
     }
 
     private async Task<int> RotateAsync(ServiceProvider? provider = null)

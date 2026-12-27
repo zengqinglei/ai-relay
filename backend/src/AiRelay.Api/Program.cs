@@ -51,7 +51,14 @@ if (args.Contains("--check-encryption"))
         Console.WriteLine($"deleted {result.Deleted}");
         foreach (var id in result.UnavailableIds)
             Console.WriteLine($"unavailable id={id}");
+        if (result.NeedsFallbackKey)
+            Console.Error.WriteLine("To rotate legacy fallback rows, set Encryption__IncludeFallbackKey=true and check again.");
         Environment.ExitCode = result.Ready ? 0 : 1;
+    }
+    catch (ApiKeyRotationException exception)
+    {
+        Console.Error.WriteLine(exception.Message);
+        Environment.ExitCode = 2;
     }
     catch (Exception)
     {
@@ -366,7 +373,8 @@ try
         if (incompatible > 0)
         {
             logger.LogError(
-                "{Count} active API key rows failed encryption verification. Run --check-encryption and check Encryption:PreviousKey.",
+                "{Count} active API key rows failed encryption verification. Run --check-encryption and check " +
+                "Encryption:PreviousKey and Encryption:IncludeFallbackKey.",
                 incompatible);
         }
     }

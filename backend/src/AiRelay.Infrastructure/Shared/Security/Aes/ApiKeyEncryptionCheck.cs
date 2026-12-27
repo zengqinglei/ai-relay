@@ -11,27 +11,26 @@ public sealed class EncryptionCounts
     public int Previous { get; internal set; }
     public int Fallback { get; internal set; }
     public int Unavailable { get; internal set; }
-    public bool Ready => Fallback == 0 && Unavailable == 0;
 
     public override string ToString() =>
         $"current={Current} previous={Previous} fallback={Fallback} unavailable={Unavailable}";
 }
 
-public sealed record EncryptionCheckResult(EncryptionCounts Active, EncryptionCounts Deleted, IReadOnlyList<Guid> UnavailableIds)
+public sealed record EncryptionCheckResult(
+    EncryptionCounts Active, EncryptionCounts Deleted, IReadOnlyList<Guid> UnavailableIds, bool IncludeFallbackKey)
 {
-    public bool Ready => Active.Ready && Deleted.Ready;
+    public bool NeedsFallbackKey => !IncludeFallbackKey && (Active.Fallback > 0 || Deleted.Fallback > 0);
+    public bool Ready => !NeedsFallbackKey && Active.Unavailable == 0 && Deleted.Unavailable == 0;
 }
 
 public sealed class ApiKeyEncryptionCheck(AiRelayDbContext db, IOptions<EncryptionOptions> options)
 {
     public async Task<EncryptionCheckResult> CheckAsync(CancellationToken cancellationToken = default)
     {
-        var current = new AesEncryptionProvider(options);
-        var previous = string.IsNullOrEmpty(options.Value.PreviousKey) ? null :
-            new AesEncryptionProvider(Options.Create(new EncryptionOptions { Key = options.Value.PreviousKey }));
+        var (current, previous) = ApiKeyRotationService.CreateProviders(options);
         var fallback = new AesEncryptionProvider(Options.Create(new EncryptionOptions()));
         var unavailable = new List<Guid>();
-        var result = new EncryptionCheckResult(new(), new(), unavailable);
+        var result = new EncryptionCheckResult(new(), new(), unavailable, options.Value.IncludeFallbackKey);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
@@ -42,7 +41,7 @@ public sealed class ApiKeyEncryptionCheck(AiRelayDbContext db, IOptions<Encrypti
             var counts = row.IsDeleted ? result.Deleted : result.Active;
             if (ApiKeyRotationService.TryVerify(current, row.EncryptedSecret, row.SecretHash, out _))
                 counts.Current++;
-            else if (previous != null && ApiKeyRotationService.TryVerify(previous, row.EncryptedSecret, row.SecretHash, out _))
+            else if (ApiKeyRotationService.TryVerify(previous, row.EncryptedSecret, row.SecretHash, out _))
                 counts.Previous++;
             else if (ApiKeyRotationService.TryVerify(fallback, row.EncryptedSecret, row.SecretHash, out _))
                 counts.Fallback++;
@@ -59,7 +58,7 @@ public sealed class ApiKeyEncryptionCheck(AiRelayDbContext db, IOptions<Encrypti
 
     public async Task<int> CountIncompatibleAsync(CancellationToken cancellationToken = default)
     {
-        if (!string.IsNullOrEmpty(options.Value.PreviousKey))
+        if (options.Value.RotationRequested)
             return 0;
 
         var invalid = 0;

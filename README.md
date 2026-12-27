@@ -329,6 +329,7 @@ requires_openai_auth = true
 | `ASPNETCORE_ENVIRONMENT`      | `Production` | 运行环境（Development/Production）                        |
 | `Encryption__Key` | 部署时提供 | 当前 API Key 加密密钥，Compose 读取必填变量 `ENCRYPTION_KEY` |
 | `Encryption__PreviousKey` | 未设置 | 仅轮换时设置，Compose 读取 `ENCRYPTION_PREVIOUS_KEY` |
+| `Encryption__IncludeFallbackKey` | `false` | 仅轮换旧版固定回退数据时开启，Compose 读取 `ENCRYPTION_INCLUDE_FALLBACK_KEY` |
 | `DefaultAdmin__Password`      | -           | **必须修改**：管理员密码                                  |
 | `Jwt__SecretKey`              | -           | **必须修改**：JWT 密钥（至少 32 字符）                    |
 | `ConnectionStrings__Default`  | -           | PostgreSQL 连接字符串                                     |
@@ -345,25 +346,25 @@ export ENCRYPTION_KEY="$(openssl rand -base64 32)"
 
 请在首次启动前将密钥安全保存到密钥管理器，并验证备份能够恢复。所有实例和后续重启都必须使用同一把密钥。不要在启动脚本中重复生成，也不要将密钥提交到仓库或复制到日志中。**密钥丢失后，仅凭数据库备份无法恢复原有 API Key。**
 
-**已有部署升级**时，如暂不轮换，请沿用原密钥。Compose 使用上表中的大写变量，直接部署使用 `Encryption__Key` 和 `Encryption__PreviousKey`，分别对应配置项 `Encryption:Key` 和 `Encryption:PreviousKey`。若原部署未显式配置密钥，请先安全确认原版本实际使用的密钥，无法确认时请勿更换。
+**已有部署升级**时，如暂不轮换，请沿用原来显式配置的密钥。Compose 使用上表中的大写变量。直接部署使用 `Encryption__Key`、`Encryption__PreviousKey` 和 `Encryption__IncludeFallbackKey`，对应配置项 `Encryption:Key`、`Encryption:PreviousKey` 和 `Encryption:IncludeFallbackKey`。如果原部署使用旧版固定回退，请按下文轮换到独立密钥。
 
 升级时保留原有 Compose 环境变量，逐项合入新配置，避免直接覆盖部署文件。若已有超级管理员，修改 `DefaultAdmin__Username` 不会重命名该用户或创建第二个管理员。没有超级管理员时，初始化程序会按配置的用户名查找用户，找到则提升权限，找不到则创建新管理员。
 
 **轮换步骤（PostgreSQL）**
 
-如果原来没有指定密钥，请先确认创建 API Key 时使用的版本和配置。不同版本创建的行可能使用不同的密钥。
+请先确认创建 API Key 时使用的版本和配置。不同版本创建的行可能使用不同的密钥。
 
-- `v1.11.0` 及更早的 1.x 版本读取 `ENCRYPTION_KEY`。未设置时使用该版本 `backend/src/AiRelay.Domain/Shared/Security/Aes/Options/EncryptionOptions.cs` 的固定回退逻辑。可在受控环境调用该版本的 `new EncryptionOptions().GetKeyBytes()`，将结果编码为 Base64 后直接交给密钥管理器，切勿打印。
-- 从 `v1.11.1` 起读取 `Encryption:Key`。优先核对部署覆盖项 `Encryption__Key`，否则从原镜像的 `/app/appsettings.json` 或对应版本 `backend/src/AiRelay.Api/appsettings.json` 的该配置项取得。该项为空时仍使用内置回退。
+- `v1.11.0` 及更早的 1.x 版本读取 `ENCRYPTION_KEY`。未设置时使用内置固定回退。轮换这些记录时开启 `IncludeFallbackKey` 即可，无需计算或填写回退值。
+- 从 `v1.11.1` 起读取 `Encryption:Key`。`v1.11.1` 至 `v1.13.2` 的基础配置值不符合密钥格式，正常创建和验证 API Key 需要部署时显式配置。请从原部署环境的 `Encryption__Key` 或对应的密钥管理器取得原密钥。当前配置格式无效时，启动日志会提示设置 `Encryption__Key`。
 
 1. 暂停写入，备份数据库，确认备份和原密钥均可恢复。
-2. 生成并保存新密钥。在待启动的配置中把新密钥填入 `Key`，原密钥填入 `PreviousKey`。两者不能相同。
-3. 使用新镜像和待启动配置运行 `docker compose run --rm --no-deps backend --check-encryption`，或运行 `dotnet AiRelay.Api.dll --check-encryption`。保持 PostgreSQL 可访问。此操作仅开启只读事务，不迁移或启动服务。分别查看未删除行（active）及软删除行（deleted），按当前密钥、原密钥、固定回退、不可用的顺序归类，最多列出 20 个不可用行 ID。**仅在退出码为 0 时继续。** 如仍有 fallback 或 unavailable，先核实各来源。若混有两种旧密钥，可先用其中一把作为当前密钥、另一把作为原密钥完成一次轮换，再按同样步骤轮换到目标密钥。每轮都须先备份并通过检查。
+2. 生成并保存新密钥，在待启动的配置中填入 `Key`。若原来显式设置了密钥，将其填入 `PreviousKey`。若有固定回退记录，设置 `IncludeFallbackKey=true`（Compose 使用 `ENCRYPTION_INCLUDE_FALLBACK_KEY=true`）。两种来源可同时启用，一次完成轮换。新密钥不能与原密钥或固定回退相同。
+3. 使用新镜像和待启动配置运行 `docker compose run --rm --no-deps backend --check-encryption`，或运行 `dotnet AiRelay.Api.dll --check-encryption`。保持 PostgreSQL 可访问。此操作仅开启只读事务，不迁移或启动服务。分别查看未删除行（active）及软删除行（deleted）的当前密钥（current）、原密钥（previous）、固定回退（fallback）和不可用（unavailable）计数，最多列出 20 个不可用行 ID。**仅在退出码为 0 时继续。** 有 fallback 行时须开启回退开关；有 unavailable 行时请核实原配置，再次预演。
 4. **停止全部旧实例后再启动一个新实例，禁止滚动升级。** 新旧配置的实例不能同时提供服务。应用会在数据库迁移后、接收请求前轮换并校验全部 API Key，包括软删除记录。
 5. 确认应用启动成功，使用原有 API Key 发起一次请求并验证结果。保留相同配置再次启动时，已完成轮换的行会跳过。
-6. 移除 `PreviousKey`，仅保留新密钥。用一致的配置重新启动所有实例，验证后恢复流量。旧备份仍需要原密钥，请按备份保留期妥善保管。
+6. 移除 `PreviousKey`，关闭 `IncludeFallbackKey`，仅保留新密钥。用一致的配置重新启动所有实例，验证后恢复流量。旧备份仍需要原密钥，请按备份保留期妥善保管。
 
-**失败退回**时保持流量暂停，停止全部实例。任一行验证失败都会回滚轮换事务并终止启动。如需退回，请恢复轮换前的数据库备份，换回原密钥，移除 `PreviousKey`，再启动原版本并验证。
+**失败退回**时保持流量暂停，停止全部实例。任一行验证失败都会回滚轮换事务并终止启动。如需退回，请恢复轮换前的数据库备份和原部署配置，换回原密钥（原来使用固定回退时恢复原版本的未设置状态），移除 `PreviousKey` 和 `IncludeFallbackKey`，再启动原版本并验证。
 
 ### PostgreSQL 连接字符串格式
 

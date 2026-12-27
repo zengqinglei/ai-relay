@@ -24,6 +24,13 @@ public class EncryptionOptions
     public string? PreviousKey { get; set; }
 
     /// <summary>
+    /// 仅在轮换旧版数据时显式允许使用内置回退密钥。
+    /// </summary>
+    public bool IncludeFallbackKey { get; set; }
+
+    public bool RotationRequested => IncludeFallbackKey || !string.IsNullOrEmpty(PreviousKey);
+
+    /// <summary>
     /// 按实际解析逻辑检查当前配置，包括未配置时的兼容回退。
     /// </summary>
     public bool IsKeyFormatValid()

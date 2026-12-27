@@ -17,30 +17,20 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
 
     public async Task<int> RotateAsync(CancellationToken cancellationToken = default)
     {
-        var settings = options.Value;
-        if (string.IsNullOrEmpty(settings.PreviousKey))
+        if (!options.Value.RotationRequested)
             return 0;
 
-        var previous = new EncryptionOptions { Key = settings.PreviousKey };
-        try
-        {
-            if (CryptographicOperations.FixedTimeEquals(settings.GetKeyBytes(), previous.GetKeyBytes()))
-                throw new ApiKeyRotationException("Encryption:PreviousKey must differ from Encryption:Key.");
-        }
-        catch (InvalidOperationException)
-        {
-            throw new ApiKeyRotationException("Encryption:Key and Encryption:PreviousKey must each encode 32 bytes.");
-        }
+        var (current, previous) = CreateProviders(options);
+        var fallback = options.Value.IncludeFallbackKey
+            ? new AesEncryptionProvider(Options.Create(new EncryptionOptions()))
+            : null;
 
         if (!db.Database.IsNpgsql())
             throw new ApiKeyRotationException("API key rotation requires PostgreSQL.");
 
         try
         {
-            return await RotateInTransactionAsync(
-                new AesEncryptionProvider(options),
-                new AesEncryptionProvider(Options.Create(previous)),
-                cancellationToken);
+            return await RotateInTransactionAsync(current, previous, fallback, cancellationToken);
         }
         catch (Exception ex) when (ex is not ApiKeyRotationException and not OperationCanceledException)
         {
@@ -49,8 +39,41 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
         }
     }
 
+    // 预演和写入共用同一套目标校验，按解码后的字节比较不同格式的密钥。
+    internal static (AesEncryptionProvider Current, AesEncryptionProvider? Previous) CreateProviders(
+        IOptions<EncryptionOptions> options)
+    {
+        try
+        {
+            var settings = options.Value;
+            var target = settings.GetKeyBytes();
+            var fallback = new EncryptionOptions().GetKeyBytes();
+            if (CryptographicOperations.FixedTimeEquals(target, fallback))
+                throw new ApiKeyRotationException("Encryption:Key must differ from the built-in fallback key for rotation.");
+
+            var current = new AesEncryptionProvider(options);
+            if (string.IsNullOrEmpty(settings.PreviousKey))
+                return (current, null);
+
+            var previous = new EncryptionOptions { Key = settings.PreviousKey };
+            var original = previous.GetKeyBytes();
+            if (CryptographicOperations.FixedTimeEquals(target, original))
+                throw new ApiKeyRotationException("Encryption:PreviousKey must differ from Encryption:Key.");
+
+            // 即便手动填入回退值，也只允许通过 IncludeFallbackKey 启用。
+            if (CryptographicOperations.FixedTimeEquals(original, fallback))
+                return (current, null);
+            return (current, new AesEncryptionProvider(Options.Create(previous)));
+        }
+        catch (InvalidOperationException)
+        {
+            throw new ApiKeyRotationException("Encryption:Key and any Encryption:PreviousKey must each encode 32 bytes.");
+        }
+    }
+
     private async Task<int> RotateInTransactionAsync(
-        AesEncryptionProvider current, AesEncryptionProvider previous, CancellationToken cancellationToken)
+        AesEncryptionProvider current, AesEncryptionProvider? previous, AesEncryptionProvider? fallback,
+        CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
@@ -76,7 +99,8 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
             {
                 if (TryVerify(current, row.EncryptedSecret, row.SecretHash, out _))
                     continue;
-                if (!TryVerify(previous, row.EncryptedSecret, row.SecretHash, out var plainText))
+                if (!TryVerify(previous, row.EncryptedSecret, row.SecretHash, out var plainText) &&
+                    !TryVerify(fallback, row.EncryptedSecret, row.SecretHash, out plainText))
                     throw InvalidRow(row.Id, count);
 
                 update.Parameters.Clear();
@@ -105,8 +129,11 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
         return rotated;
     }
 
-    internal static bool TryVerify(AesEncryptionProvider provider, string encrypted, string hash, out string plainText)
+    internal static bool TryVerify(AesEncryptionProvider? provider, string encrypted, string hash, out string plainText)
     {
+        plainText = string.Empty;
+        if (provider == null)
+            return false;
         try
         {
             plainText = provider.Decrypt(encrypted);
