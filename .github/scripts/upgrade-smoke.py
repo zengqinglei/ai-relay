@@ -43,18 +43,29 @@ def request(path, data=None, headers=None):
 
 
 def wait_for_health():
-    for _ in range(60):
+    last_status = None
+    for attempt in range(60):
         try:
-            if request("/api/health")[0] == 200:
+            last_status = request("/api/health")[0]
+            if last_status == 200:
                 return
         except (OSError, http.client.HTTPException):
             pass
+        if attempt % 5 == 4:
+            restarts = run("docker", "inspect", "--format", "{{.RestartCount}}", "ai-relay")
+            if restarts.returncode == 0 and int(restarts.stdout) >= 3:
+                break
         time.sleep(2)
     logs = run("docker", "logs", "ai-relay")
     diagnostic = (logs.stdout + logs.stderr).lower()
     if "gss encryption mode" in diagnostic or "disable!" in diagnostic:
         raise SystemExit("Health check failed while parsing GSS Encryption Mode")
-    raise SystemExit("Health check timed out")
+    for category in ("npgsql", "invalidoperationexception", "authentication failed", "redis",
+                     "argumentexception", "connection refused", "migration", "outofmemoryexception",
+                     "exception", "application terminated", "now listening", "starting web application"):
+        if category in diagnostic:
+            print("Startup diagnostic:", category)
+    raise SystemExit(f"Health check timed out (last HTTP status {last_status})")
 
 
 def create_key(password):
@@ -80,7 +91,7 @@ def main():
     require(os.getenv("GITHUB_ACTIONS") == "true", "Requires a disposable Actions runner")
     template = Path("deploy/docker-compose.yml").read_text()
     # Retain the deployment connection options and service dependencies.
-    template = re.sub(r"Password=[^;]+;", "Password=${SMOKE_DB};", template)
+    template = re.sub(r"Password=[^;\n]+;", "Password=${SMOKE_DB};", template)
     template = re.sub(r"POSTGRES_PASSWORD: .*", "POSTGRES_PASSWORD: ${SMOKE_DB}", template)
     template = re.sub(r"DefaultAdmin__Username=.*", "DefaultAdmin__Username=smokeadmin", template)
     template = re.sub(r"DefaultAdmin__Password=.*", "DefaultAdmin__Password=${SMOKE_ADMIN}", template)

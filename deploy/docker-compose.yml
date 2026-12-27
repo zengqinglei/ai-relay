@@ -16,7 +16,7 @@ services:
       - Encryption__PreviousKey=${ENCRYPTION_PREVIOUS_KEY:-}
 
       # Database Configuration (PostgreSQL)
-      - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=postgres;Password=YourSecurePassword;GSS Encryption Mode=Disable!
+      - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=postgres;Password=YourSecurePassword;GSS Encryption Mode=Disable
 
       # Redis Configuration
       - ConnectionStrings__Redis=redis:6379,password=YourRedisPassword（可选）,,ssl=true（可选）,abortConnect=false（可选）
