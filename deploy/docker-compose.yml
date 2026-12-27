@@ -23,12 +23,14 @@ services:
       - ConnectionStrings__Redis=redis:6379,abortConnect=false
 
       # Default Admin User (Change in production!)
+      # Username、Email、Nickname 可选。
       - DefaultAdmin__Username=admin # 可选
       - DefaultAdmin__Password=Admin@123456
       - DefaultAdmin__Email=admin@ai-relay.com # 可选
       - DefaultAdmin__Nickname=系统管理员 # 可选
 
       # JWT Configuration (Change SecretKey in production!)
+      # Issuer、Audience 可选。
       - Jwt__SecretKey=AiRelay-SuperSecretKey-ForProduction-MinimumLength32Characters!
       - Jwt__Issuer=AiRelay # 可选
       - Jwt__Audience=AiRelay # 可选
