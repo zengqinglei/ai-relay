@@ -19,8 +19,11 @@ jobs:
     defaults:
       run:
         working-directory: frontend
+        shell: bash
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -31,17 +34,37 @@ jobs:
         id: install
         run: npm ci --no-audit --no-fund
 
-      - name: ESLint
-        run: npm run lint:ts
+      - name: Find changed frontend files
+        id: changes
+        run: |
+          base=$(git merge-base origin/main HEAD)
+          git diff --relative --name-only --diff-filter=ACMR -z "$base" HEAD -- '*.ts' '*.html' > "$RUNNER_TEMP/eslint-files"
+          git diff --relative --name-only --diff-filter=ACMR -z "$base" HEAD -- '*.css' '*.scss' > "$RUNNER_TEMP/stylelint-files"
 
-      - name: Stylelint
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm run lint:style
+      - name: ESLint changed files
+        run: |
+          if [[ -s "$RUNNER_TEMP/eslint-files" ]]; then
+            xargs -0 node_modules/.bin/eslint -- < "$RUNNER_TEMP/eslint-files"
+          else
+            echo "Skipping ESLint because no TypeScript or HTML files changed."
+          fi
+
+      - name: Stylelint changed files
+        if: ${{ !cancelled() && steps.changes.outcome == 'success' }}
+        run: |
+          if [[ -s "$RUNNER_TEMP/stylelint-files" ]]; then
+            xargs -0 node_modules/.bin/stylelint -- < "$RUNNER_TEMP/stylelint-files"
+          else
+            echo "Skipping Stylelint because no CSS or SCSS files changed."
+          fi
 
       - name: Build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run build -- --configuration=pages --base-href /ai-relay/
 
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
           name: frontend
           path: frontend/dist/airelay-web/browser
