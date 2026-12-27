@@ -73,9 +73,6 @@ def check_response(action, status):
     # Only emit known categories. Exception messages and request data may contain secrets.
     logs = run("docker", "logs", "--tail", "200", "ai-relay")
     diagnostic = (logs.stdout + logs.stderr).lower()
-    if ("encryptionoptions.getkeybytes" in diagnostic and
-            "encryption key must be either a base64-encoded 32-byte key" in diagnostic):
-        print("HTTP diagnostic: encryption configuration rejected by key format validation")
     for category in ("authentication failed", "unable to resolve service", "idistributedlock",
                      "invalidoperationexception", "nullable object", "argumentexception",
                      "nullreferenceexception", "notimplementedexception", "invalidcastexception",
@@ -93,7 +90,9 @@ def create_key(password):
     status, headers, _ = request("/api/v1/auth/session-login",
                                  {"usernameOrEmail": "smokeadmin", "password": password})
     check_response("Session login", status)
-    cookies = [mask(item.split(";", 1)[0]) for item in headers.get_all("Set-Cookie", [])]
+    cookies = [item.split(";", 1)[0] for item in headers.get_all("Set-Cookie", [])]
+    for cookie in cookies:
+        mask(cookie.split("=", 1)[1])
     require(cookies, "No session cookie returned")
     secret = mask("sk-1" + secrets.token_hex(18))
     status, _, _ = request("/api/v1/api-keys", {"name": "upgrade", "customSecret": secret},
@@ -105,7 +104,11 @@ def create_key(password):
 def verify_proxy(secret):
     status, _, body = request("/v1/models", headers={"x-api-key": secret})
     check_response("Proxy authentication", status)
-    require(isinstance(json.loads(body), dict), "Expected a model list response")
+    require(status == 200 and isinstance(json.loads(body).get("data"), list), "Expected a model list response")
+
+
+def random_key():
+    return mask(base64.b64encode(secrets.token_bytes(32)).decode())
 
 
 def main():
@@ -126,10 +129,7 @@ def main():
     env.pop("ENCRYPTION_PREVIOUS_KEY", None)
 
     def compose(*args, expected=0):
-        config = template
-        if env["SMOKE_IMAGE"] == OLD_IMAGE:
-            config = re.sub(r"(?m)^ +[-] Encryption__.*$", "", config)
-        result = run("docker", "compose", "-p", "upgrade-smoke", "-f", "-", *args, stdin=config, env=env)
+        result = run("docker", "compose", "-p", "upgrade-smoke", "-f", "-", *args, stdin=template, env=env)
         if expected == 0:
             require(result.returncode == 0, f"Compose {args[0]} failed ({result.returncode})")
         else:
@@ -149,7 +149,7 @@ def main():
     missing = compose("config", "--quiet", expected=1)
     require("ENCRYPTION_KEY" in missing.stderr, "Missing encryption key not reported")
     print("PASS Compose requires ENCRYPTION_KEY", flush=True)
-    env["ENCRYPTION_KEY"] = mask(base64.b64encode(secrets.token_bytes(32)).decode())
+    env["ENCRYPTION_KEY"] = random_key()
     try:
         start()
         print("PASS Fresh deployment and /api/health", flush=True)
@@ -157,6 +157,8 @@ def main():
 
         require(run("docker", "pull", OLD_IMAGE).returncode == 0, "Cannot pull v1.13.2")
         env["SMOKE_IMAGE"] = OLD_IMAGE
+        previous = random_key()
+        env["ENCRYPTION_KEY"] = previous
         start()
         secret = create_key(env["SMOKE_ADMIN"])
         verify_proxy(secret)
@@ -164,6 +166,7 @@ def main():
         stop()
 
         env["SMOKE_IMAGE"] = NEW_IMAGE
+        env["ENCRYPTION_KEY"] = random_key()
         check = compose("run", "--rm", "--no-deps", "backend", "--check-encryption", expected=1)
         require(check.returncode == 1 and "active current=0 previous=0" in check.stdout,
                 "Expected an incompatible row before adding PreviousKey")
@@ -174,9 +177,7 @@ def main():
         print("PASS Missing PreviousKey was reported without blocking startup", flush=True)
         stop()
 
-        original = run("docker", "run", "--rm", "--entrypoint", "cat", OLD_IMAGE, "/app/appsettings.json")
-        require(original.returncode == 0, "Cannot read v1.13.2 configuration")
-        env["ENCRYPTION_PREVIOUS_KEY"] = mask(json.loads(original.stdout)["Encryption"]["Key"])
+        env["ENCRYPTION_PREVIOUS_KEY"] = previous
         check = compose("run", "--rm", "--no-deps", "backend", "--check-encryption")
         require("active current=0 previous=1 fallback=0 unavailable=0" in check.stdout,
                 "Expected one row covered by PreviousKey")
