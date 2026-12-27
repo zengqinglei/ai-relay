@@ -72,6 +72,19 @@ jobs:
 
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: airelay_tests
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d airelay_tests"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -89,6 +102,8 @@ jobs:
 
       - name: Test
         id: tests
+        env:
+          AIRELAY_TEST_POSTGRES_PORT: '5432'
         run: dotnet test AiRelay.sln --configuration Release --no-build --logger trx --results-directory TestResults
 
       - uses: actions/upload-artifact@v7
