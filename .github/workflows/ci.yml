@@ -112,3 +112,13 @@ jobs:
           name: test-results
           path: backend/TestResults/*.trx
           if-no-files-found: error
+
+  upgrade-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build local application image
+        run: docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -t ai-relay:smoke .
+      - name: Check fresh deployment and upgrade from v1.13.2
+        run: python3 .github/scripts/upgrade-smoke.py
