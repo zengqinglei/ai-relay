@@ -24,6 +24,22 @@ public class EncryptionOptions
     public string? PreviousKey { get; set; }
 
     /// <summary>
+    /// 按实际解析逻辑检查当前配置，包括未配置时的兼容回退。
+    /// </summary>
+    public bool IsKeyFormatValid()
+    {
+        try
+        {
+            _ = GetKeyBytes();
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// 判断是否使用基础配置或内置回退值。比较解码后的字节，兼容两种编码。
     /// </summary>
     public bool UsesDefaultKey(string? baseKey)

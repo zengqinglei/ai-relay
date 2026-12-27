@@ -324,9 +324,15 @@ try
         var db = scope.ServiceProvider.GetRequiredService<AiRelayDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
-        if (!app.Environment.IsDevelopment())
+        var encryption = scope.ServiceProvider.GetRequiredService<IOptions<EncryptionOptions>>().Value;
+        if (!encryption.IsKeyFormatValid())
         {
-            var encryption = scope.ServiceProvider.GetRequiredService<IOptions<EncryptionOptions>>().Value;
+            logger.LogError(
+                "Invalid encryption key format. API key creation and validation will fail. " +
+                "Set Encryption__Key to a Base64 or hexadecimal encoding of 32 bytes.");
+        }
+        else if (!app.Environment.IsDevelopment())
+        {
             var defaults = ((IConfigurationRoot)app.Configuration).Providers.OfType<JsonConfigurationProvider>()
                 .FirstOrDefault(p => p.Source.Path == "appsettings.json");
             string? baseKey = null;
