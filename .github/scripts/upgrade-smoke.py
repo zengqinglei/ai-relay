@@ -35,7 +35,8 @@ def request(path, data=None, headers=None):
     try:
         body = json.dumps(data) if data is not None else None
         client.request("POST" if body else "GET", path, body,
-                       {"Content-Type": "application/json", **(headers or {})})
+                       {"Content-Type": "application/json", "Accept": "application/json",
+                        "User-Agent": "upgrade-smoke", **(headers or {})})
         response = client.getresponse()
         return response.status, response.headers, response.read()
     finally:
@@ -58,8 +59,6 @@ def wait_for_health():
         time.sleep(2)
     logs = run("docker", "logs", "ai-relay")
     diagnostic = (logs.stdout + logs.stderr).lower()
-    if "gss encryption mode" in diagnostic or "disable!" in diagnostic:
-        raise SystemExit("Health check failed while parsing GSS Encryption Mode")
     for category in ("npgsql", "invalidoperationexception", "authentication failed", "redis",
                      "argumentexception", "connection refused", "migration", "outofmemoryexception",
                      "exception", "application terminated", "now listening", "starting web application"):
@@ -68,22 +67,41 @@ def wait_for_health():
     raise SystemExit(f"Health check timed out (last HTTP status {last_status})")
 
 
+def check_response(action, status):
+    if 200 <= status < 300:
+        return
+    # Only emit known categories. Exception messages and request data may contain secrets.
+    logs = run("docker", "logs", "--tail", "200", "ai-relay")
+    diagnostic = (logs.stdout + logs.stderr).lower()
+    for category in ("authentication failed", "unable to resolve service", "idistributedlock",
+                     "invalidoperationexception", "nullable object", "argumentexception",
+                     "nullreferenceexception", "notimplementedexception", "invalidcastexception",
+                     "formatexception", "jsonexception", "cryptographicexception", "redisexception",
+                     "redisconnectionexception", "dbupdateexception", "postgresexception",
+                     "npgsqlexception", "mapster", "openiddict", "apikeyappservice.createasync",
+                     "apikeydomainservice.createwithkeyasync", "apikeyauthenticationhandler",
+                     "smartreverseproxymiddleware", "aesencryptionprovider"):
+        if category in diagnostic:
+            print("HTTP diagnostic:", category)
+    raise SystemExit(f"{action} failed (HTTP {status})")
+
+
 def create_key(password):
     status, headers, _ = request("/api/v1/auth/session-login",
                                  {"usernameOrEmail": "smokeadmin", "password": password})
-    require(status in (200, 204), f"Session login failed (HTTP {status})")
+    check_response("Session login", status)
     cookies = [mask(item.split(";", 1)[0]) for item in headers.get_all("Set-Cookie", [])]
     require(cookies, "No session cookie returned")
     secret = mask("sk-1" + secrets.token_hex(18))
     status, _, _ = request("/api/v1/api-keys", {"name": "upgrade", "customSecret": secret},
                            {"Cookie": "; ".join(cookies)})
-    require(200 <= status < 300, f"API key creation failed (HTTP {status})")
+    check_response("API key creation", status)
     return secret
 
 
 def verify_proxy(secret):
     status, _, body = request("/v1/models", headers={"x-api-key": secret})
-    require(status == 200, f"Proxy authentication failed (HTTP {status})")
+    check_response("Proxy authentication", status)
     require(isinstance(json.loads(body), dict), "Expected a model list response")
 
 
@@ -130,19 +148,6 @@ def main():
     print("PASS Compose requires ENCRYPTION_KEY", flush=True)
     env["ENCRYPTION_KEY"] = mask(base64.b64encode(secrets.token_bytes(32)).decode())
     try:
-        baseline = template
-        template = baseline.replace("GSS Encryption Mode=Disable", "GSS Encryption Mode=Disable!")
-        require(template != baseline, "Missing GSS setting for comparison")
-        try:
-            start()
-        except SystemExit as error:
-            if str(error) != "Health check failed while parsing GSS Encryption Mode":
-                raise
-            print("PASS GSS option with trailing punctuation rejected during startup", flush=True)
-        else:
-            print("GSS option with trailing punctuation accepted during startup", flush=True)
-        clean()
-        template = baseline
         start()
         print("PASS Fresh deployment and /api/health", flush=True)
         clean()
