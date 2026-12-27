@@ -130,6 +130,19 @@ def main():
     print("PASS Compose requires ENCRYPTION_KEY", flush=True)
     env["ENCRYPTION_KEY"] = mask(base64.b64encode(secrets.token_bytes(32)).decode())
     try:
+        baseline = template
+        template = baseline.replace("GSS Encryption Mode=Disable", "GSS Encryption Mode=Disable!")
+        require(template != baseline, "Missing GSS setting for comparison")
+        try:
+            start()
+        except SystemExit as error:
+            if str(error) != "Health check failed while parsing GSS Encryption Mode":
+                raise
+            print("PASS GSS option with trailing punctuation rejected during startup", flush=True)
+        else:
+            print("GSS option with trailing punctuation accepted during startup", flush=True)
+        clean()
+        template = baseline
         start()
         print("PASS Fresh deployment and /api/health", flush=True)
         clean()
