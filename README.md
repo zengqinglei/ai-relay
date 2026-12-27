@@ -347,6 +347,8 @@ export ENCRYPTION_KEY="$(openssl rand -base64 32)"
 
 **已有部署升级**时，如暂不轮换，请沿用原密钥。Compose 使用上表中的大写变量，直接部署使用 `Encryption__Key` 和 `Encryption__PreviousKey`，分别对应配置项 `Encryption:Key` 和 `Encryption:PreviousKey`。若原部署未显式配置密钥，请先安全确认原版本实际使用的密钥，无法确认时请勿更换。
 
+升级时保留原有 Compose 环境变量，逐项合入新配置，避免直接覆盖部署文件。若已有超级管理员，修改 `DefaultAdmin__Username` 不会重命名该用户或创建第二个管理员。没有超级管理员时，初始化程序会按配置的用户名查找用户，找到则提升权限，找不到则创建新管理员。
+
 **轮换步骤（PostgreSQL）**
 
 如果原来没有指定密钥，请先确认创建 API Key 时使用的版本和配置。不同版本创建的行可能使用不同的密钥。
@@ -371,8 +373,16 @@ Host=localhost;Port=5432;Database=AiRelay;Username=postgres;Password=YourPasswor
 
 ### Redis 连接字符串格式
 
-```bash
-redis:6379,password=YourRedisPassword（可选）,,ssl=true（可选）,abortConnect=false（可选）
+Compose 内置 Redis 通过内部网络访问，无需向宿主机映射端口。
+
+```text
+redis:6379,abortConnect=false
+```
+
+外部 Redis 如需密码和 TLS，请将以下示例中的地址和端口换成服务商提供的值，并通过部署环境注入 `REDIS_PASSWORD`。
+
+```yaml
+- ConnectionStrings__Redis=redis.example.com:6380,password=${REDIS_PASSWORD:?Set REDIS_PASSWORD},ssl=true,abortConnect=false
 ```
 
 > **注意**：未配置 Redis 时，系统使用内存缓存和内存锁，锁仅在**单个进程内**互斥。多进程或多实例部署时请配置 Redis。

@@ -19,18 +19,19 @@ services:
       - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=postgres;Password=YourSecurePassword;GSS Encryption Mode=Disable
 
       # Redis Configuration
-      - ConnectionStrings__Redis=redis:6379,password=YourRedisPassword（可选）,,ssl=true（可选）,abortConnect=false（可选）
+      # 外部 Redis 请按 README 配置 password 和 ssl=true。
+      - ConnectionStrings__Redis=redis:6379,abortConnect=false
 
       # Default Admin User (Change in production!)
-      - DefaultAdmin__Username=admin（可选）
+      - DefaultAdmin__Username=admin # 可选
       - DefaultAdmin__Password=Admin@123456
-      - DefaultAdmin__Email=admin@ai-relay.com（可选）
-      - DefaultAdmin__Nickname=系统管理员（可选）
+      - DefaultAdmin__Email=admin@ai-relay.com # 可选
+      - DefaultAdmin__Nickname=系统管理员 # 可选
 
       # JWT Configuration (Change SecretKey in production!)
       - Jwt__SecretKey=AiRelay-SuperSecretKey-ForProduction-MinimumLength32Characters!
-      - Jwt__Issuer=AiRelay（可选）
-      - Jwt__Audience=AiRelay（可选）
+      - Jwt__Issuer=AiRelay # 可选
+      - Jwt__Audience=AiRelay # 可选
 
       # CORS Configuration（可选）
       - Cors__AllowAnyLocalhost=false
