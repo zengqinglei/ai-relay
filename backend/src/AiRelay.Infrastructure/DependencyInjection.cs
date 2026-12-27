@@ -24,6 +24,7 @@ using AiRelay.Domain.Shared.OAuth.Google;
 using AiRelay.Infrastructure.Shared.OAuth.Authorize;
 using AiRelay.Infrastructure.Shared.OAuth.Google;
 using AiRelay.Domain.UsageRecords.Options;
+using AiRelay.Domain.UsageRecords.Repositories;
 using AiRelay.Infrastructure.BackgroundJobs;
 
 using AiRelay.Domain.ProviderGroups.DomainServices.SchedulingStrategy.AccountConcurrencyStrategy;
@@ -104,6 +105,10 @@ public static class DependencyInjection
         services.AddScoped<IApiKeyRepository, ApiKeyRepository>();
         services.AddScoped<IProviderGroupRepository, ProviderGroupRepository>();
         services.AddScoped<IProviderGroupAccountRelationRepository, ProviderGroupAccountRelationRepository>();
+        if (string.IsNullOrEmpty(configuration.GetConnectionString("Default")))
+            services.AddScoped<IUsageStatsRepository, InMemoryUsageStatsRepository>();
+        else
+            services.AddScoped<IUsageStatsRepository, UsageStatsRepository>();
 
         // ... (Rest of the method) ...
         // 分布式缓存 + 分布式锁（优先 Redis，否则内存降级）

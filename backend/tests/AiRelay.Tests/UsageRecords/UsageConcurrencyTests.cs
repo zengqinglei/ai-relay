@@ -13,11 +13,11 @@ using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.ProviderGroups.Repositories;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Dto;
-using AiRelay.Domain.Shared.Security.Aes;
 using AiRelay.Domain.Shared.Utilities;
 using AiRelay.Domain.UsageRecords.DomainServices;
 using AiRelay.Domain.UsageRecords.Entities;
 using AiRelay.Domain.UsageRecords.Providers;
+using AiRelay.Domain.UsageRecords.Repositories;
 using AiRelay.Domain.UsageRecords.ValueObjects;
 using AiRelay.Infrastructure.Persistence;
 using AiRelay.Tests.ApiKeys;
@@ -160,6 +160,41 @@ public class UsageConcurrencyTests : IAsyncLifetime
         await AssertTodayAsync(0, 3);
         await CompleteAsync(Usage, id);
         await AssertTodayAsync(1, 3);
+    }
+
+    [PostgresFact]
+    public async Task LateEvents_OnlyAddToTotalsAndNeverMoveTheDateBackwards()
+    {
+        var stats = _first.ServiceProvider.GetRequiredService<IUsageStatsRepository>();
+        var today = LocalDayAnchor.GetTodayUtcAnchor();
+        var yesterday = today.AddDays(-1);
+        await stats.AccumulateAccountCallAsync(_account.Id, true, today);
+        await stats.AccumulateAccountCostAsync(_account.Id, 3, 3m, today);
+        await stats.AccumulateApiKeyAsync(_key.Id, 3, 3m, true, today);
+        await stats.AccumulateAccountCallAsync(_account.Id, false, yesterday);
+        await stats.AccumulateAccountCostAsync(_account.Id, 5, 2m, yesterday);
+        await stats.AccumulateApiKeyAsync(_key.Id, 5, 2m, false, yesterday);
+
+        await AssertTodayAsync(1, 3);
+        var account = await Second.AccountTokens.AsNoTracking().SingleAsync();
+        Assert.Equal((2L, 1L, 8L, 5m), (account.UsageTotal, account.SuccessTotal, account.TokensTotal, account.CostTotal));
+        var key = await Second.ApiKeys.Select(k => new
+        {
+            k.StatsDate, k.UsageToday, k.SuccessToday, k.TokensToday, k.CostToday,
+            k.UsageTotal, k.SuccessTotal, k.TokensTotal, k.CostTotal
+        }).SingleAsync();
+        Assert.Equal(today, key.StatsDate);
+        Assert.Equal((1L, 1L, 3L, 3m), (key.UsageToday, key.SuccessToday, key.TokensToday, key.CostToday));
+        Assert.Equal((2L, 1L, 8L, 5m), (key.UsageTotal, key.SuccessTotal, key.TokensTotal, key.CostTotal));
+    }
+
+    [PostgresFact]
+    public async Task UpdateAsync_DetachedAccountStillPersists()
+    {
+        var detached = await First.AccountTokens.AsNoTracking().SingleAsync();
+        detached.Disable();
+        await _first.ServiceProvider.GetRequiredService<IRepository<AccountToken, Guid>>().UpdateAsync(detached);
+        Assert.False(await Second.AccountTokens.Select(a => a.IsActive).SingleAsync());
     }
 
     [PostgresFact]

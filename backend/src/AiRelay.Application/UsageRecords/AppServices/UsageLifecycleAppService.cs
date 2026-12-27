@@ -1,14 +1,12 @@
 using AiRelay.Application.UsageRecords.Dtos.Lifecycle;
-using AiRelay.Domain.ApiKeys.Entities;
-using AiRelay.Domain.ProviderAccounts.Entities;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.Utilities;
 using AiRelay.Domain.UsageRecords.DomainServices;
 using AiRelay.Domain.UsageRecords.Entities;
+using AiRelay.Domain.UsageRecords.Repositories;
 using Leistd.Ddd.Application.AppService;
 using Leistd.Ddd.Domain.Repositories;
 using Leistd.Ddd.Infrastructure.Persistence.Repositories;
-using Leistd.Lock.Core;
 using Microsoft.Extensions.Logging;
 
 namespace AiRelay.Application.UsageRecords.AppServices;
@@ -19,10 +17,8 @@ namespace AiRelay.Application.UsageRecords.AppServices;
 public class UsageLifecycleAppService(
     IRepository<UsageRecord, Guid> usageRepository,
     IRepository<UsageRecordAttempt, Guid> attemptRepository,
-    IRepository<AccountToken, Guid> accountTokenRepository,
-    IRepository<ApiKey, Guid> apiKeyRepository,
+    IUsageStatsRepository statsRepository,
     UsageRecordDomainService usageRecordDomainService,
-    IDistributedLock distributedLock,
     IQueryableAsyncExecuter asyncExecuter,
     ILogger<UsageLifecycleAppService> logger) : BaseAppService, IUsageLifecycleAppService
 {
@@ -115,7 +111,8 @@ public class UsageLifecycleAppService(
         await attemptRepository.UpdateAsync(attempt, cancellationToken: cancellationToken);
 
         // 累加账号调用次数统计
-        await AccumulateAccountTokenCallStatsAsync(attempt.AccountTokenId, input.Status == UsageStatus.Success, cancellationToken);
+        await statsRepository.AccumulateAccountCallAsync(attempt.AccountTokenId,
+            input.Status == UsageStatus.Success, LocalDayAnchor.GetTodayUtcAnchor(), cancellationToken);
 
         logger.LogDebug(
             "完成 UsageRecordAttempt: UsageId={UsageId}, Attempt={AttemptNumber}, Status={Status}",
@@ -180,45 +177,16 @@ public class UsageLifecycleAppService(
         var cost = record.FinalCost ?? 0m;
         var isSuccess = record.Status == UsageStatus.Success;
 
+        var anchor = LocalDayAnchor.GetTodayUtcAnchor();
         if (record.ApiKeyId.HasValue)
         {
-            await AccumulateApiKeyStatsAsync(record.ApiKeyId.Value, tokens, cost, isSuccess, cancellationToken);
+            await statsRepository.AccumulateApiKeyAsync(record.ApiKeyId.Value, tokens, cost, isSuccess, anchor, cancellationToken);
         }
 
         // 若有最终账号，累加 token/cost 统计
         if (accountTokenId.HasValue)
         {
-            await AccumulateAccountTokenCostStatsAsync(accountTokenId.Value, tokens, cost, cancellationToken);
+            await statsRepository.AccumulateAccountCostAsync(accountTokenId.Value, tokens, cost, anchor, cancellationToken);
         }
-    }
-
-    private async Task AccumulateAccountTokenCallStatsAsync(Guid accountTokenId, bool isSuccess, CancellationToken cancellationToken)
-    {
-        await using var handle = await distributedLock.LockAsync($"stats:account:{accountTokenId}", cancellationToken);
-        var account = await accountTokenRepository.GetByIdAsync(accountTokenId, cancellationToken);
-        if (account == null) return;
-        var todayUtcAnchor = LocalDayAnchor.GetTodayUtcAnchor();
-        account.AccumulateCallStats(isSuccess, todayUtcAnchor);
-        await accountTokenRepository.UpdateAsync(account, cancellationToken: cancellationToken);
-    }
-
-    private async Task AccumulateAccountTokenCostStatsAsync(Guid accountTokenId, long tokens, decimal cost, CancellationToken cancellationToken)
-    {
-        await using var handle = await distributedLock.LockAsync($"stats:account:{accountTokenId}", cancellationToken);
-        var account = await accountTokenRepository.GetByIdAsync(accountTokenId, cancellationToken);
-        if (account == null) return;
-        var todayUtcAnchor = LocalDayAnchor.GetTodayUtcAnchor();
-        account.AccumulateCostStats(tokens, cost, todayUtcAnchor);
-        await accountTokenRepository.UpdateAsync(account, cancellationToken: cancellationToken);
-    }
-
-    private async Task AccumulateApiKeyStatsAsync(Guid apiKeyId, long tokens, decimal cost, bool isSuccess, CancellationToken cancellationToken)
-    {
-        await using var handle = await distributedLock.LockAsync($"stats:apikey:{apiKeyId}", cancellationToken);
-        var apiKey = await apiKeyRepository.GetByIdAsync(apiKeyId, cancellationToken);
-        if (apiKey == null) return;
-        var todayUtcAnchor = LocalDayAnchor.GetTodayUtcAnchor();
-        apiKey.AccumulateStats(tokens, cost, isSuccess, todayUtcAnchor);
-        await apiKeyRepository.UpdateAsync(apiKey, cancellationToken: cancellationToken);
     }
 }

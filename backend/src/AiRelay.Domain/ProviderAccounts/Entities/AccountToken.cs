@@ -129,6 +129,7 @@ public class AccountToken : DeletionAuditedEntity<Guid>
 
         UsageTotal++;
         if (isSuccess) SuccessTotal++;
+        if (StatsDate > anchor) return;
 
         if (StatsDate != anchor)
         {
@@ -155,11 +156,14 @@ public class AccountToken : DeletionAuditedEntity<Guid>
         // 1. 累加全局总量（不受跨日影响）
         TokensTotal += tokens;
         CostTotal += cost;
+        if (StatsDate > anchor) return;
 
         // 2. 处理今日统计
         if (StatsDate != anchor)
         {
             // 跨日了：今日统计重置为当前这一笔的值
+            UsageToday = 0;
+            SuccessToday = 0;
             TokensToday = tokens;
             CostToday = cost;
             StatsDate = anchor;

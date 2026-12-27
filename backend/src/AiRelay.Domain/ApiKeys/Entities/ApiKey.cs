@@ -93,6 +93,7 @@ public class ApiKey : DeletionAuditedEntity<Guid>
         TokensTotal += tokens;
         CostTotal += cost;
         if (isSuccess) SuccessTotal++;
+        if (StatsDate > todayUtcAnchor) return;
 
         if (StatsDate != todayUtcAnchor)
         {
