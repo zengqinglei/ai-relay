@@ -18,6 +18,7 @@ using AiRelay.Domain.UsageRecords.Options;
 using AiRelay.Domain.Users.Options;
 using AiRelay.Infrastructure;
 using AiRelay.Infrastructure.Persistence;
+using AiRelay.Infrastructure.Shared.Security.Aes;
 using Leistd.DependencyInjection;
 using Leistd.Exception.AspNetCore;
 using Leistd.Security.AspNetCore;
@@ -304,6 +305,11 @@ try
         {
             logger.LogInformation("使用内存数据库，跳过迁移");
         }
+
+        var rotation = scope.ServiceProvider.GetRequiredService<ApiKeyRotationService>();
+        var rotated = await rotation.RotateAsync(app.Lifetime.ApplicationStopping);
+        if (rotated > 0)
+            logger.LogInformation("Rotated {Count} API keys.", rotated);
     }
 
     // 7. 中间件管道配置
@@ -372,6 +378,11 @@ try
     app.MapAiRelaySpaFallback();
 
     app.Run();
+}
+catch (ApiKeyRotationException ex)
+{
+    Log.Fatal("API key rotation failed. {Reason}", ex.Message);
+    Environment.ExitCode = 1;
 }
 catch (Exception ex) when (ex is not HostAbortedException)
 {

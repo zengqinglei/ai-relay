@@ -19,6 +19,11 @@ public class EncryptionOptions
     public string? Key { get; set; }
 
     /// <summary>
+    /// 轮换期间使用的原密钥，与 Key 格式相同。轮换完成后移除此项。
+    /// </summary>
+    public string? PreviousKey { get; set; }
+
+    /// <summary>
     /// 获取加密密钥字节数组
     /// </summary>
     public byte[] GetKeyBytes()

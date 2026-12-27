@@ -206,6 +206,7 @@ public static class DependencyInjection
 
         // AES 加密服务（无状态，使用 Transient 生命周期）
         services.AddTransient<IAesEncryptionProvider, AesEncryptionProvider>();
+        services.AddScoped<ApiKeyRotationService>();
 
         // 注册 OAuth 提供商服务 (Keyed 模式)
         // 1. Google 系 (同时支持 "google" 字符串用于系统登录)

@@ -1,0 +1,185 @@
+using System.Security.Cryptography;
+using AiRelay.Domain.ApiKeys.DomainServices;
+using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ApiKeys.Repositories;
+using AiRelay.Domain.Shared.Security.Aes;
+using AiRelay.Domain.Shared.Security.Aes.Options;
+using AiRelay.Infrastructure.Persistence;
+using AiRelay.Infrastructure.Shared.Security.Aes;
+using Leistd.Ddd.Infrastructure.Persistence.Repositories;
+using Leistd.UnitOfWork.Core.Uow;
+using Leistd.UnitOfWork.EfCore.Database;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace AiRelay.Tests.ApiKeys;
+
+public class ApiKeyRotationTests : IAsyncLifetime
+{
+    // 轮换扫描整表，每个测试使用独立的临时数据库。
+    private readonly string _database = $"airelay_rotation_{Guid.NewGuid():N}";
+    private readonly string _key = RandomValue();
+    private readonly string _previous = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    private ServiceProvider _provider = null!;
+    private AsyncServiceScope _scope;
+    private AiRelayDbContext Db => _scope.ServiceProvider.GetRequiredService<AiRelayDbContext>();
+
+    public async Task InitializeAsync()
+    {
+        _provider = ApiKeyPostgres.CreateProvider(_database, _key, _previous);
+        _scope = _provider.CreateAsyncScope();
+        await Db.Database.EnsureCreatedAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        await Db.Database.EnsureDeletedAsync();
+        await _scope.DisposeAsync();
+        await _provider.DisposeAsync();
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_OriginalSecretValidatesAndDecrypts_OnlyTwoColumnsChange()
+    {
+        var (id, secret) = await InsertAsync(_previous);
+        var before = await OtherColumnsAsync();
+
+        Assert.Equal(1, await RotateAsync());
+        Assert.True(before.SequenceEqual(await OtherColumnsAsync()));
+
+        // 移除 PreviousKey 后走正常验证链路。
+        await using var provider = ApiKeyPostgres.CreateProvider(_database, _key);
+        await using var scope = provider.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var encryption = services.GetRequiredService<IAesEncryptionProvider>();
+        var service = new ApiKeyDomainService(
+            services.GetRequiredService<IApiKeyRepository>(),
+            new EfCoreRepository<AiRelayDbContext, ApiKeyProviderGroupBinding, Guid>(
+                services.GetRequiredService<IDbContextProvider<AiRelayDbContext>>(),
+                services.GetRequiredService<IUnitOfWorkManager>()),
+            encryption, NullLogger<ApiKeyDomainService>.Instance);
+        var validated = await service.ValidateKeyAsync(secret);
+        Assert.NotNull(validated);
+        Assert.Equal(id, validated.Id);
+        Assert.True(encryption.Decrypt(validated.EncryptedSecret) == secret);
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_IncludesSoftDeletedRows()
+    {
+        var (id, secret) = await InsertAsync(_previous);
+        var key = await Db.ApiKeys.SingleAsync();
+        Db.Remove(key);
+        await Db.SaveChangesAsync();
+        Assert.False(await Db.ApiKeys.AnyAsync());
+
+        Assert.Equal(1, await RotateAsync());
+        var saved = await ReadAsync(id);
+        Assert.True(saved.IsDeleted);
+        AssertVerified(saved, secret);
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_InvalidHashOnSecondRow_RollsBackAllChanges()
+    {
+        await InsertAsync(_previous);
+        await InsertAsync(_previous);
+        var last = await Db.ApiKeys.OrderByDescending(k => k.Id).Select(k => k.Id).FirstAsync();
+        await Db.Database.ExecuteSqlInterpolatedAsync(
+            $"""UPDATE "ApiKeys" SET "SecretHash" = reverse("SecretHash") WHERE "Id" = {last}""");
+        var before = await SnapshotAsync();
+
+        var error = await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync());
+        Assert.True(error.Message == $"Invalid row Id {last} among 2 rows.");
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_MixedRows_OnlyRotatesRemainingRowsOnce()
+    {
+        var (id, secret) = await InsertAsync(_previous);
+        var (currentId, currentSecret) = await InsertAsync(_key);
+        var original = await ReadAsync(currentId);
+
+        Assert.Equal(1, await RotateAsync());
+        AssertVerified(await ReadAsync(id), secret);
+        var current = await ReadAsync(currentId);
+        AssertVerified(current, currentSecret);
+        Assert.True(original.EncryptedSecret == current.EncryptedSecret);
+        var before = await SnapshotAsync();
+        Assert.Equal(0, await RotateAsync());
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_ConcurrentInstances_OnlyOneWrites()
+    {
+        var (first, firstSecret) = await InsertAsync(_previous);
+        var (second, secondSecret) = await InsertAsync(_previous);
+        await using var other = ApiKeyPostgres.CreateProvider(_database, _key, _previous);
+
+        var counts = await Task.WhenAll(RotateAsync(), RotateAsync(other));
+
+        Assert.Equal(new[] { 0, 2 }, counts.Order());
+        AssertVerified(await ReadAsync(first), firstSecret);
+        AssertVerified(await ReadAsync(second), secondSecret);
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_WithoutPreviousKey_LeavesAllRowsUntouched()
+    {
+        await InsertAsync(_previous);
+        var before = await SnapshotAsync();
+        await using var provider = ApiKeyPostgres.CreateProvider(_database, _key);
+        Assert.Equal(0, await RotateAsync(provider));
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+    }
+
+    [PostgresFact]
+    public async Task RotateAsync_SameKeyInDifferentEncodings_RejectsStartup()
+    {
+        var equivalent = Convert.ToHexString(Convert.FromBase64String(_key));
+        await using var provider = ApiKeyPostgres.CreateProvider(_database, _key, equivalent);
+        var error = await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync(provider));
+        Assert.True(error.Message.Contains("must differ", StringComparison.Ordinal));
+    }
+
+    private async Task<int> RotateAsync(ServiceProvider? provider = null)
+    {
+        await using var scope = (provider ?? _provider).CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ApiKeyRotationService>().RotateAsync();
+    }
+
+    private async Task<(Guid Id, string Secret)> InsertAsync(string key)
+    {
+        var secret = RandomValue();
+        var encryption = new AesEncryptionProvider(Options.Create(new EncryptionOptions { Key = key }));
+        var apiKey = new ApiKey(Guid.NewGuid(), "rotation", null, encryption.Encrypt(secret), encryption.ComputeHash(secret));
+        Db.ApiKeys.Add(apiKey);
+        await Db.SaveChangesAsync();
+        Db.ChangeTracker.Clear();
+        return (apiKey.Id, secret);
+    }
+
+    private void AssertVerified(ApiKey row, string secret)
+    {
+        var encryption = _scope.ServiceProvider.GetRequiredService<IAesEncryptionProvider>();
+        Assert.True(encryption.Decrypt(row.EncryptedSecret) == secret);
+        Assert.True(encryption.ComputeHash(secret) == row.SecretHash);
+    }
+
+    private Task<ApiKey> ReadAsync(Guid id) =>
+        Db.ApiKeys.IgnoreQueryFilters().AsNoTracking().SingleAsync(k => k.Id == id);
+
+    // 比较行版本和全部列，断言仅输出布尔值。
+    private Task<List<string>> SnapshotAsync() => Db.Database.SqlQueryRaw<string>(
+        """SELECT k.xmin::text || to_jsonb(k)::text AS "Value" FROM "ApiKeys" k ORDER BY k."Id" """).ToListAsync();
+
+    private Task<List<string>> OtherColumnsAsync() => Db.Database.SqlQueryRaw<string>(
+        """SELECT (to_jsonb(k) - 'EncryptedSecret' - 'SecretHash')::text AS "Value" FROM "ApiKeys" k ORDER BY k."Id" """).ToListAsync();
+
+    private static string RandomValue() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+}

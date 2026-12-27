@@ -1,31 +1,23 @@
 using System.Linq.Expressions;
-using System.Security.Claims;
 using AiRelay.Domain.ApiKeys.DomainServices;
 using AiRelay.Domain.ApiKeys.Entities;
 using AiRelay.Domain.ApiKeys.Repositories;
 using AiRelay.Domain.Shared.Security.Aes;
 using AiRelay.Domain.Shared.Utilities;
-using AiRelay.Infrastructure;
 using AiRelay.Infrastructure.Persistence;
 using AiRelay.Infrastructure.Persistence.Repositories;
 using Leistd.Ddd.Infrastructure.Persistence.Repositories;
-using Leistd.Security.Claims;
-using Leistd.Security.Users;
 using Leistd.UnitOfWork.Core.Uow;
 using Leistd.UnitOfWork.EfCore.Database;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Npgsql;
 using Xunit;
 
 namespace AiRelay.Tests.ApiKeys;
 
 public class ApiKeyValidationTests
 {
-    private const string PortVariable = "AIRELAY_TEST_POSTGRES_PORT";
-
     [PostgresFact]
     public async Task ValidateKeyAsync_PreservesConcurrentUsageAndCost()
     {
@@ -63,18 +55,7 @@ public class ApiKeyValidationTests
     private static async Task<ApiKey> ValidateWithConcurrentChangeAsync(
         Action<ApiKey> change, QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
     {
-        var database = new NpgsqlConnectionStringBuilder
-        {
-            Host = "127.0.0.1",
-            Port = int.Parse(Environment.GetEnvironmentVariable(PortVariable)!),
-            Database = "airelay_tests",
-            Username = "postgres"
-        };
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton<ICurrentUser>(new CurrentUser(new AnonymousPrincipalAccessor()));
-        services.AddInfrastructureServices(new ConfigurationManager { ["ConnectionStrings:Default"] = database.ConnectionString });
-        await using var provider = services.BuildServiceProvider();
+        await using var provider = ApiKeyPostgres.CreateProvider("airelay_tests");
         await using var validationScope = provider.CreateAsyncScope();
         await using var writerScope = provider.CreateAsyncScope();
 
@@ -125,20 +106,5 @@ public class ApiKeyValidationTests
         public string ComputeHash(string plainText) => plainText;
         public string Encrypt(string plainText) => throw new NotSupportedException();
         public string Decrypt(string cipherText) => throw new NotSupportedException();
-    }
-
-    private sealed class AnonymousPrincipalAccessor : CurrentPrincipalAccessor
-    {
-        protected override ClaimsPrincipal? GetClaimsPrincipal() => null;
-    }
-
-    private sealed class PostgresFactAttribute : FactAttribute
-    {
-        public PostgresFactAttribute()
-        {
-            if (Environment.GetEnvironmentVariable(PortVariable) == null &&
-                Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
-                Skip = $"Set {PortVariable} to run against a local PostgreSQL test database.";
-        }
     }
 }
