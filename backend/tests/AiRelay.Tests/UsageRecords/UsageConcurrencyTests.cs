@@ -1,9 +1,19 @@
+using System.Runtime.CompilerServices;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using AiRelay.Application.ChatSessions.AppServices;
+using AiRelay.Application.ChatSessions.Dtos;
 using AiRelay.Application.UsageRecords.AppServices;
+using AiRelay.Domain.ApiKeys.DomainServices;
 using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ApiKeys.Repositories;
+using AiRelay.Domain.ChatSessions.Entities;
 using AiRelay.Domain.ProviderAccounts.Entities;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.ProviderGroups.Repositories;
+using AiRelay.Domain.Shared.ExternalServices.ModelClient.Dto;
+using AiRelay.Domain.Shared.Security.Aes;
 using AiRelay.Domain.Shared.Utilities;
 using AiRelay.Domain.UsageRecords.DomainServices;
 using AiRelay.Domain.UsageRecords.Entities;
@@ -14,6 +24,9 @@ using AiRelay.Tests.ApiKeys;
 using Leistd.Ddd.Domain.Entities;
 using Leistd.Ddd.Domain.Repositories;
 using Leistd.Ddd.Infrastructure.Persistence.Repositories;
+using Leistd.Security.Claims;
+using Leistd.Security.Users;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -34,7 +47,8 @@ public class UsageConcurrencyTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _provider = ApiKeyPostgres.CreateProvider($"airelay_usage_{Guid.NewGuid():N}", configure: services =>
+        _provider = ApiKeyPostgres.CreateProvider($"airelay_usage_{Guid.NewGuid():N}",
+            key: Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), configure: services =>
         {
             Register<UsageRecord>(services);
             Register<UsageRecordDetail>(services);
@@ -42,6 +56,10 @@ public class UsageConcurrencyTests : IAsyncLifetime
             Register<UsageRecordAttemptDetail>(services);
             Register<AccountToken>(services);
             Register<ApiKey>(services);
+            Register<ApiKeyProviderGroupBinding>(services);
+            Register<ChatSession>(services);
+            Register<ChatMessage>(services);
+            services.AddScoped<ApiKeyDomainService>();
             services.AddSingleton<IPricingProvider, Pricing>();
             services.AddScoped<UsageRecordDomainService>();
             services.AddScoped<UsageLifecycleAppService>();
@@ -160,6 +178,94 @@ public class UsageConcurrencyTests : IAsyncLifetime
         Assert.Contains("b", saved.ModelWhites!);
         Assert.Equal("b", saved.ModelMapping!["a"]);
         Assert.Contains(saved.LimitedModels!, model => model.ModelKey == "b");
+    }
+
+    [PostgresFact]
+    public async Task UpdateAsync_ReplacingAndClearingGroupAssignments()
+    {
+        var groups = _first.ServiceProvider.GetRequiredService<IProviderGroupRepository>();
+        var kept = Guid.NewGuid();
+        var removed = Guid.NewGuid();
+        var added = Guid.NewGuid();
+        var group = await groups.InsertAsync(new ProviderGroup("group", null, [kept, removed]));
+        var original = group.AssignedUsers.Single(u => u.UserId == kept).Id;
+
+        async Task ChangeAsync(string name, List<Guid> users)
+        {
+            First.ChangeTracker.Clear();
+            var loaded = await groups.GetWithDetailsAsync(group.Id);
+            Assert.NotNull(loaded);
+            loaded.Update(name, null, users, 1m);
+            await groups.UpdateAsync(loaded);
+            Assert.Equal(name, await Second.ProviderGroups.Select(g => g.Name).SingleAsync());
+            Assert.Equal(users.Order(), (await Second.ProviderGroupAssignedUsers.Select(u => u.UserId).ToListAsync()).Order());
+        }
+
+        await ChangeAsync("group", [kept, added]);
+        await ChangeAsync("renamed", [kept, added]);
+        Assert.Equal(original, await Second.ProviderGroupAssignedUsers.Where(x => x.UserId == kept).Select(x => x.Id).SingleAsync());
+        await ChangeAsync("empty", []);
+        await ChangeAsync("restored", [removed]);
+    }
+
+    [PostgresFact]
+    public async Task ApiKeyDomainService_CreatesAndRebuildsBindings()
+    {
+        var original = new ProviderGroup("original", null);
+        var added = new ProviderGroup("added", null);
+        First.AddRange(original, added);
+        await First.SaveChangesAsync();
+        var service = _first.ServiceProvider.GetRequiredService<ApiKeyDomainService>();
+        var key = await service.CreateWithKeyAsync(Guid.NewGuid(), "bindings", null, null, null, [(1, original.Id)]);
+        First.ChangeTracker.Clear();
+        var loaded = await _first.ServiceProvider.GetRequiredService<IApiKeyRepository>().GetWithDetailsAsync(key.Id);
+        Assert.NotNull(loaded);
+        Assert.Equal(original.Id, Assert.Single(loaded.Bindings).ProviderGroupId);
+        await service.UpdateAsync(loaded, "updated", null, null, [(1, added.Id), (2, original.Id)]);
+        var bindings = await Second.ApiKeyProviderGroupBindings.Where(b => b.ApiKeyId == key.Id)
+            .OrderBy(b => b.Priority).Select(b => b.ProviderGroupId).ToListAsync();
+        Assert.Equal(new[] { added.Id, original.Id }, bindings);
+    }
+
+    [PostgresFact]
+    public async Task ChatSessionAppService_SendMessageAsync_InsertsBothMessagesOnce()
+    {
+        var userId = Guid.NewGuid();
+        var session = new ChatSession(userId, "session", null, "model");
+        First.Add(session);
+        await First.SaveChangesAsync();
+        First.ChangeTracker.Clear();
+        var services = _first.ServiceProvider;
+        var service = new ChatSessionAppService(
+            services.GetRequiredService<IRepository<ChatSession, Guid>>(),
+            services.GetRequiredService<IRepository<ChatMessage, Guid>>(),
+            services.GetRequiredService<IProviderGroupRepository>(),
+            services.GetRequiredService<IProviderGroupAccountRelationRepository>(),
+            new ChatExecution(), null!, null!, null!, null!, new CurrentUser(new Principal(userId)),
+            services.GetRequiredService<IQueryableAsyncExecuter>(), NullLogger<ChatSessionAppService>.Instance);
+        await foreach (var item in service.SendMessageAsync(session.Id, new() { Content = "question" },
+                           new WorkspaceChatRequestContextDto(new Dictionary<string, string>(), "/chat", null)))
+            Assert.Equal("reply", item.Content);
+
+        Assert.Equal(2, await Second.ChatSessions.Select(s => s.MessageCount).SingleAsync());
+        var messages = await Second.ChatMessages.Select(m => m.Content).ToListAsync();
+        Assert.Equal(new[] { "question", "reply" }, messages.Order());
+    }
+
+    private sealed class Principal(Guid id) : CurrentPrincipalAccessor
+    {
+        protected override ClaimsPrincipal GetClaimsPrincipal() =>
+            new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id.ToString())], "test"));
+    }
+
+    private sealed class ChatExecution : IWorkspaceChatExecutionAppService
+    {
+        public async IAsyncEnumerable<StreamEvent> ExecuteAsync(ChatSession session,
+            WorkspaceChatRequestContextDto requestContext, [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            yield return new StreamEvent { Content = "reply" };
+        }
     }
 
     [PostgresFact]
