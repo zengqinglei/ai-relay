@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: ['feature/**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        id: install
+        run: npm ci --no-audit --no-fund
+
+      - name: ESLint
+        run: npm run lint:ts
+
+      - name: Stylelint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint:style
+
+      - name: Build
+        run: npm run build -- --configuration=pages --base-href /ai-relay/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend
+          path: frontend/dist/airelay-web/browser
+          if-no-files-found: error
+
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore AiRelay.sln
+
+      - name: Build
+        run: dotnet build AiRelay.sln --configuration Release --no-restore
+
+      - name: Test
+        id: tests
+        run: dotnet test AiRelay.sln --configuration Release --no-build --logger trx --results-directory TestResults
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        with:
+          name: test-results
+          path: backend/TestResults/*.trx
+          if-no-files-found: error
