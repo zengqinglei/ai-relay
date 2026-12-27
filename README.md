@@ -349,11 +349,17 @@ export ENCRYPTION_KEY="$(openssl rand -base64 32)"
 
 **轮换步骤（PostgreSQL）**
 
+如果原来没有指定密钥，请先确认创建 API Key 时使用的版本和配置。不同版本创建的行可能使用不同的密钥。
+
+- `v1.11.0` 及更早的 1.x 版本读取 `ENCRYPTION_KEY`。未设置时使用该版本 `backend/src/AiRelay.Domain/Shared/Security/Aes/Options/EncryptionOptions.cs` 的固定回退逻辑。可在受控环境调用该版本的 `new EncryptionOptions().GetKeyBytes()`，将结果编码为 Base64 后直接交给密钥管理器，切勿打印。
+- 从 `v1.11.1` 起读取 `Encryption:Key`。优先核对部署覆盖项 `Encryption__Key`，否则从原镜像的 `/app/appsettings.json` 或对应版本 `backend/src/AiRelay.Api/appsettings.json` 的该配置项取得。该项为空时仍使用内置回退。
+
 1. 暂停写入，备份数据库，确认备份和原密钥均可恢复。
 2. 生成并保存新密钥。在待启动的配置中把新密钥填入 `Key`，原密钥填入 `PreviousKey`。两者不能相同。
-3. **停止全部旧实例后再启动一个新实例，禁止滚动升级。** 新旧配置的实例不能同时提供服务。应用会在数据库迁移后、接收请求前轮换并校验全部 API Key，包括软删除记录。
-4. 确认应用启动成功，使用原有 API Key 发起一次请求并验证结果。保留相同配置再次启动时，已完成轮换的行会跳过。
-5. 移除 `PreviousKey`，仅保留新密钥。用一致的配置重新启动所有实例，验证后恢复流量。旧备份仍需要原密钥，请按备份保留期妥善保管。
+3. 使用新镜像和待启动配置运行 `docker compose run --rm --no-deps backend --check-encryption`，或运行 `dotnet AiRelay.Api.dll --check-encryption`。保持 PostgreSQL 可访问。此操作仅开启只读事务，不迁移或启动服务。分别查看未删除行（active）及软删除行（deleted），按当前密钥、原密钥、固定回退、不可用的顺序归类，最多列出 20 个不可用行 ID。**仅在退出码为 0 时继续。** 如仍有 fallback 或 unavailable，先核实各来源。若混有两种旧密钥，可先用其中一把作为当前密钥、另一把作为原密钥完成一次轮换，再按同样步骤轮换到目标密钥。每轮都须先备份并通过检查。
+4. **停止全部旧实例后再启动一个新实例，禁止滚动升级。** 新旧配置的实例不能同时提供服务。应用会在数据库迁移后、接收请求前轮换并校验全部 API Key，包括软删除记录。
+5. 确认应用启动成功，使用原有 API Key 发起一次请求并验证结果。保留相同配置再次启动时，已完成轮换的行会跳过。
+6. 移除 `PreviousKey`，仅保留新密钥。用一致的配置重新启动所有实例，验证后恢复流量。旧备份仍需要原密钥，请按备份保留期妥善保管。
 
 **失败退回**时保持流量暂停，停止全部实例。任一行验证失败都会回滚轮换事务并终止启动。如需退回，请恢复轮换前的数据库备份，换回原密钥，移除 `PreviousKey`，再启动原版本并验证。
 

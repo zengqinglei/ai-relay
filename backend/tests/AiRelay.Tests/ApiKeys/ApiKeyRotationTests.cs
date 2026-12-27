@@ -42,6 +42,45 @@ public class ApiKeyRotationTests : IAsyncLifetime
     }
 
     [PostgresFact]
+    public async Task CheckAsync_ClassifiesAllSourcesAndLimitsIdsWithoutWriting()
+    {
+        await InsertAsync(_key);
+        await InsertAsync(_previous);
+        await InsertAsync(null);
+        var (deletedId, _) = await InsertAsync(_previous);
+        Db.Remove(await Db.ApiKeys.SingleAsync(k => k.Id == deletedId));
+        await Db.SaveChangesAsync();
+        for (var i = 0; i < 21; i++)
+            await InsertAsync(RandomValue());
+
+        var before = await SnapshotAsync();
+        var result = await _scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>().CheckAsync();
+        Assert.False(result.Ready);
+        Assert.Equal(1, result.Active.Current);
+        Assert.Equal(1, result.Active.Previous);
+        Assert.Equal(1, result.Active.Fallback);
+        Assert.Equal(21, result.Active.Unavailable);
+        Assert.Equal(1, result.Deleted.Previous);
+        Assert.Equal(20, result.UnavailableIds.Distinct().Count());
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
+
+        await using var provider = ApiKeyPostgres.CreateProvider(_database, _key);
+        await using var scope = provider.CreateAsyncScope();
+        var check = scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>();
+        Assert.Equal(23, await check.CountIncompatibleAsync());
+    }
+
+    [PostgresFact]
+    public async Task CheckAsync_AllRowsCoveredByCurrentAndPrevious_Ready()
+    {
+        await InsertAsync(_key);
+        await InsertAsync(_previous);
+        var check = _scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>();
+        Assert.True((await check.CheckAsync()).Ready);
+        Assert.Equal(0, await check.CountIncompatibleAsync());
+    }
+
+    [PostgresFact]
     public async Task RotateAsync_OriginalSecretValidatesAndDecrypts_OnlyTwoColumnsChange()
     {
         var (id, secret) = await InsertAsync(_previous);
@@ -213,7 +252,7 @@ public class ApiKeyRotationTests : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<ApiKeyRotationService>().RotateAsync();
     }
 
-    private async Task<(Guid Id, string Secret)> InsertAsync(string key)
+    private async Task<(Guid Id, string Secret)> InsertAsync(string? key)
     {
         var secret = RandomValue();
         var encryption = new AesEncryptionProvider(Options.Create(new EncryptionOptions { Key = key }));

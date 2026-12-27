@@ -105,7 +105,7 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
         return rotated;
     }
 
-    private static bool TryVerify(AesEncryptionProvider provider, string encrypted, string hash, out string plainText)
+    internal static bool TryVerify(AesEncryptionProvider provider, string encrypted, string hash, out string plainText)
     {
         try
         {

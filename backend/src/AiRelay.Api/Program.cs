@@ -35,6 +35,32 @@ using Serilog;
 using Microsoft.AspNetCore.Authorization;
 using AiRelay.Domain.Shared.Email.Options;
 
+if (args.Contains("--check-encryption"))
+{
+    try
+    {
+        // 只构建配置和独立的数据库上下文，不构建或启动主机。
+        var config = WebApplication.CreateBuilder(args.Where(a => a != "--check-encryption").ToArray()).Configuration;
+        var settings = config.GetSection(EncryptionOptions.SectionName).Get<EncryptionOptions>() ?? new();
+        var dbOptions = new DbContextOptionsBuilder<AiRelayDbContext>()
+            .UseNpgsql(config.GetConnectionString("Default")).Options;
+        await using var db = new AiRelayDbContext(dbOptions, null);
+        var check = new ApiKeyEncryptionCheck(db, Options.Create(settings));
+        var result = await check.CheckAsync();
+        Console.WriteLine($"active {result.Active}");
+        Console.WriteLine($"deleted {result.Deleted}");
+        foreach (var id in result.UnavailableIds)
+            Console.WriteLine($"unavailable id={id}");
+        Environment.ExitCode = result.Ready ? 0 : 1;
+    }
+    catch (Exception)
+    {
+        Console.Error.WriteLine("Encryption check failed. Check configuration and database access.");
+        Environment.ExitCode = 2;
+    }
+    return;
+}
+
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .CreateLogger();
@@ -329,6 +355,14 @@ try
         var rotated = await rotation.RotateAsync(app.Lifetime.ApplicationStopping);
         if (rotated > 0)
             logger.LogInformation("Rotated {Count} API keys.", rotated);
+        var check = scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>();
+        var incompatible = await check.CountIncompatibleAsync(app.Lifetime.ApplicationStopping);
+        if (incompatible > 0)
+        {
+            logger.LogError(
+                "{Count} active API key rows failed encryption verification. Run --check-encryption and check Encryption:PreviousKey.",
+                incompatible);
+        }
     }
 
     // 7. 中间件管道配置
