@@ -109,7 +109,9 @@ Docker Compose 是**首选部署方式**，自动配置数据库、Redis 和应�
    - `DefaultAdmin__Password`：管理员密码
    - `Jwt__SecretKey`：JWT 密钥（至少 32 字符）
    - `ConnectionStrings__Default`：PostgreSQL 连接字符串
-   - `ConnectionStrings__Redis`：Redis 连接字符串（可选）
+
+   **可选配置**
+   - `ConnectionStrings__Redis` 用于配置 Redis 连接字符串，支持缓存、分布式锁和账号并发控制。
 
 3. **启动服务**
 
@@ -333,7 +335,7 @@ requires_openai_auth = true
 | `DefaultAdmin__Password`      | -           | **必须修改**：管理员密码                                  |
 | `Jwt__SecretKey`              | -           | **必须修改**：JWT 密钥（至少 32 字符）                    |
 | `ConnectionStrings__Default`  | -           | PostgreSQL 连接字符串                                     |
-| `ConnectionStrings__Redis`    | -           | Redis 连接字符串（可选，用于缓存和分布式锁）              |
+| `ConnectionStrings__Redis`    | -           | Redis 连接字符串（可选，用于缓存、分布式锁和账号并发控制） |
 | `Serilog__MinimumLevel__Default` | `Information` | 日志级别（Verbose/Debug/Information/Warning/Error）    |
 
 ### API Key 加密密钥
@@ -387,6 +389,8 @@ redis:6379,abortConnect=false
 ```
 
 > **注意**：未配置 Redis 时，系统使用内存缓存和内存锁，锁仅在**单个进程内**互斥。多进程或多实例部署时请配置 Redis。
+>
+> 未配置 Redis 时，账号的“最大并发数”和排队等待均不生效，请求不会因达到上限而被拒绝或排队。需要限制账号并发时，单实例部署也要配置 Redis。
 
 
 ## 🤝 贡献指南
