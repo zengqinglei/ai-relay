@@ -86,6 +86,13 @@ public sealed class RelayFixture : IAsyncLifetime
         var suffix = Guid.NewGuid().ToString("N");
         var clientKey = RandomValue();
         var key = new ApiKey(userId, "key-" + suffix, null, encryption.Encrypt(clientKey), encryption.ComputeHash(clientKey));
+        switch (contract.KeyState)
+        {
+            case "active": break;
+            case "disabled": key.Disable(); break;
+            case "expired": key.UpdateExpiration(DateTime.UtcNow.AddDays(-1)); break;
+            default: throw new InvalidOperationException("Unknown API key state.");
+        }
         var group = new ProviderGroup("group-" + suffix, null);
         var (provider, auth) = contract.Protocol switch
         {
@@ -171,8 +178,10 @@ public sealed class RelayFixture : IAsyncLifetime
 
 internal sealed class Scenario(Guid keyId, Guid accountId, string clientKey, string upstreamKey, ExchangePlan plan)
 {
+    private readonly string _invalid = RelayFixture.RandomValue();
     public Guid KeyId => keyId;
     public Guid AccountId => accountId;
     public ExchangePlan Plan => plan;
-    public string Expand(string value) => value.Replace("$client", clientKey).Replace("$account", upstreamKey);
+    public string Expand(string value) =>
+        value.Replace("$client", clientKey).Replace("$account", upstreamKey).Replace("$invalid", _invalid);
 }

@@ -9,6 +9,8 @@ internal sealed class Contract
 {
     public required string Id { get; init; }
     public required string Protocol { get; init; }
+    public string? Note { get; init; }
+    public string KeyState { get; init; } = "active";
     public required ClientRequest Request { get; init; }
     public UpstreamExchange[] Upstream { get; init; } = [];
     public required ExpectedResult Expect { get; init; }

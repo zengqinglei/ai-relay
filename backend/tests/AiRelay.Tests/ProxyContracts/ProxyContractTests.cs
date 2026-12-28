@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
@@ -12,7 +11,8 @@ namespace AiRelay.Tests.ProxyContracts;
 public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        Contract.Read("routes").Select(c => new object[] { "routes", c.Id });
+        new[] { "routes", "authentication" }.SelectMany(suite =>
+            Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [ContractTheory]
     [MemberData(nameof(Cases))]
@@ -54,7 +54,7 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
 
     internal static HttpRequestMessage BuildRequest(ClientRequest sample, Scenario scenario)
     {
-        var message = new HttpRequestMessage(new HttpMethod(sample.Method), sample.Target);
+        var message = new HttpRequestMessage(new HttpMethod(sample.Method), scenario.Expand(sample.Target));
         foreach (var (name, value) in sample.Headers)
             message.Headers.TryAddWithoutValidation(name, scenario.Expand(value));
         if (sample.Body != null)
@@ -88,7 +88,7 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
             var sample = contract.Upstream[i];
             var actual = requests[i];
             Assert.Equal(contract.Request.Method, actual.Method);
-            Assert.True(actual.Target == sample.Target, $"Wrong upstream path or query at exchange {i}.");
+            Assert.True(actual.Target == scenario.Expand(sample.Target), $"Wrong upstream path or query at exchange {i}.");
             foreach (var (name, expected) in sample.Headers)
                 Assert.True(actual.Headers.TryGetValue(name, out var value) && value == scenario.Expand(expected),
                     $"Upstream header mismatch: {name}");
@@ -119,6 +119,8 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
         }
         else if (expected is JsonValue stamp && stamp.ToString() == "$unix")
             Assert.True(actual is JsonValue at && at.TryGetValue<long>(out var seconds) && seconds > 0);
+        else if (expected is JsonValue date && date.ToString() == "$timestamp")
+            Assert.True(DateTimeOffset.TryParse(actual?.ToString(), out _), $"Expected a timestamp at {path}.");
         else
             Assert.True(JsonNode.DeepEquals(expected, actual), $"JSON mismatch at {path}.");
     }

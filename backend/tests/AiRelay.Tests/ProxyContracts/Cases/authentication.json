@@ -1,0 +1,94 @@
+[
+  {
+    "id": "api-key-title-case",
+    "protocol": "messages",
+    "request": {"method":"GET","target":"/v1/models","headers":{"X-Api-Key":"$client"}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"data":[{"id":"relay-demo","type":"model","display_name":"relay-demo","created_at":"$timestamp"}],"has_more":false,"first_id":"relay-demo","last_id":"relay-demo"}}
+  },
+  {
+    "id": "api-key-mixed-case",
+    "protocol": "messages",
+    "request": {"method":"GET","target":"/v1/models","headers":{"x-API-KEY":"$client"}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"data":[{"id":"relay-demo","type":"model","display_name":"relay-demo","created_at":"$timestamp"}],"has_more":false,"first_id":"relay-demo","last_id":"relay-demo"}}
+  },
+  {
+    "id": "bearer-insensitive-whitespace",
+    "protocol": "chat",
+    "request": {"method":"GET","target":"/v1/models","headers":{"authorization":"bEaReR   $client"}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"object":"list","data":[{"id":"relay-demo","object":"model","created":"$unix","owned_by":"system"}]}}
+  },
+  {
+    "id": "google-header",
+    "protocol": "gemini",
+    "request": {"method":"GET","target":"/v1/models","headers":{"X-Goog-Api-Key":"$client"}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"object":"list","data":[{"id":"relay-demo","object":"model","created":"$unix","owned_by":"system"}]}}
+  },
+  {
+    "id": "query-only",
+    "protocol": "chat",
+    "request": {"method":"GET","target":"/v1/models?api_key=$client","headers":{}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"object":"list","data":[{"id":"relay-demo","object":"model","created":"$unix","owned_by":"system"}]}}
+  },
+  {
+    "id": "custom-over-bearer",
+    "protocol": "messages",
+    "request": {"method":"GET","target":"/v1/models?api_key=$invalid","headers":{"x-api-key":"$client","Authorization":"Bearer $invalid","x-goog-api-key":"$invalid"}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"data":[{"id":"relay-demo","type":"model","display_name":"relay-demo","created_at":"$timestamp"}],"has_more":false,"first_id":"relay-demo","last_id":"relay-demo"}}
+  },
+  {
+    "id": "invalid-custom-stops",
+    "protocol": "messages",
+    "request": {"method":"GET","target":"/v1/models","headers":{"x-api-key":"$invalid","Authorization":"Bearer $client"}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "bearer-over-google",
+    "protocol": "gemini",
+    "request": {"method":"GET","target":"/v1/models?api_key=$invalid","headers":{"Authorization":"Bearer $client","x-goog-api-key":"$invalid"}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"object":"list","data":[{"id":"relay-demo","object":"model","created":"$unix","owned_by":"system"}]}}
+  },
+  {
+    "id": "invalid-bearer-stops",
+    "protocol": "gemini",
+    "request": {"method":"GET","target":"/v1/models","headers":{"Authorization":"Bearer $invalid","x-goog-api-key":"$client"}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "google-over-query",
+    "protocol": "gemini",
+    "request": {"method":"GET","target":"/v1/models?api_key=$invalid","headers":{"x-goog-api-key":"$client"}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"object":"list","data":[{"id":"relay-demo","object":"model","created":"$unix","owned_by":"system"}]}}
+  },
+  {
+    "id": "invalid-google-stops",
+    "protocol": "gemini",
+    "request": {"method":"GET","target":"/v1/models?api_key=$client","headers":{"x-goog-api-key":"$invalid"}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "missing",
+    "protocol": "chat",
+    "request": {"method":"GET","target":"/v1/models","headers":{}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "invalid",
+    "protocol": "messages",
+    "request": {"method":"GET","target":"/v1/models","headers":{"x-api-key":"$invalid"}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "disabled",
+    "protocol": "messages",
+    "keyState": "disabled",
+    "request": {"method":"GET","target":"/v1/models","headers":{"x-api-key":"$client"}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "expired",
+    "protocol": "chat",
+    "keyState": "expired",
+    "request": {"method":"GET","target":"/v1/models","headers":{"Authorization":"Bearer $client"}},
+    "expect": {"status":401,"headers":{}}
+  }
+]
