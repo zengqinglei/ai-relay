@@ -3,6 +3,7 @@ using AiRelay.Api.Controllers;
 using AiRelay.Domain.ApiKeys.Entities;
 using AiRelay.Domain.ProviderAccounts.Entities;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
+using AiRelay.Domain.ProviderGroups.DomainServices.SchedulingStrategy.AccountConcurrencyStrategy;
 using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.Shared.Security.Aes;
 using AiRelay.Infrastructure.Persistence;
@@ -22,8 +23,9 @@ using Xunit;
 
 namespace AiRelay.Tests.ProxyContracts;
 
-public sealed class RelayFixture : IAsyncLifetime
+public class RelayFixture : IAsyncLifetime
 {
+    protected virtual string RedisConnection => "";
     private readonly FakeUpstream _upstream = new();
     private RelayFactory _factory = null!;
     private DbContextOptions<AiRelayDbContext> _database = null!;
@@ -44,7 +46,7 @@ public sealed class RelayFixture : IAsyncLifetime
         };
         _database = new DbContextOptionsBuilder<AiRelayDbContext>().UseNpgsql(connection.ConnectionString).Options;
         await _upstream.StartAsync();
-        _factory = new RelayFactory(connection.ConnectionString, _upstream);
+        _factory = new RelayFactory(connection.ConnectionString, RedisConnection, _upstream);
         _factory.UseKestrel(0);
         _factory.StartServer();
         Client = new HttpClient(new SocketsHttpHandler
@@ -73,11 +75,22 @@ public sealed class RelayFixture : IAsyncLifetime
 
     internal AiRelayDbContext OpenDatabase() => new(_database, null);
 
+    internal async Task WaitForQueueAsync(Guid accountId, Task competingResponse, CancellationToken ct)
+    {
+        // 仅作同步信号，让首个响应保持打开直到后续请求已排队。对外结果由 HTTP 和用量表验证。
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var slots = scope.ServiceProvider.GetRequiredService<IConcurrencyStrategy>();
+        while (!competingResponse.IsCompleted && await slots.GetWaitingCountAsync(accountId, ct) == 0)
+            await Task.Delay(25, ct);
+    }
+
     internal static string RandomValue() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
     internal async Task<Scenario> SeedAsync(Contract contract)
     {
-        var plan = new ExchangePlan(contract.Upstream);
+        var exchanges = contract.Concurrency == null ? contract.Upstream
+            : contract.Upstream.Concat(contract.Concurrency.Competitor.Upstream).ToArray();
+        var plan = new ExchangePlan(exchanges);
         await using var db = OpenDatabase();
         await using var scope = _factory.Services.CreateAsyncScope();
         var encryption = scope.ServiceProvider.GetRequiredService<IAesEncryptionProvider>();
@@ -92,7 +105,8 @@ public sealed class RelayFixture : IAsyncLifetime
             case "expired": key.UpdateExpiration(DateTime.UtcNow.AddDays(-1)); break;
             default: throw new InvalidOperationException("Unknown API key state.");
         }
-        var group = new ProviderGroup("group-" + suffix, null, rateMultiplier: contract.RateMultiplier);
+        var group = new ProviderGroup("group-" + suffix, null,
+            enableStickySession: contract.Concurrency?.Sticky ?? false, rateMultiplier: contract.RateMultiplier);
         var (provider, auth) = contract.Protocol switch
         {
             "messages" => (Provider.Claude, AuthMethod.ApiKey),
@@ -114,7 +128,7 @@ public sealed class RelayFixture : IAsyncLifetime
             var origin = i == 0 && contract.RefusePrimaryConnection
                 ? _upstream.RefusedOrigin.AbsoluteUri
                 : _upstream.Register(plan, credentials[i]);
-            var account = new AccountToken(provider, auth, $"account-{i + 1}-{suffix}", 10,
+            var account = new AccountToken(provider, auth, $"account-{i + 1}-{suffix}", contract.Concurrency?.Limit ?? 10,
                 priority: i + 1, accessToken: credentials[i], expiresIn: 3600, baseUrl: origin,
                 modelWhites: ["relay-demo"], modelMapping: contract.ModelMapping,
                 extraProperties: new() { ["project_id"] = "project-demo" });
@@ -125,7 +139,8 @@ public sealed class RelayFixture : IAsyncLifetime
         return new Scenario(key.Id, accountIds, clientKey, credentials, plan);
     }
 
-    private sealed class RelayFactory(string database, FakeUpstream upstream) : WebApplicationFactory<ProxyModelsController>
+    private sealed class RelayFactory(string database, string redis, FakeUpstream upstream)
+        : WebApplicationFactory<ProxyModelsController>
     {
         protected override IHost CreateHost(IHostBuilder builder)
         {
@@ -133,7 +148,7 @@ public sealed class RelayFixture : IAsyncLifetime
             builder.ConfigureHostConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Default"] = database,
-                ["ConnectionStrings:Redis"] = "",
+                ["ConnectionStrings:Redis"] = redis,
                 ["DefaultAdmin:Password"] = "Aa!" + RandomValue()[..24] + "1",
                 ["Encryption:Key"] = RandomValue(),
                 ["Encryption:PreviousKey"] = "",
@@ -208,6 +223,12 @@ public sealed class RelayFixture : IAsyncLifetime
             return base.SendAsync(request, ct);
         }
     }
+}
+
+public sealed class RedisRelayFixture : RelayFixture
+{
+    internal const string RedisPort = "AIRELAY_TEST_REDIS_PORT";
+    protected override string RedisConnection => $"127.0.0.1:{int.Parse(Environment.GetEnvironmentVariable(RedisPort)!)}";
 }
 
 internal sealed class Scenario(Guid keyId, Guid[] accountIds, string clientKey, string[] credentials, ExchangePlan plan)

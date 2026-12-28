@@ -1,0 +1,340 @@
+[
+  {
+    "id": "redis-reject",
+    "protocol": "chat",
+    "request": {
+      "target": "/v1/chat/completions",
+      "headers": {
+        "Authorization": "Bearer $client",
+        "session_id": "relay-session"
+      },
+      "body": {
+        "model": "relay-demo",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Name a color."
+          }
+        ],
+        "stream": true
+      }
+    },
+    "upstream": [
+      {
+        "target": "/v1/chat/completions",
+        "headers": {
+          "Authorization": "Bearer $account"
+        },
+        "reply": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/event-stream",
+            "X-Relay-Sample": "redis-reject"
+          },
+          "chunks": [
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"海\"}}]}\n\n",
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"蓝\"}}]}\n\n",
+            "data: [DONE]\n\n"
+          ]
+        }
+      }
+    ],
+    "expect": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/event-stream",
+        "X-Relay-Sample": "redis-reject"
+      },
+      "body": "$upstream",
+      "usage": {
+        "status": "success",
+        "model": "relay-demo",
+        "streaming": true
+      }
+    },
+    "concurrency": {
+      "redis": true,
+      "limit": 1,
+      "sticky": false,
+      "competitor": {
+        "id": "redis-reject-second",
+        "protocol": "chat",
+        "request": {
+          "target": "/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer $client",
+            "session_id": "relay-session"
+          },
+          "body": {
+            "model": "relay-demo",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Name a color."
+              }
+            ]
+          }
+        },
+        "upstream": [],
+        "expect": {
+          "status": 503,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": {
+            "error": {
+              "message": "分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）",
+              "type": "server_error",
+              "param": null,
+              "code": "service_unavailable"
+            }
+          },
+          "usage": {
+            "status": "failed",
+            "model": "relay-demo",
+            "streaming": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "redis-queue",
+    "protocol": "chat",
+    "request": {
+      "target": "/v1/chat/completions",
+      "headers": {
+        "Authorization": "Bearer $client",
+        "session_id": "relay-session"
+      },
+      "body": {
+        "model": "relay-demo",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Name a color."
+          }
+        ],
+        "stream": true
+      }
+    },
+    "upstream": [
+      {
+        "target": "/v1/chat/completions",
+        "headers": {
+          "Authorization": "Bearer $account"
+        },
+        "reply": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/event-stream",
+            "X-Relay-Sample": "redis-queue"
+          },
+          "chunks": [
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"海\"}}]}\n\n",
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"蓝\"}}]}\n\n",
+            "data: [DONE]\n\n"
+          ]
+        }
+      }
+    ],
+    "expect": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/event-stream",
+        "X-Relay-Sample": "redis-queue"
+      },
+      "body": "$upstream",
+      "usage": {
+        "status": "success",
+        "model": "relay-demo",
+        "streaming": true
+      }
+    },
+    "concurrency": {
+      "redis": true,
+      "limit": 1,
+      "sticky": true,
+      "competitor": {
+        "id": "redis-queue-second",
+        "protocol": "chat",
+        "request": {
+          "target": "/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer $client",
+            "session_id": "relay-session"
+          },
+          "body": {
+            "model": "relay-demo",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Name a color."
+              }
+            ]
+          }
+        },
+        "upstream": [
+          {
+            "target": "/v1/chat/completions",
+            "headers": {
+              "Authorization": "Bearer $account"
+            },
+            "reply": {
+              "status": 200,
+              "headers": {
+                "Content-Type": "application/json",
+                "X-Relay-Sample": "redis-queue-second"
+              },
+              "body": {
+                "choices": [
+                  {
+                    "index": 0,
+                    "message": {
+                      "role": "assistant",
+                      "content": "Blue."
+                    },
+                    "finish_reason": "stop"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "expect": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Relay-Sample": "redis-queue-second"
+          },
+          "body": "$upstream",
+          "usage": {
+            "status": "success",
+            "model": "relay-demo",
+            "streaming": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "no-redis-overlap",
+    "protocol": "chat",
+    "request": {
+      "target": "/v1/chat/completions",
+      "headers": {
+        "Authorization": "Bearer $client",
+        "session_id": "relay-session"
+      },
+      "body": {
+        "model": "relay-demo",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Name a color."
+          }
+        ],
+        "stream": true
+      }
+    },
+    "upstream": [
+      {
+        "target": "/v1/chat/completions",
+        "headers": {
+          "Authorization": "Bearer $account"
+        },
+        "reply": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/event-stream",
+            "X-Relay-Sample": "no-redis-overlap"
+          },
+          "chunks": [
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"海\"}}]}\n\n",
+            "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"蓝\"}}]}\n\n",
+            "data: [DONE]\n\n"
+          ]
+        }
+      }
+    ],
+    "expect": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/event-stream",
+        "X-Relay-Sample": "no-redis-overlap"
+      },
+      "body": "$upstream",
+      "usage": {
+        "status": "success",
+        "model": "relay-demo",
+        "streaming": true
+      }
+    },
+    "note": "当前无 Redis 时并发上限不生效，后一个请求在第一个流释放之前仍可成功。",
+    "concurrency": {
+      "redis": false,
+      "limit": 1,
+      "sticky": false,
+      "competitor": {
+        "id": "no-redis-overlap-second",
+        "protocol": "chat",
+        "request": {
+          "target": "/v1/chat/completions",
+          "headers": {
+            "Authorization": "Bearer $client",
+            "session_id": "relay-session"
+          },
+          "body": {
+            "model": "relay-demo",
+            "messages": [
+              {
+                "role": "user",
+                "content": "Name a color."
+              }
+            ]
+          }
+        },
+        "upstream": [
+          {
+            "target": "/v1/chat/completions",
+            "headers": {
+              "Authorization": "Bearer $account"
+            },
+            "reply": {
+              "status": 200,
+              "headers": {
+                "Content-Type": "application/json",
+                "X-Relay-Sample": "no-redis-overlap-second"
+              },
+              "body": {
+                "choices": [
+                  {
+                    "index": 0,
+                    "message": {
+                      "role": "assistant",
+                      "content": "Blue."
+                    },
+                    "finish_reason": "stop"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "expect": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json",
+            "X-Relay-Sample": "no-redis-overlap-second"
+          },
+          "body": "$upstream",
+          "usage": {
+            "status": "success",
+            "model": "relay-demo",
+            "streaming": false
+          }
+        }
+      }
+    }
+  }
+]

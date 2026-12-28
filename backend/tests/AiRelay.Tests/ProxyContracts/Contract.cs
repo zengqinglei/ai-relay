@@ -14,6 +14,7 @@ internal sealed class Contract
     public Dictionary<string, string>? ModelMapping { get; init; }
     public bool RefusePrimaryConnection { get; init; }
     public decimal RateMultiplier { get; init; } = 1m;
+    public ConcurrencyCase? Concurrency { get; init; }
     public required ClientRequest Request { get; init; }
     public UpstreamExchange[] Upstream { get; init; } = [];
     public required ExpectedResult Expect { get; init; }
@@ -36,6 +37,8 @@ internal sealed class ClientRequest
     public Dictionary<string, string> Headers { get; init; } = [];
     public JsonNode? Body { get; init; }
 }
+
+internal sealed record ConcurrencyCase(bool Redis, int Limit, bool Sticky, Contract Competitor);
 
 internal sealed class UpstreamExchange
 {

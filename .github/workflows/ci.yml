@@ -85,6 +85,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - '127.0.0.1:6379:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -104,6 +113,7 @@ jobs:
         id: tests
         env:
           AIRELAY_TEST_POSTGRES_PORT: '5432'
+          AIRELAY_TEST_REDIS_PORT: '6379'
         run: dotnet test AiRelay.sln --configuration Release --no-build --logger trx --results-directory TestResults
 
       - uses: actions/upload-artifact@v7
