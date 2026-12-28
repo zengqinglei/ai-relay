@@ -11,7 +11,7 @@ namespace AiRelay.Tests.ProxyContracts;
 public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        new[] { "routes", "authentication", "responses", "requests", "failures", "disconnects" }.SelectMany(suite =>
+        new[] { "routes", "authentication", "responses", "requests", "failures", "disconnects", "billing" }.SelectMany(suite =>
             Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [ContractTheory]
@@ -173,6 +173,43 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
             var state = expectedAttempts[i].State ?? (expectedAttempts[i].Status is >= 200 and < 300 ? "success" : "failed");
             Assert.Equal(state, attempts[i].Status.ToString().ToLowerInvariant());
             Assert.Equal(expected.UpstreamModel ?? expected.Model, attempts[i].UpModelId);
+        }
+
+        if (expected.Billing is { } billing)
+            await AssertBillingAsync(record, billing, scenario, ct);
+    }
+
+    private async Task AssertBillingAsync(
+        UsageRecord record, ExpectedBilling billing, Scenario scenario, CancellationToken ct)
+    {
+        Assert.Equal(billing.Input, record.InputTokens);
+        Assert.Equal(billing.Output, record.OutputTokens);
+        Assert.Equal(billing.CacheRead, record.CacheReadTokens);
+        Assert.Equal(billing.CacheCreation, record.CacheCreationTokens);
+        Assert.Equal(billing.BaseCost, record.BaseCost);
+        Assert.Equal(billing.FinalCost, record.FinalCost);
+
+        await using var db = fixture.OpenDatabase();
+        var accountId = scenario.AccountId();
+        while (true)
+        {
+            var key = await db.ApiKeys.AsNoTracking().SingleAsync(x => x.Id == scenario.KeyId, ct);
+            var account = await db.AccountTokens.AsNoTracking().SingleAsync(x => x.Id == accountId, ct);
+            // 请求计数和费用由独立的更新写入，等两者均已落库再比较数值。
+            if (key.UsageTotal > 0 && account.UsageTotal > 0 && (billing.Total == 0 || account.TokensTotal > 0))
+            {
+                Assert.Equal(1, key.UsageTotal);
+                Assert.Equal(1, key.SuccessTotal);
+                Assert.Equal(billing.Total, key.TokensTotal);
+                Assert.Equal(billing.FinalCost, key.CostTotal);
+                Assert.Equal(key.UsageTotal, account.UsageTotal);
+                Assert.Equal(key.SuccessTotal, account.SuccessTotal);
+                Assert.Equal(key.TokensTotal, account.TokensTotal);
+                Assert.Equal(key.CostTotal, account.CostTotal);
+                return;
+            }
+
+            await Task.Delay(40, ct);
         }
     }
 }

@@ -92,7 +92,7 @@ public sealed class RelayFixture : IAsyncLifetime
             case "expired": key.UpdateExpiration(DateTime.UtcNow.AddDays(-1)); break;
             default: throw new InvalidOperationException("Unknown API key state.");
         }
-        var group = new ProviderGroup("group-" + suffix, null);
+        var group = new ProviderGroup("group-" + suffix, null, rateMultiplier: contract.RateMultiplier);
         var (provider, auth) = contract.Protocol switch
         {
             "messages" => (Provider.Claude, AuthMethod.ApiKey),

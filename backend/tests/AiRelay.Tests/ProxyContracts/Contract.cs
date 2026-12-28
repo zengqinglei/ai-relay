@@ -13,6 +13,7 @@ internal sealed class Contract
     public string KeyState { get; init; } = "active";
     public Dictionary<string, string>? ModelMapping { get; init; }
     public bool RefusePrimaryConnection { get; init; }
+    public decimal RateMultiplier { get; init; } = 1m;
     public required ClientRequest Request { get; init; }
     public UpstreamExchange[] Upstream { get; init; } = [];
     public required ExpectedResult Expect { get; init; }
@@ -74,6 +75,10 @@ internal sealed class ExpectedUsage
     public required string Model { get; init; }
     public string? UpstreamModel { get; init; }
     public ExpectedAttempt[]? Attempts { get; init; }
+    public ExpectedBilling? Billing { get; init; }
 }
 
 internal sealed record ExpectedAttempt(int Account, int Status, string? State = null);
+
+internal sealed record ExpectedBilling(
+    int Input, int Output, int CacheRead, int CacheCreation, int Total, decimal BaseCost, decimal FinalCost);

@@ -1,0 +1,123 @@
+[
+  {
+    "id": "bill-messages-json",
+    "protocol": "messages",
+    "request": {"target":"/v1/messages","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/messages?beta=true","headers":{"x-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-messages-json"},"body":{"id":"msg-sample","type":"message","role":"assistant","content":[{"type":"text","text":"Blue."}],"stop_reason":"end_turn","usage":{"input_tokens":11,"output_tokens":5,"cache_read_input_tokens":3,"cache_creation_input_tokens":2}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-messages-json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":2,"total":19,"baseCost":0.237,"finalCost":0.3555}}},
+    "rateMultiplier": 1.5,
+    "note": "创建缓存计费，但不计入账号和 API Key 的 Token 总数。"
+  },
+  {
+    "id": "bill-messages-sse",
+    "protocol": "messages",
+    "request": {"target":"/v1/messages","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}],"stream":true}},
+    "upstream": [
+      {"target":"/v1/messages?beta=true","headers":{"x-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-messages-sse"},"chunks":["data: {\"type\":\"message_start\",\"message\":{\"model\":\"relay-demo\",\"usage\":{\"input_tokens\":11,\"output_tokens\":1,\"cache_read_input_tokens\":3,\"cache_creation_input_tokens\":2}}}\n\n","data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Blue.\"}}\n\n","data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":5}}\n\n","data: {\"type\":\"message_stop\"}\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-messages-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":2,"total":19,"baseCost":0.237,"finalCost":0.3555}}},
+    "rateMultiplier": 1.5,
+    "note": "创建缓存计费，但不计入账号和 API Key 的 Token 总数。"
+  },
+  {
+    "id": "bill-chat-json",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-chat-json"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":5,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":3}}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-chat-json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "bill-chat-sse",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}],"stream":true,"stream_options":{"include_usage":true}}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-chat-sse"},"chunks":["data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Blue.\"}}]}\n\n","data: {\"choices\":[],\"usage\":{\"prompt_tokens\":11,\"completion_tokens\":5,\"total_tokens\":16,\"prompt_tokens_details\":{\"cached_tokens\":3}}}\n\n","data: [DONE]\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-chat-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "bill-responses-json",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-responses-json"},"body":{"id":"resp-sample","object":"response","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Blue."}]}],"usage":{"input_tokens":11,"output_tokens":5,"total_tokens":16,"input_tokens_details":{"cached_tokens":3}}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-responses-json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":0,"output":0,"cacheRead":0,"cacheCreation":0,"total":0,"baseCost":0,"finalCost":0}}},
+    "rateMultiplier": 1.5,
+    "note": "当前非流式 Responses 按 Chat 字段取用量，标准的 input_tokens、output_tokens 和缓存明细未计入。"
+  },
+  {
+    "id": "bill-responses-sse",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color.","stream":true}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-responses-sse"},"chunks":["data: {\"type\":\"response.output_text.delta\",\"delta\":\"Blue.\"}\n\n","data: {\"type\":\"response.completed\",\"response\":{\"model\":\"relay-demo\",\"status\":\"completed\",\"usage\":{\"input_tokens\":11,\"output_tokens\":5,\"total_tokens\":16,\"input_tokens_details\":{\"cached_tokens\":3}}}}\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-responses-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "bill-generate-content-json",
+    "protocol": "gemini",
+    "request": {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "upstream": [
+      {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-generate-content-json"},"body":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":11,"candidatesTokenCount":4,"thoughtsTokenCount":1,"cachedContentTokenCount":3,"totalTokenCount":16}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-generate-content-json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "bill-generate-content-sse",
+    "protocol": "gemini",
+    "request": {"target":"/v1beta/models/relay-demo:streamGenerateContent?alt=sse","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "upstream": [
+      {"target":"/v1beta/models/relay-demo:streamGenerateContent?alt=sse","headers":{"x-goog-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-generate-content-sse"},"chunks":["data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Blue.\"}]},\"finishReason\":\"STOP\"}]}\n\n","data: {\"usageMetadata\":{\"promptTokenCount\":11,\"candidatesTokenCount\":4,\"thoughtsTokenCount\":1,\"cachedContentTokenCount\":3,\"totalTokenCount\":16}}\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-generate-content-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "bill-internal-json",
+    "protocol": "gemini-internal",
+    "request": {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","project":"project-demo","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}}},
+    "upstream": [
+      {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-internal-json"},"body":{"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":11,"candidatesTokenCount":4,"thoughtsTokenCount":1,"cachedContentTokenCount":3,"totalTokenCount":16}}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-internal-json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "bill-internal-sse",
+    "protocol": "gemini-internal",
+    "request": {"target":"/v1internal/models/relay-demo:streamGenerateContent?alt=sse","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","project":"project-demo","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}}},
+    "upstream": [
+      {"target":"/v1internal/models/relay-demo:streamGenerateContent?alt=sse","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-internal-sse"},"chunks":["data: {\"response\":{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Blue.\"}]},\"finishReason\":\"STOP\"}]}}\n\n","data: {\"response\":{\"usageMetadata\":{\"promptTokenCount\":11,\"candidatesTokenCount\":4,\"thoughtsTokenCount\":1,\"cachedContentTokenCount\":3,\"totalTokenCount\":16}}}\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-internal-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "bill-codex-sse",
+    "protocol": "codex",
+    "request": {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":[{"role":"user","content":[{"type":"input_text","text":"Name a color."}]}],"stream":true,"store":true,"temperature":0.9}},
+    "upstream": [
+      {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $account"},"body":{"model":"relay-demo","stream":true,"store":false},"matchSubset":true,"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-codex-sse"},"chunks":["data: {\"type\":\"response.output_text.delta\",\"delta\":\"Blue.\"}\n\n","data: {\"type\":\"response.completed\",\"response\":{\"model\":\"relay-demo\",\"status\":\"completed\",\"usage\":{\"input_tokens\":11,\"output_tokens\":5,\"total_tokens\":16,\"input_tokens_details\":{\"cached_tokens\":3}}}}\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-codex-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "rateMultiplier": 1.5,
+    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  }
+]
