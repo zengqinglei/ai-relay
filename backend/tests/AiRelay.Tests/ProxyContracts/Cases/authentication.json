@@ -21,7 +21,8 @@
     "id": "google-header",
     "protocol": "gemini",
     "request": {"method":"GET","target":"/v1/models","headers":{"X-Goog-Api-Key":"$client"}},
-    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"object":"list","data":[{"id":"relay-demo","object":"model","created":"$unix","owned_by":"system"}]}}
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8"},"body":{"object":"list","data":[{"id":"relay-demo","object":"model","created":"$unix","owned_by":"system"}]}},
+    "note": "Google 请求头筛选 Gemini 账号，返回体仍使用 OpenAI 列表结构。"
   },
   {
     "id": "query-only",
@@ -90,5 +91,50 @@
     "keyState": "expired",
     "request": {"method":"GET","target":"/v1/models","headers":{"Authorization":"Bearer $client"}},
     "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "reject-messages-disabled",
+    "protocol": "messages",
+    "request": {"target":"/v1/messages","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
+    "expect": {"status":401,"headers":{}},
+    "keyState": "disabled"
+  },
+  {
+    "id": "reject-chat-missing",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "reject-responses-expired",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "expect": {"status":401,"headers":{}},
+    "keyState": "expired"
+  },
+  {
+    "id": "reject-generate-content-invalid",
+    "protocol": "gemini",
+    "request": {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$invalid"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "reject-internal-invalid",
+    "protocol": "gemini-internal",
+    "request": {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $invalid"},"body":{"model":"relay-demo","project":"project-demo","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "reject-codex-missing",
+    "protocol": "codex",
+    "request": {"target":"/backend-api/codex/responses","headers":{},"body":{"model":"relay-demo","input":[{"role":"user","content":[{"type":"input_text","text":"Name a color."}]}],"stream":true,"store":true,"temperature":0.9}},
+    "expect": {"status":401,"headers":{}}
+  },
+  {
+    "id": "reject-google-key-query",
+    "protocol": "gemini",
+    "request": {"target":"/v1beta/models/relay-demo:generateContent?key=$client","headers":{},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "expect": {"status":401,"headers":{}},
+    "note": "该版本仅接受 api_key 作为查询认证参数，单独使用 key 不会被识别。"
   }
 ]
