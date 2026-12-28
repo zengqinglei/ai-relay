@@ -61,6 +61,6 @@ CI 启动隔离的 PostgreSQL 和 Redis 服务。测试宿主在两个临时回�
 
 ## 性能数据
 
-独立工作流 `Proxy baseline` 在本测试分支推送时运行，也支持手动触发。它设置 `AIRELAY_PROXY_BASELINE`，只运行 `StreamingBaselineAsync` 并上传 `proxy-baseline.json`。常规 CI 仅检查直连和代理两条路径能正常读完同一组流式字节。
+独立工作流 `Proxy baseline` 仅支持手动触发。它设置 `AIRELAY_PROXY_BASELINE`，只运行 `StreamingBaselineAsync` 并上传 `proxy-baseline.json`。常规 CI 仅检查直连和代理两条路径能正常读完同一组流式字节。
 
 同一台运行器交替执行直连与转发。并发度分别为 1 和 4，每组预热 3 批，再采集 24 个请求。首块时间从发起 HTTP 请求到读完首个 SSE 块，总耗时到响应结束，包含逐块确认时间。吞吐按请求数除以各批耗时之和计算。每对样本在计时前准备独立账号和报文。报告保留各批原始耗时及最近秩 P50、P95。共享运行器存在波动，只用于同一次运行内的相对比较，不设性能通过阈值。

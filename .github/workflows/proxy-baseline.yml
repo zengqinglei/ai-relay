@@ -2,8 +2,6 @@ name: Proxy baseline
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['feature/proxy-contract-tests']
 
 permissions:
   contents: read
