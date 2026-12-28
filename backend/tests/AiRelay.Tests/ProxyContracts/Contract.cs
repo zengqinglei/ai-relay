@@ -78,6 +78,7 @@ internal sealed class ExpectedUsage
     public bool Streaming { get; init; }
     public required string Model { get; init; }
     public string? UpstreamModel { get; init; }
+    public string? DownstreamTarget { get; init; }
     public ExpectedAttempt[]? Attempts { get; init; }
     public ExpectedBilling? Billing { get; init; }
 }

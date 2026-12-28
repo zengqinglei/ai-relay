@@ -42,10 +42,10 @@
     "protocol": "chat",
     "request": {"target":"/v1/chat/completions?api_key=$client&trace=demo","headers":{},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
     "upstream": [
-      {"target":"/v1/chat/completions?api_key=$client&trace=demo","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-key-forwarded"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}}}
+      {"target":"/v1/chat/completions?trace=demo","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-key-forwarded"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}}}
     ],
-    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-key-forwarded"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}},
-    "note": "当前行为会把下游认证查询参数一并发往上游。仅使用测试时随机生成的值。"
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-key-forwarded"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"downstreamTarget":"/v1/chat/completions?trace=demo"}},
+    "note": "沿用原有用例名。查询认证成功后，上游请求和用量记录只保留业务参数。"
   },
   {
     "id": "internal-colon",
@@ -53,5 +53,69 @@
     "note": "当前版本登记斜杠子路径，冒号形式的 POST 未进入转发路由。",
     "request": {"target":"/v1internal:generateContent","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","request":{"contents":[]}}},
     "expect": {"status":405,"headers":{}}
+  },
+  {
+    "id": "query-encoded-repeated",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions?api_key=$invalid&tag=one&Api%5FKey=$invalid&label=a%2Fb%20c&tag=two&key=public&API_KEY&flag&empty=&v=x%26api_key%3Dy&api_key=$invalid","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions?tag=one&label=a%2Fb%20c&tag=two&key=public&flag&empty=&v=x%26api_key%3Dy","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-encoded-repeated"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-encoded-repeated"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"downstreamTarget":"/v1/chat/completions?tag=one&label=a%2Fb%20c&tag=two&key=public&flag&empty=&v=x%26api_key%3Dy"}}
+  },
+  {
+    "id": "query-only-encoded",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses?aPi%5FkEY=$client&api_key=$invalid","headers":{},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-only-encoded"},"body":{"id":"resp-sample","object":"response","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Blue."}]}]}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-only-encoded"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"downstreamTarget":"/v1/responses"}}
+  },
+  {
+    "id": "query-then-beta",
+    "protocol": "messages",
+    "request": {"target":"/v1/messages?API_KEY=$invalid","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/messages?beta=true","headers":{"x-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-then-beta"},"body":{"id":"msg-sample","type":"message","role":"assistant","content":[{"type":"text","text":"Blue."}],"stop_reason":"end_turn"}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-then-beta"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"downstreamTarget":"/v1/messages"}}
+  },
+  {
+    "id": "query-internal",
+    "protocol": "gemini-internal",
+    "request": {"target":"/v1internal/models/relay-demo:generateContent?trace=one&api_key=$invalid&trace=two","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","project":"project-demo","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}}},
+    "upstream": [
+      {"target":"/v1internal/models/relay-demo:generateContent?trace=one&trace=two","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-internal"},"body":{"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}]}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-internal"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"downstreamTarget":"/v1internal/models/relay-demo:generateContent?trace=one&trace=two"}}
+  },
+  {
+    "id": "query-codex",
+    "protocol": "codex",
+    "request": {"target":"/backend-api/codex/responses?p=one&API_KEY=$invalid","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":[{"role":"user","content":[{"type":"input_text","text":"Name a color."}]}],"stream":true,"store":true,"temperature":0.9}},
+    "upstream": [
+      {"target":"/backend-api/codex/responses?p=one","headers":{"Authorization":"Bearer $account"},"body":{"model":"relay-demo","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"Name a color."}]}],"instructions":"$nonempty"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"query-codex"},"chunks":["data: {\"type\":\"response.output_text.delta\",\"delta\":\"Blue.\"}\n\n","data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"query-codex"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"downstreamTarget":"/backend-api/codex/responses?p=one"}}
+  },
+  {
+    "id": "query-then-sse",
+    "protocol": "gemini",
+    "request": {"target":"/v1beta/models/relay-demo:streamGenerateContent?api_key=$invalid&trace=demo","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "upstream": [
+      {"target":"/v1beta/models/relay-demo:streamGenerateContent?trace=demo&alt=sse","headers":{"x-goog-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"query-then-sse"},"chunks":["data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Blue.\"}]},\"finishReason\":\"STOP\"}]}\n\n","data: [DONE]\n\n"]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"query-then-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"downstreamTarget":"/v1beta/models/relay-demo:streamGenerateContent?trace=demo"}}
+  },
+  {
+    "id": "query-exhausted",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions?api_key=$invalid&route=demo","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions?route=demo","headers":{"Authorization":"Bearer $account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1/chat/completions?route=demo","headers":{"Authorization":"Bearer $account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":2}
+    ],
+    "expect": {"status":503,"headers":{"Content-Type":"application/json"},"body":{"error":{"message":"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）","type":"server_error","param":null,"code":"service_unavailable"}},"usage":{"status":"failed","model":"relay-demo","streaming":false,"downstreamTarget":"/v1/chat/completions?route=demo"}}
   }
 ]

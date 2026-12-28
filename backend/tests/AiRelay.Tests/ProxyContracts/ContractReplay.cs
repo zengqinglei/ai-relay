@@ -206,6 +206,13 @@ internal sealed class ContractReplay(RelayFixture fixture)
         Assert.Equal(expected.Streaming, record.IsStreaming);
         Assert.Equal(expected.DownStatus ?? contract.Expect.Status, record.DownStatusCode);
         Assert.Equal(expected.Model, record.DownModelId);
+        if (expected.DownstreamTarget != null)
+        {
+            Assert.True(record.DownRequestUrl.EndsWith(expected.DownstreamTarget, StringComparison.Ordinal),
+                "Unexpected downstream path or query in usage record.");
+            Assert.False(scenario.ContainsClientKey(record.DownRequestUrl));
+            Assert.False(scenario.ContainsClientKey(record.StatusDescription));
+        }
         var expectedAttempts = expected.Attempts ?? contract.Upstream
             .Select(exchange => new ExpectedAttempt(exchange.Account, exchange.Reply.Status)).ToArray();
         Assert.Equal(expectedAttempts.Length, record.AttemptCount);
@@ -216,6 +223,13 @@ internal sealed class ContractReplay(RelayFixture fixture)
         {
             Assert.Equal(scenario.AccountId(expectedAttempts[i].Account), attempts[i].AccountTokenId);
             Assert.Equal(expectedAttempts[i].Status, attempts[i].UpStatusCode);
+            if (expected.DownstreamTarget != null)
+            {
+                Assert.True(attempts[i].UpRequestUrl?.EndsWith(contract.Upstream[i].Target, StringComparison.Ordinal) == true,
+                    "Unexpected upstream path or query in usage attempt.");
+                Assert.False(scenario.ContainsClientKey(attempts[i].UpRequestUrl));
+                Assert.False(scenario.ContainsClientKey(attempts[i].StatusDescription));
+            }
             var state = expectedAttempts[i].State ?? (expectedAttempts[i].Status is >= 200 and < 300 ? "success" : "failed");
             Assert.Equal(state, attempts[i].Status.ToString().ToLowerInvariant());
             Assert.Equal(expected.UpstreamModel ?? expected.Model, attempts[i].UpModelId);

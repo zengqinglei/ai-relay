@@ -268,6 +268,8 @@ internal sealed class Scenario(Guid keyId, Guid[] accountIds, string clientKey, 
     public Guid KeyId => keyId;
     public Guid AccountId(int account = 1) => accountIds[account - 1];
     public ExchangePlan Plan => plan;
+    public bool ContainsClientKey(string? text) =>
+        text != null && (text.Contains(clientKey, StringComparison.Ordinal) || text.Contains(_invalid, StringComparison.Ordinal));
     public string Expand(string value, int account = 1) =>
         value.Replace("$client", clientKey).Replace("$account", credentials[account - 1]).Replace("$invalid", _invalid);
 }
