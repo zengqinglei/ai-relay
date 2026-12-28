@@ -107,6 +107,7 @@ public sealed class RelayFixture : IAsyncLifetime
         var upstreamKey = RandomValue();
         var account = new AccountToken(provider, auth, "account-" + suffix, 10, accessToken: upstreamKey,
             expiresIn: 3600, baseUrl: origin, modelWhites: ["relay-demo"],
+            modelMapping: contract.ModelMapping,
             extraProperties: new() { ["project_id"] = "project-demo" });
 
         // 用独立上下文准备数据，避免为测试账号触发后台同步。

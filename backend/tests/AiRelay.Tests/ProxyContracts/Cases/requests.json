@@ -1,0 +1,57 @@
+[
+  {
+    "id": "filtered-headers",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"X-API-KEY":"$client","Authorization":"Bearer $invalid","x-goog-api-key":"$invalid","Cookie":"session=$invalid","User-Agent":"contract-probe/1.0","Accept-Language":"zh","X-Stainless-Lang":"js","X-Unlisted":"drop"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account","User-Agent":"contract-probe/1.0","Accept-Language":"zh","X-Stainless-Lang":"js"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"filtered-headers"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}},"absentHeaders":["Cookie","X-API-Key","X-Goog-Api-Key","X-Unlisted"]}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"filtered-headers"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "exact-over-wildcard",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"client-blue","input":"Name a color.","metadata":{"label":"保留","flags":[1,0,false,null]},"store":false}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"exact-over-wildcard"},"body":{"id":"resp-sample","object":"response","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Blue."}]}]}},"body":{"model":"relay-demo","input":"Name a color.","metadata":{"label":"保留","flags":[1,0,false,null]},"store":false}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"exact-over-wildcard"},"body":"$upstream","usage":{"status":"success","model":"client-blue","streaming":false,"upstreamModel":"relay-demo"}},
+    "modelMapping": {"client-*":"fallback-*","client-blue":"relay-demo"}
+  },
+  {
+    "id": "longest-wildcard-and-query",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions?tag=one&tag=two&label=a%2Fb%20c&empty=","headers":{"Authorization":"Bearer $client"},"body":{"model":"alias-dark-demo","messages":[{"role":"user","content":"蓝色 / blue"}],"response_format":{"type":"json_object"},"seed":18}},
+    "upstream": [
+      {"target":"/v1/chat/completions?tag=one&tag=two&label=a%2Fb%20c&empty=","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"longest-wildcard-and-query"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}},"body":{"model":"relay-demo","messages":[{"role":"user","content":"蓝色 / blue"}],"response_format":{"type":"json_object"},"seed":18}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"longest-wildcard-and-query"},"body":"$upstream","usage":{"status":"success","model":"alias-dark-demo","streaming":false,"upstreamModel":"relay-demo"}},
+    "modelMapping": {"alias-*":"other-*","alias-dark-*":"relay-*"}
+  },
+  {
+    "id": "existing-beta-preserved",
+    "protocol": "messages",
+    "request": {"target":"/v1/messages?trace=demo&beta=false","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/messages?trace=demo&beta=false","headers":{"x-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"existing-beta-preserved"},"body":{"id":"msg-sample","type":"message","role":"assistant","content":[{"type":"text","text":"Blue."}],"stop_reason":"end_turn"}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"existing-beta-preserved"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "query-key-forwarded",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions?api_key=$client&trace=demo","headers":{},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions?api_key=$client&trace=demo","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-key-forwarded"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"query-key-forwarded"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}},
+    "note": "当前行为会把下游认证查询参数一并发往上游。仅使用测试时随机生成的值。"
+  },
+  {
+    "id": "internal-colon",
+    "protocol": "gemini-internal",
+    "note": "当前版本登记斜杠子路径，冒号形式的 POST 未进入转发路由。",
+    "request": {"target":"/v1internal:generateContent","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","request":{"contents":[]}}},
+    "expect": {"status":405,"headers":{}}
+  }
+]

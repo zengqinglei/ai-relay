@@ -11,6 +11,7 @@ internal sealed class Contract
     public required string Protocol { get; init; }
     public string? Note { get; init; }
     public string KeyState { get; init; } = "active";
+    public Dictionary<string, string>? ModelMapping { get; init; }
     public required ClientRequest Request { get; init; }
     public UpstreamExchange[] Upstream { get; init; } = [];
     public required ExpectedResult Expect { get; init; }
@@ -66,4 +67,5 @@ internal sealed class ExpectedUsage
     public required string Status { get; init; }
     public bool Streaming { get; init; }
     public required string Model { get; init; }
+    public string? UpstreamModel { get; init; }
 }

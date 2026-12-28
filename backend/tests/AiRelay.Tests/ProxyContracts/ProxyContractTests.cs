@@ -11,7 +11,7 @@ namespace AiRelay.Tests.ProxyContracts;
 public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        new[] { "routes", "authentication", "responses" }.SelectMany(suite =>
+        new[] { "routes", "authentication", "responses", "requests" }.SelectMany(suite =>
             Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [ContractTheory]
@@ -150,6 +150,7 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
         {
             Assert.Equal(scenario.AccountId, attempts[i].AccountTokenId);
             Assert.Equal(contract.Upstream[i].Reply.Status, attempts[i].UpStatusCode);
+            Assert.Equal(expected.UpstreamModel ?? expected.Model, attempts[i].UpModelId);
         }
     }
 }
