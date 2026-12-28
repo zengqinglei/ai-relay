@@ -1,0 +1,8 @@
+{
+  "relay-demo": {
+    "input_cost_per_token": 0.01,
+    "output_cost_per_token": 0.02,
+    "cache_read_input_token_cost": 0.001,
+    "cache_creation_input_token_cost": 0.012
+  }
+}

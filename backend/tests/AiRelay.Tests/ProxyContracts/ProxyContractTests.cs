@@ -1,0 +1,160 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using AiRelay.Domain.ProviderAccounts.ValueObjects;
+using AiRelay.Domain.UsageRecords.Entities;
+using AiRelay.Tests.ApiKeys;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace AiRelay.Tests.ProxyContracts;
+
+public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
+{
+    public static IEnumerable<object[]> Cases() =>
+        Contract.Read("routes").Select(c => new object[] { "routes", c.Id });
+
+    [ContractTheory]
+    [MemberData(nameof(Cases))]
+    public async Task ReplayAsync(string suite, string id)
+    {
+        var contract = Contract.Read(suite).Single(c => c.Id == id);
+        var scenario = await fixture.SeedAsync(contract);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = timeout.Token;
+        using var request = BuildRequest(contract.Request, scenario);
+        using var response = await fixture.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        Assert.Equal(contract.Expect.Status, (int)response.StatusCode);
+        foreach (var (name, expected) in contract.Expect.Headers)
+        {
+            var actual = response.Headers.Concat(response.Content.Headers)
+                .SingleOrDefault(h => h.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+            Assert.True(actual?.SingleOrDefault() == expected, $"Response header mismatch: {name}");
+        }
+
+        var reply = contract.Upstream.LastOrDefault()?.Reply;
+        if (reply?.Chunks.Length > 0)
+            await AssertStreamAsync(response, reply.Chunks, scenario.Plan, ct);
+        else
+        {
+            var actual = await response.Content.ReadAsStringAsync(ct);
+            var expected = contract.Expect.Body;
+            if (expected is JsonValue marker && marker.ToString() == "$upstream")
+                expected = reply!.Body;
+            if (expected == null)
+                Assert.True(actual.Length == 0, "Expected an empty response.");
+            else
+                AssertJson(expected, JsonNode.Parse(actual));
+        }
+
+        AssertUpstream(contract, scenario);
+        if (contract.Expect.Usage != null)
+            await AssertUsageAsync(contract, scenario, ct);
+    }
+
+    internal static HttpRequestMessage BuildRequest(ClientRequest sample, Scenario scenario)
+    {
+        var message = new HttpRequestMessage(new HttpMethod(sample.Method), sample.Target);
+        foreach (var (name, value) in sample.Headers)
+            message.Headers.TryAddWithoutValidation(name, scenario.Expand(value));
+        if (sample.Body != null)
+            message.Content = new StringContent(sample.Body.ToJsonString(), Encoding.UTF8, "application/json");
+        return message;
+    }
+
+    private static async Task AssertStreamAsync(
+        HttpResponseMessage response, string[] chunks, ExchangePlan plan, CancellationToken ct)
+    {
+        var stream = await response.Content.ReadAsStreamAsync(ct);
+        for (var i = 0; i < chunks.Length; i++)
+        {
+            var expected = Encoding.UTF8.GetBytes(chunks[i]);
+            var actual = new byte[expected.Length];
+            await stream.ReadExactlyAsync(actual, ct);
+            Assert.True(expected.SequenceEqual(actual), $"Stream block {i} differs from the fixture.");
+            if (i + 1 < chunks.Length)
+                plan.NextChunk.Release();
+        }
+
+        Assert.Equal(0, await stream.ReadAsync(new byte[1], ct));
+    }
+
+    private static void AssertUpstream(Contract contract, Scenario scenario)
+    {
+        var requests = scenario.Plan.Received.ToArray();
+        Assert.Equal(contract.Upstream.Length, requests.Length);
+        for (var i = 0; i < requests.Length; i++)
+        {
+            var sample = contract.Upstream[i];
+            var actual = requests[i];
+            Assert.Equal(contract.Request.Method, actual.Method);
+            Assert.True(actual.Target == sample.Target, $"Wrong upstream path or query at exchange {i}.");
+            foreach (var (name, expected) in sample.Headers)
+                Assert.True(actual.Headers.TryGetValue(name, out var value) && value == scenario.Expand(expected),
+                    $"Upstream header mismatch: {name}");
+            foreach (var name in sample.AbsentHeaders)
+                Assert.False(actual.Headers.ContainsKey(name), $"Unexpected upstream header: {name}");
+            AssertJson(sample.Body ?? contract.Request.Body, actual.Body, sample.MatchSubset);
+        }
+    }
+
+    // 不在断言失败时输出请求体、响应体或头值。
+    private static void AssertJson(JsonNode? expected, JsonNode? actual, bool subset = false, string path = "$")
+    {
+        if (expected is JsonObject obj && actual is JsonObject received)
+        {
+            if (!subset)
+                Assert.True(obj.Count == received.Count, $"Object size differs at {path}.");
+            foreach (var (key, value) in obj)
+            {
+                Assert.True(received.ContainsKey(key), $"Missing {path}.{key}");
+                AssertJson(value, received[key], subset, $"{path}.{key}");
+            }
+        }
+        else if (expected is JsonArray list && actual is JsonArray items)
+        {
+            Assert.Equal(list.Count, items.Count);
+            for (var i = 0; i < list.Count; i++)
+                AssertJson(list[i], items[i], subset, $"{path}[{i}]");
+        }
+        else if (expected is JsonValue stamp && stamp.ToString() == "$unix")
+            Assert.True(actual is JsonValue at && at.TryGetValue<long>(out var seconds) && seconds > 0);
+        else
+            Assert.True(JsonNode.DeepEquals(expected, actual), $"JSON mismatch at {path}.");
+    }
+
+    private async Task AssertUsageAsync(Contract contract, Scenario scenario, CancellationToken ct)
+    {
+        // 后台队列异步落库。每次观察新快照，仅在数据库出现终态后断言。
+        await using var db = fixture.OpenDatabase();
+        UsageRecord? record;
+        while ((record = await db.UsageRecords.AsNoTracking()
+                   .SingleOrDefaultAsync(r => r.ApiKeyId == scenario.KeyId && r.Status != UsageStatus.InProgress, ct)) == null)
+            await Task.Delay(40, ct);
+
+        var expected = contract.Expect.Usage!;
+        Assert.Equal(expected.Status, record.Status.ToString().ToLowerInvariant());
+        Assert.Equal(expected.Streaming, record.IsStreaming);
+        Assert.Equal(contract.Expect.Status, record.DownStatusCode);
+        Assert.Equal(expected.Model, record.DownModelId);
+        Assert.Equal(contract.Upstream.Length, record.AttemptCount);
+        var attempts = await db.UsageRecordAttempts.AsNoTracking().Where(a => a.UsageRecordId == record.Id)
+            .OrderBy(a => a.AttemptNumber).ToListAsync(ct);
+        Assert.Equal(contract.Upstream.Length, attempts.Count);
+        for (var i = 0; i < attempts.Count; i++)
+        {
+            Assert.Equal(scenario.AccountId, attempts[i].AccountTokenId);
+            Assert.Equal(contract.Upstream[i].Reply.Status, attempts[i].UpStatusCode);
+        }
+    }
+}
+
+internal sealed class ContractTheoryAttribute : TheoryAttribute
+{
+    public ContractTheoryAttribute()
+    {
+        if (Environment.GetEnvironmentVariable(ApiKeyPostgres.PortVariable) == null &&
+            Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            Skip = $"Set {ApiKeyPostgres.PortVariable} to run the HTTP contracts against PostgreSQL.";
+    }
+}

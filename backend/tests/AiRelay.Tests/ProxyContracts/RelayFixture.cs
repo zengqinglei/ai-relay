@@ -1,0 +1,178 @@
+using System.Security.Cryptography;
+using AiRelay.Api.Controllers;
+using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ProviderAccounts.Entities;
+using AiRelay.Domain.ProviderAccounts.ValueObjects;
+using AiRelay.Domain.ProviderGroups.Entities;
+using AiRelay.Domain.Shared.Security.Aes;
+using AiRelay.Infrastructure.Persistence;
+using AiRelay.Tests.ApiKeys;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Http;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+using Xunit;
+
+namespace AiRelay.Tests.ProxyContracts;
+
+public sealed class RelayFixture : IAsyncLifetime
+{
+    private readonly FakeUpstream _upstream = new();
+    private RelayFactory _factory = null!;
+    private DbContextOptions<AiRelayDbContext> _database = null!;
+    public HttpClient Client { get; private set; } = null!;
+
+    public async Task InitializeAsync()
+    {
+        var port = Environment.GetEnvironmentVariable(ApiKeyPostgres.PortVariable);
+        if (port == null && Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true")
+            return;
+
+        var connection = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1",
+            Port = int.Parse(port!),
+            Database = $"airelay_contract_{Guid.NewGuid():N}",
+            Username = "postgres"
+        };
+        _database = new DbContextOptionsBuilder<AiRelayDbContext>().UseNpgsql(connection.ConnectionString).Options;
+        await _upstream.StartAsync();
+        _factory = new RelayFactory(connection.ConnectionString, _upstream.Origin);
+        _factory.UseKestrel(0);
+        _factory.StartServer();
+        Client = new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            MaxResponseDrainSize = 0
+        }) { BaseAddress = _factory.ClientOptions.BaseAddress };
+        using var health = await Client.GetAsync("/api/health");
+        Assert.True(health.IsSuccessStatusCode);
+    }
+
+    public async Task DisposeAsync()
+    {
+        Client?.Dispose();
+        if (_factory != null)
+            await _factory.DisposeAsync();
+        await _upstream.DisposeAsync();
+        if (_database != null)
+        {
+            await using var db = OpenDatabase();
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    internal AiRelayDbContext OpenDatabase() => new(_database, null);
+
+    internal static string RandomValue() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
+    internal async Task<Scenario> SeedAsync(Contract contract)
+    {
+        var plan = new ExchangePlan(contract.Upstream);
+        var origin = _upstream.Register(plan);
+        await using var db = OpenDatabase();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var encryption = scope.ServiceProvider.GetRequiredService<IAesEncryptionProvider>();
+        var userId = await db.Users.Where(u => u.IsSuperAdmin).Select(u => u.Id).FirstAsync();
+        var suffix = Guid.NewGuid().ToString("N");
+        var clientKey = RandomValue();
+        var key = new ApiKey(userId, "key-" + suffix, null, encryption.Encrypt(clientKey), encryption.ComputeHash(clientKey));
+        var group = new ProviderGroup("group-" + suffix, null);
+        var (provider, auth) = contract.Protocol switch
+        {
+            "messages" => (Provider.Claude, AuthMethod.ApiKey),
+            "chat" => (Provider.OpenAICompatible, AuthMethod.ApiKey),
+            "responses" => (Provider.OpenAI, AuthMethod.ApiKey),
+            "codex" => (Provider.OpenAI, AuthMethod.OAuth),
+            "gemini" => (Provider.Gemini, AuthMethod.ApiKey),
+            "gemini-internal" => (Provider.Gemini, AuthMethod.OAuth),
+            _ => throw new InvalidOperationException("Unknown contract protocol.")
+        };
+        var upstreamKey = RandomValue();
+        var account = new AccountToken(provider, auth, "account-" + suffix, 10, accessToken: upstreamKey,
+            expiresIn: 3600, baseUrl: origin, modelWhites: ["relay-demo"],
+            extraProperties: new() { ["project_id"] = "project-demo" });
+
+        // 用独立上下文准备数据，避免为测试账号触发后台同步。
+        db.AddRange(account, group, key, new ProviderGroupAccountRelation(group.Id, account.Id),
+            new ApiKeyProviderGroupBinding(key.Id, 1, group.Id));
+        await db.SaveChangesAsync();
+        return new Scenario(key.Id, account.Id, clientKey, upstreamKey, plan);
+    }
+
+    private sealed class RelayFactory(string database, Uri upstream) : WebApplicationFactory<ProxyModelsController>
+    {
+        protected override IHost CreateHost(IHostBuilder builder)
+        {
+            // 在应用注册数据库和缓存之前提供隔离配置。使用真实迁移、认证、调度和用量队列。
+            builder.ConfigureHostConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = database,
+                ["ConnectionStrings:Redis"] = "",
+                ["DefaultAdmin:Password"] = "Aa!" + RandomValue()[..24] + "1",
+                ["Encryption:Key"] = RandomValue(),
+                ["Encryption:PreviousKey"] = "",
+                ["Encryption:IncludeFallbackKey"] = "false",
+                ["ModelPricing:RemoteUrl"] = "",
+                ["ModelPricing:LocalPath"] = Path.Combine(Contract.Root, "prices.json"),
+                ["UsageLogging:IsBodyLoggingEnabled"] = "false",
+                ["OAuth:UseDevelopmentCertificates"] = "true"
+            }));
+            return base.CreateHost(builder);
+        }
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Testing");
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<ILoggerFactory>();
+                services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+                services.PostConfigureAll<HttpClientFactoryOptions>(options =>
+                    options.HttpMessageHandlerBuilderActions.Add(http =>
+                    {
+                        if (http.PrimaryHandler is SocketsHttpHandler sockets)
+                        {
+                            sockets.AllowAutoRedirect = false;
+                            sockets.UseProxy = false;
+                        }
+                        else if (http.PrimaryHandler is HttpClientHandler handler)
+                        {
+                            handler.AllowAutoRedirect = false;
+                            handler.UseProxy = false;
+                        }
+                        http.AdditionalHandlers.Insert(0, new LocalOnlyHandler(upstream));
+                    }));
+            });
+        }
+    }
+
+    // 仅允许请求测试的回环端口，避免凭据刷新、备用域名或定价更新访问外部网络。
+    private sealed class LocalOnlyHandler(Uri upstream) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var url = request.RequestUri!;
+            if (url.Scheme != upstream.Scheme || url.Host != upstream.Host || url.Port != upstream.Port)
+                throw new InvalidOperationException("Outbound request blocked outside the test upstream.");
+            return base.SendAsync(request, ct);
+        }
+    }
+}
+
+internal sealed class Scenario(Guid keyId, Guid accountId, string clientKey, string upstreamKey, ExchangePlan plan)
+{
+    public Guid KeyId => keyId;
+    public Guid AccountId => accountId;
+    public ExchangePlan Plan => plan;
+    public string Expand(string value) => value.Replace("$client", clientKey).Replace("$account", upstreamKey);
+}
