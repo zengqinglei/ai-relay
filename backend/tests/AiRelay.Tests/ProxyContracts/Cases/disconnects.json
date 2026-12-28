@@ -1,0 +1,21 @@
+[
+  {
+    "id": "upstream-abort",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}],"stream":true}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"upstream-abort"},"chunks":["data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"海\"}}]}\n\n"],"end":"upstream-abort"}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"upstream-abort"},"body":"$upstream","usage":{"status":"failed","model":"relay-demo","streaming":true,"downStatus":200,"attempts":[{"account":1,"status":200,"state":"failed"}]}}
+  },
+  {
+    "id": "client-close",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}],"stream":true}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"client-close"},"chunks":["data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"海\"}}]}\n\n"],"end":"client-close"}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"client-close"},"body":"$upstream","usage":{"status":"failed","model":"relay-demo","streaming":true,"downStatus":499,"attempts":[{"account":1,"status":200,"state":"success"}]}},
+    "note": "目前客户端中途断开后总记录为失败，收到上游 200 的尝试仍记为成功。"
+  }
+]

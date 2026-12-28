@@ -54,6 +54,7 @@ internal sealed class Reply
     public required Dictionary<string, string> Headers { get; init; }
     public JsonNode? Body { get; init; }
     public string[] Chunks { get; init; } = [];
+    public string End { get; init; } = "complete";
 }
 
 internal sealed class ExpectedResult
@@ -68,10 +69,11 @@ internal sealed class ExpectedResult
 internal sealed class ExpectedUsage
 {
     public required string Status { get; init; }
+    public int? DownStatus { get; init; }
     public bool Streaming { get; init; }
     public required string Model { get; init; }
     public string? UpstreamModel { get; init; }
     public ExpectedAttempt[]? Attempts { get; init; }
 }
 
-internal sealed record ExpectedAttempt(int Account, int Status);
+internal sealed record ExpectedAttempt(int Account, int Status, string? State = null);

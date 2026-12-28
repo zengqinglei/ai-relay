@@ -11,7 +11,7 @@ namespace AiRelay.Tests.ProxyContracts;
 public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        new[] { "routes", "authentication", "responses", "requests", "failures" }.SelectMany(suite =>
+        new[] { "routes", "authentication", "responses", "requests", "failures", "disconnects" }.SelectMany(suite =>
             Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [ContractTheory]
@@ -37,7 +37,7 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
 
         var reply = contract.Upstream.LastOrDefault()?.Reply;
         if (reply?.Chunks.Length > 0)
-            await AssertStreamAsync(response, reply.Chunks, scenario.Plan, ct);
+            await AssertStreamAsync(response, reply, scenario.Plan, ct);
         else
         {
             var actual = await response.Content.ReadAsStringAsync(ct);
@@ -66,9 +66,10 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
     }
 
     private static async Task AssertStreamAsync(
-        HttpResponseMessage response, string[] chunks, ExchangePlan plan, CancellationToken ct)
+        HttpResponseMessage response, Reply reply, ExchangePlan plan, CancellationToken ct)
     {
         var stream = await response.Content.ReadAsStreamAsync(ct);
+        var chunks = reply.Chunks;
         for (var i = 0; i < chunks.Length; i++)
         {
             var expected = Encoding.UTF8.GetBytes(chunks[i]);
@@ -79,7 +80,23 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
                 plan.NextChunk.Release();
         }
 
-        Assert.Equal(0, await stream.ReadAsync(new byte[1], ct));
+        switch (reply.End)
+        {
+            case "complete":
+                Assert.Equal(0, await stream.ReadAsync(new byte[1], ct));
+                break;
+            case "upstream-abort":
+                // 首块已写出，网关应中止连接，不能拼接另一条响应或错误体。
+                plan.NextChunk.Release();
+                await Assert.ThrowsAnyAsync<IOException>(async () => { await stream.ReadAsync(new byte[1], ct); });
+                break;
+            case "client-close":
+                response.Dispose();
+                await plan.ClientDisconnected.Task.WaitAsync(ct);
+                break;
+            default:
+                throw new InvalidOperationException("Unknown stream termination.");
+        }
     }
 
     private static void AssertUpstream(Contract contract, Scenario scenario)
@@ -141,7 +158,7 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
         var expected = contract.Expect.Usage!;
         Assert.Equal(expected.Status, record.Status.ToString().ToLowerInvariant());
         Assert.Equal(expected.Streaming, record.IsStreaming);
-        Assert.Equal(contract.Expect.Status, record.DownStatusCode);
+        Assert.Equal(expected.DownStatus ?? contract.Expect.Status, record.DownStatusCode);
         Assert.Equal(expected.Model, record.DownModelId);
         var expectedAttempts = expected.Attempts ?? contract.Upstream
             .Select(exchange => new ExpectedAttempt(exchange.Account, exchange.Reply.Status)).ToArray();
@@ -153,6 +170,8 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
         {
             Assert.Equal(scenario.AccountId(expectedAttempts[i].Account), attempts[i].AccountTokenId);
             Assert.Equal(expectedAttempts[i].Status, attempts[i].UpStatusCode);
+            var state = expectedAttempts[i].State ?? (expectedAttempts[i].Status is >= 200 and < 300 ? "success" : "failed");
+            Assert.Equal(state, attempts[i].Status.ToString().ToLowerInvariant());
             Assert.Equal(expected.UpstreamModel ?? expected.Model, attempts[i].UpModelId);
         }
     }

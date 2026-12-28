@@ -99,6 +99,7 @@ internal sealed class ExchangePlan(UpstreamExchange[] exchanges)
     private int _next;
     public ConcurrentQueue<ReceivedRequest> Received { get; } = new();
     public SemaphoreSlim NextChunk { get; } = new(0);
+    public TaskCompletionSource ClientDisconnected { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public async Task RespondAsync(ReceivedRequest request, HttpContext context)
     {
@@ -134,6 +135,23 @@ internal sealed class ExchangePlan(UpstreamExchange[] exchanges)
             await response.Body.FlushAsync(ct);
             if (i + 1 < reply.Chunks.Length)
                 await NextChunk.WaitAsync(ct);
+        }
+
+        switch (reply.End)
+        {
+            case "complete":
+                return;
+            case "upstream-abort":
+                await NextChunk.WaitAsync(ct);
+                context.Abort();
+                return;
+            case "client-close":
+                // 保持上游响应开启，只有代理端关闭连接才会触发此令牌。
+                using (ct.Register(() => ClientDisconnected.TrySetResult()))
+                    await ClientDisconnected.Task;
+                return;
+            default:
+                throw new InvalidOperationException("Unknown stream termination.");
         }
     }
 
