@@ -153,7 +153,8 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
 
         // Phase 2：懒加载事件流；非流式响应通过 Fast-Pass 整块透传，与流式路径等价
         var processors = GetResponseProcessors(up, down);
-        return new ProxyResponse(true, statusCode, headers, null, StreamEventsAsync(response, processors, ct));
+        bool isJson = string.Equals(response.Content.Headers.ContentType?.MediaType, "application/json", StringComparison.OrdinalIgnoreCase);
+        return new ProxyResponse(true, statusCode, headers, null, StreamEventsAsync(response, processors, isJson, ct), isJson);
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -171,13 +172,13 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
     private async IAsyncEnumerable<StreamEvent> StreamEventsAsync(
         HttpResponseMessage response,
         IReadOnlyList<IResponseProcessor> processors,
+        bool isJson,
         [EnumeratorCancellation] CancellationToken ct)
     {
         try
         {
             // Path A: Handle non-streaming JSON responses (e.g., error responses or direct JSON from providers)
-            var contentType = response.Content.Headers.ContentType?.MediaType;
-            if (contentType != null && contentType.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+            if (isJson)
             {
                 var bodyBytes = await response.Content.ReadAsByteArrayAsync(ct);
                 var bodyString = Encoding.UTF8.GetString(bodyBytes);

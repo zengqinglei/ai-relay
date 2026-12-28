@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Dto;
@@ -170,7 +171,22 @@ public class OpenAiParseSseResponseProcessor : IResponseProcessor
 
             if (root.TryGetProperty("model", out var modelProp)) evt.ModelId ??= modelProp.GetString();
 
-            if (root.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
+            // 兼容端点可能返回另一种格式，依据报文而非请求路径辨认用量。
+            bool responsesUsage = false;
+            if (root.TryGetProperty("usage", out var usage) && usage.ValueKind == JsonValueKind.Object)
+            {
+                responsesUsage = usage.TryGetProperty("input_tokens", out _) ||
+                                 usage.TryGetProperty("output_tokens", out _) ||
+                                 usage.TryGetProperty("input_tokens_details", out _);
+                evt.Usage = responsesUsage ? ExtractResponsesApiUsage(usage) : ExtractUsage(usage);
+            }
+
+            if (responsesUsage || root.TryGetProperty("output", out _) ||
+                (root.TryGetProperty("object", out var kind) && kind.ValueEquals("response")))
+            {
+                ParseResponsesOutput(root, evt);
+            }
+            else if (root.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
             {
                 var choice = choices[0];
                 if (choice.TryGetProperty("message", out var message) &&
@@ -180,8 +196,6 @@ public class OpenAiParseSseResponseProcessor : IResponseProcessor
                     ExtractInlineData(evt);
                 }
             }
-
-            if (root.TryGetProperty("usage", out var u)) evt.Usage = ExtractUsage(u);
         }
         catch
         {
@@ -190,6 +204,42 @@ public class OpenAiParseSseResponseProcessor : IResponseProcessor
         }
 
         evt.IsComplete = true;
+    }
+
+    private static void ParseResponsesOutput(JsonElement root, StreamEvent evt)
+    {
+        bool hasError = root.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object;
+        if (hasError || (root.TryGetProperty("status", out var status) && status.GetString() is "failed" or "cancelled"))
+        {
+            evt.Type = StreamEventType.Error;
+            evt.IsTerminalFailure = true;
+            evt.Content = hasError && error.TryGetProperty("message", out var message)
+                ? message.GetString()
+                : "Upstream response failed or was cancelled";
+            return;
+        }
+
+        if (!root.TryGetProperty("output", out var output) || output.ValueKind != JsonValueKind.Array) return;
+
+        var text = new StringBuilder();
+        foreach (var item in output.EnumerateArray())
+        {
+            if (!item.TryGetProperty("type", out var type)) continue;
+            if (type.ValueEquals("function_call")) evt.HasOutput = true;
+            if (!type.ValueEquals("message") || !item.TryGetProperty("content", out var content) ||
+                content.ValueKind != JsonValueKind.Array) continue;
+
+            foreach (var part in content.EnumerateArray())
+            {
+                if (part.TryGetProperty("type", out var partType) && partType.ValueEquals("output_text") &&
+                    part.TryGetProperty("text", out var value))
+                    text.Append(value.GetString());
+            }
+        }
+
+        evt.Content = text.Length == 0 ? null : text.ToString();
+        evt.HasOutput |= text.Length > 0;
+        ExtractInlineData(evt);
     }
 
     private static void ExtractInlineData(StreamEvent evt)
@@ -228,7 +278,7 @@ public class OpenAiParseSseResponseProcessor : IResponseProcessor
         int input = 0, output = 0, cached = 0;
         if (usageElement.TryGetProperty("input_tokens", out var it)) input = it.GetInt32();
         if (usageElement.TryGetProperty("output_tokens", out var ot)) output = ot.GetInt32();
-        if (usageElement.TryGetProperty("input_tokens_details", out var details))
+        if (usageElement.TryGetProperty("input_tokens_details", out var details) && details.ValueKind == JsonValueKind.Object)
         {
             if (details.TryGetProperty("cached_tokens", out var c)) cached = c.GetInt32();
         }

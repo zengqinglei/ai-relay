@@ -44,6 +44,7 @@ CI 启动隔离的 PostgreSQL 和 Redis 服务。测试宿主在两个临时回�
 ## 顺序与故障
 
 - 查询认证参数 `api_key` 按解码后的名字忽略大小写并去除全部重复项，头认证也遵循此规则。`query-key-forwarded` 沿用旧名称以方便版本对照，现要求只转发并记录业务参数，保留原始顺序和转义。
+- 完整 JSON 按实际用量字段区分 Responses 和 Chat Completions。Responses 正文明示失败或取消时，HTTP 状态、响应体和已报告的用量照常保留，尝试和调用均记为失败。
 - 流式响应逐块写入并刷新。客户端按期望字节长度读取，确认上一块后才允许上游继续。若 `expect.chunks` 存在，则比较转换后的下游字节。需要聚合为单个 JSON 的调用允许上游先发完全部事件。
 - `reply.end` 默认为 `complete`。`upstream-abort` 在客户端读到前缀后中断上游，`client-close` 等待下游关闭后由模拟上游确认请求已取消。超时仅用于避免死锁。
 - `refusePrimaryConnection` 使用已绑定但未监听的临时回环端口。Gemini OAuth 的备用域名固定在客户端中，测试的出站处理器凭随机账号标识将其转回模拟上游，用 `backupEndpoint` 区分。其余外部目的地均被拒绝。

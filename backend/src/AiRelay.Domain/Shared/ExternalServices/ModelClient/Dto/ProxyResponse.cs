@@ -25,5 +25,8 @@ public sealed record ProxyResponse(
     /// 成功时的响应事件流（Phase 2）；失败时为 null。
     /// 枚举完成或取消时，HttpResponseMessage 由迭代器状态机自动 Dispose。
     /// </summary>
-    IAsyncEnumerable<StreamEvent>? Events
+    IAsyncEnumerable<StreamEvent>? Events,
+
+    /// <summary>完整 JSON 的终态需要在读取正文后确认。</summary>
+    bool IsJson = false
 );

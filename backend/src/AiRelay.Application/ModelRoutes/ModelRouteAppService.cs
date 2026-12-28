@@ -441,7 +441,7 @@ public class ModelRouteAppService(
 
                             try
                             {
-                                var (crash, statusDesc, usage, failureAnalysis) = await HandleSuccessResponseAsync(
+                                var (crash, terminalFailure, statusDesc, usage, failureAnalysis) = await HandleSuccessResponseAsync(
                                     responseHandler, proxyResponse, selectResult.AccountToken.Id,
                                     upContext.MappedModelId ?? downContext.ResolvedModelId ?? downContext.ModelId,
                                     isCheckStreamHealth, tempUpBody, tempDownBody, _loggingOptions.IsBodyLoggingEnabled, cancellationToken);
@@ -454,6 +454,12 @@ public class ModelRouteAppService(
                                 if (!isStreamCrash)
                                 {
                                     finalDownStatusCode = proxyResponse.StatusCode;
+                                    if (terminalFailure)
+                                    {
+                                        attemptStatus = finalStatus = UsageStatus.Failed;
+                                        finalStatusDescription = attemptStatusDesc;
+                                        return false;
+                                    }
                                     return true;
                                 }
 
@@ -716,7 +722,7 @@ public class ModelRouteAppService(
             .ToList();
     }
 
-    private async Task<(bool IsStreamCrash, string? StatusDesc, ResponseUsage? Usage, ModelErrorAnalysisResult? ErrorAnalysis)> HandleSuccessResponseAsync(
+    private async Task<(bool IsStreamCrash, bool IsTerminalFailure, string? StatusDesc, ResponseUsage? Usage, ModelErrorAnalysisResult? ErrorAnalysis)> HandleSuccessResponseAsync(
         IRouteResponseHandler responseHandler,
         ProxyResponse proxyResponse,
         Guid accountTokenId,
@@ -729,12 +735,13 @@ public class ModelRouteAppService(
     {
         bool headersWritten = false;
         bool isStreamCrash = false;
+        bool isTerminalFailure = false;
         string? statusDesc = null;
         ResponseUsage? usage = null;
         ModelErrorAnalysisResult? errorAnalysis = null;
         var bufferedEvents = new List<(StreamEvent Event, byte[]? Bytes)>();
 
-        if (!isCheckStreamHealth)
+        if (!isCheckStreamHealth && !proxyResponse.IsJson)
         {
             await HandleSuccessAsync(accountTokenId, upModelId, ct);
             await responseHandler.OnHeadersReadyAsync(proxyResponse.StatusCode, proxyResponse.Headers, ct);
@@ -747,6 +754,22 @@ public class ModelRouteAppService(
             {
                 if (evt.IsComplete && evt.Usage != null)
                     usage = evt.Usage;
+
+                // HTTP 2xx 的完整 JSON 也可能明确报告失败。保留原始响应和用量，不清除账号退避状态。
+                if (!headersWritten && (!isCheckStreamHealth || evt.IsTerminalFailure))
+                {
+                    if (evt.IsTerminalFailure)
+                    {
+                        isTerminalFailure = true;
+                        statusDesc = "上游响应标记为失败或取消";
+                    }
+                    else
+                    {
+                        await HandleSuccessAsync(accountTokenId, upModelId, ct);
+                    }
+                    await responseHandler.OnHeadersReadyAsync(proxyResponse.StatusCode, proxyResponse.Headers, ct);
+                    headersWritten = true;
+                }
 
                 if (isCheckStreamHealth && !headersWritten)
                 {
@@ -826,7 +849,7 @@ public class ModelRouteAppService(
             logger.LogWarning(ex, statusDesc);
         }
 
-        return (isStreamCrash, statusDesc, usage, errorAnalysis);
+        return (isStreamCrash, isTerminalFailure, statusDesc, usage, errorAnalysis);
     }
 
     private void AppendBodyLog(StringBuilder target, byte[]? data, bool force = false)

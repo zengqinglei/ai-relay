@@ -67,6 +67,9 @@ public class StreamEvent
     /// </summary>
     [JsonIgnore] public bool HasOutput { get; set; }
 
+    /// <summary>完整响应明确报告失败或取消。保留上游 HTTP 响应，不再重试。</summary>
+    [JsonIgnore] public bool IsTerminalFailure { get; set; }
+
     /// <summary>解析出的 ModelId</summary>
     [JsonIgnore] public string? ModelId { get; set; }
 }
