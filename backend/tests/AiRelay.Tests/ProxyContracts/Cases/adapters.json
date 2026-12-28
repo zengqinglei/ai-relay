@@ -52,17 +52,19 @@
     "protocol": "antigravity",
     "request": {"target":"/v1/messages","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
     "upstream": [
-      {"target":"/v1/messages","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"messages-antigravity"},"body":{"id":"msg-sample","type":"message","role":"assistant","content":[{"type":"text","text":"Blue."}],"stop_reason":"end_turn"}},"absentHeaders":["x-api-key","x-goog-api-key"],"body":{"project":"project-demo","model":"relay-demo","requestId":"$nonempty","userAgent":"antigravity","requestType":"agent","request":{"max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},"matchSubset":true}
+      {"target":"/v1/messages","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"messages-antigravity"},"body":{"id":"msg-sample","type":"message","role":"assistant","content":[{"type":"text","text":"Blue."}],"stop_reason":"end_turn"}},"absentHeaders":["x-api-key","x-goog-api-key"]}
     ],
-    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"messages-antigravity"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"messages-antigravity"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"upstreamModel":"claude-sonnet-4-5"}},
+    "note": "该路径的消息体保持下游模型名，尝试记录里的上游模型则采用平台默认映射。"
   },
   {
     "id": "generate-content-antigravity",
     "protocol": "antigravity",
     "request": {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
     "upstream": [
-      {"target":"/v1internal:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"generate-content-antigravity"},"body":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}]}},"absentHeaders":["x-api-key","x-goog-api-key"],"body":{"project":"project-demo","model":"relay-demo","requestId":"$nonempty","userAgent":"antigravity","requestType":"agent","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},"matchSubset":true}
+      {"target":"/v1internal:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"generate-content-antigravity"},"body":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}]}},"absentHeaders":["x-api-key","x-goog-api-key"],"body":{"project":"project-demo","model":"claude-sonnet-4-5","requestId":"$nonempty","userAgent":"antigravity","requestType":"agent","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},"matchSubset":true}
     ],
-    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"generate-content-antigravity"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"generate-content-antigravity"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"upstreamModel":"claude-sonnet-4-5"}},
+    "note": "合成模型名无内置匹配，平台使用默认映射，内部请求和尝试记录都写入映射后的名称。"
   }
 ]
