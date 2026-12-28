@@ -128,7 +128,7 @@ internal sealed class ContractReplay(RelayFixture fixture)
             case "upstream-abort":
                 // 首块已写出，网关应中止连接，不能拼接另一条响应或错误体。
                 plan.NextChunk.Release();
-                await Assert.ThrowsAnyAsync<IOException>(async () => { await stream.ReadAsync(new byte[1], ct); });
+                await Assert.ThrowsAnyAsync<IOException>(() => stream.ReadAsync(new byte[1], ct).AsTask());
                 break;
             case "client-close":
                 response.Dispose();
