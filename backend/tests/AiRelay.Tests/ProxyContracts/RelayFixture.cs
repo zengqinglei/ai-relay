@@ -135,7 +135,7 @@ public sealed class RelayFixture : IAsyncLifetime
                 ["UsageLogging:IsBodyLoggingEnabled"] = "false",
                 ["OAuth:UseDevelopmentCertificates"] = "true"
             }));
-            return base.CreateHost(builder);
+            return new ApplicationHost(base.CreateHost(builder));
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -162,6 +162,33 @@ public sealed class RelayFixture : IAsyncLifetime
                     }));
             });
         }
+    }
+
+    // 入口的 app.Run() 已负责停止和释放宿主。让工厂通知它退出，避免并发执行两次 StopAsync。
+    private sealed class ApplicationHost : IHost
+    {
+        private readonly IHost _host;
+        private readonly IHostApplicationLifetime _lifetime;
+        private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly CancellationTokenRegistration _registration;
+
+        public ApplicationHost(IHost host)
+        {
+            _host = host;
+            _lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
+            _registration = _lifetime.ApplicationStopped.Register(() => _stopped.TrySetResult());
+        }
+
+        public IServiceProvider Services => _host.Services;
+        public Task StartAsync(CancellationToken cancellationToken) => _host.StartAsync(cancellationToken);
+
+        public async Task StopAsync(CancellationToken cancellationToken)
+        {
+            _lifetime.StopApplication();
+            await _stopped.Task.WaitAsync(TimeSpan.FromSeconds(45), cancellationToken);
+        }
+
+        public void Dispose() => _registration.Dispose();
     }
 
     // 仅允许请求测试的回环端口，避免凭据刷新、备用域名或定价更新访问外部网络。
