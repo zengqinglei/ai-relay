@@ -49,7 +49,7 @@
     "protocol": "codex",
     "request": {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":[{"role":"user","content":[{"type":"input_text","text":"Name a color."}]}],"stream":true,"store":true,"temperature":0.9}},
     "upstream": [
-      {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $account"},"body":{"model":"relay-demo","stream":true,"store":false},"matchSubset":true,"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"codex"},"chunks":["data: {\"type\":\"response.output_text.delta\",\"delta\":\"Blue.\"}\n\n","data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"]}}
+      {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $account"},"body":{"model":"relay-demo","stream":true,"store":false,"input":[{"role":"user","content":[{"type":"input_text","text":"Name a color."}]}],"instructions":"$nonempty"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"codex"},"chunks":["data: {\"type\":\"response.output_text.delta\",\"delta\":\"Blue.\"}\n\n","data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"]}}
     ],
     "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"codex"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true}}
   },

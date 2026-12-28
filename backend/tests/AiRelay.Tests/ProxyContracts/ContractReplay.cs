@@ -174,6 +174,9 @@ internal sealed class ContractReplay(RelayFixture fixture)
             for (var i = 0; i < list.Count; i++)
                 AssertJson(list[i], items[i], subset, $"{path}[{i}]");
         }
+        else if (expected is JsonValue text && text.ToString() == "$nonempty")
+            Assert.True(actual is JsonValue node && node.TryGetValue<string>(out var content) && !string.IsNullOrWhiteSpace(content),
+                $"Expected text at {path}.");
         else if (expected is JsonValue stamp && stamp.ToString() == "$unix")
             Assert.True(actual is JsonValue at && at.TryGetValue<long>(out var seconds) && seconds > 0);
         else if (expected is JsonValue date && date.ToString() == "$timestamp")
