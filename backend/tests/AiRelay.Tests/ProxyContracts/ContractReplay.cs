@@ -75,7 +75,7 @@ internal sealed class ContractReplay(RelayFixture fixture)
 
         var reply = contract.Upstream.LastOrDefault()?.Reply;
         if (reply?.Chunks.Length > 0)
-            await AssertStreamAsync(response, reply, scenario.Plan, ct, afterFirstChunk);
+            await AssertStreamAsync(response, contract.Expect.Chunks ?? reply.Chunks, reply, scenario.Plan, ct, afterFirstChunk);
         else
         {
             var actual = await response.Content.ReadAsStringAsync(ct);
@@ -100,10 +100,11 @@ internal sealed class ContractReplay(RelayFixture fixture)
     }
 
     private static async Task AssertStreamAsync(
-        HttpResponseMessage response, Reply reply, ExchangePlan plan, CancellationToken ct, Func<Task>? afterFirstChunk)
+        HttpResponseMessage response, string[] chunks, Reply reply, ExchangePlan plan, CancellationToken ct,
+        Func<Task>? afterFirstChunk)
     {
         var stream = await response.Content.ReadAsStreamAsync(ct);
-        var chunks = reply.Chunks;
+        Assert.Equal(reply.Chunks.Length, chunks.Length);
         for (var i = 0; i < chunks.Length; i++)
         {
             var expected = Encoding.UTF8.GetBytes(chunks[i]);

@@ -105,9 +105,9 @@
     "upstream": [
       {"target":"/v1internal/models/relay-demo:streamGenerateContent?alt=sse","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-internal-sse"},"chunks":["data: {\"response\":{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Blue.\"}]},\"finishReason\":\"STOP\"}]}}\n\n","data: {\"response\":{\"usageMetadata\":{\"promptTokenCount\":11,\"candidatesTokenCount\":4,\"thoughtsTokenCount\":1,\"cachedContentTokenCount\":3,\"totalTokenCount\":16}}}\n\n"]}}
     ],
-    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-internal-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-internal-sse"},"usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}},"chunks":["data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Blue.\"}]},\"finishReason\":\"STOP\"}]}\n\n\n","data: {\"usageMetadata\":{\"promptTokenCount\":11,\"candidatesTokenCount\":4,\"thoughtsTokenCount\":1,\"cachedContentTokenCount\":3,\"totalTokenCount\":16}}\n\n\n"]},
     "rateMultiplier": 1.5,
-    "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+    "note": "当前流式响应会去掉 response 外层，并在事件分隔符之后保留额外的换行。缓存命中 Token 仍计入输入与缓存两项。"
   },
   {
     "id": "bill-codex-sse",

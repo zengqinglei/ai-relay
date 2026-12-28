@@ -67,6 +67,7 @@ internal sealed class ExpectedResult
     public required Dictionary<string, string> Headers { get; init; }
     public string[] AbsentHeaders { get; init; } = [];
     public JsonNode? Body { get; init; }
+    public string[]? Chunks { get; init; }
     public ExpectedUsage? Usage { get; init; }
 }
 
