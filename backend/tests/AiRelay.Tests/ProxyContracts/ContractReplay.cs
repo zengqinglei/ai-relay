@@ -12,9 +12,9 @@ internal sealed class ContractReplay(RelayFixture fixture)
     public async Task ReplayAsync(Contract contract)
     {
         var scenario = await fixture.SeedAsync(contract);
-        // 非流式协议转换要等上游事件全部到齐后才开始返回 JSON。
+        // 聚合或转换后逐事件比对的样本不要求上下游分块一一对应。
         var chunks = contract.Upstream.LastOrDefault()?.Reply.Chunks.Length ?? 0;
-        if (chunks > 1 && contract.Expect.Body is JsonObject or JsonArray)
+        if (chunks > 1 && (contract.Expect.Body is JsonObject or JsonArray || contract.Expect.DataEvents != null))
             scenario.Plan.NextChunk.Release(chunks - 1);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var ct = timeout.Token;
@@ -79,7 +79,21 @@ internal sealed class ContractReplay(RelayFixture fixture)
 
         var reply = contract.Upstream.LastOrDefault()?.Reply;
         var echo = contract.Expect.Body is JsonValue marker && marker.ToString() == "$upstream";
-        if (reply?.Chunks.Length > 0 && (echo || contract.Expect.Chunks != null))
+        if (contract.Expect.DataEvents != null)
+        {
+            // 转换后的分块带动态 ID 和时间戳，沿用 JSON 占位符并核对事件顺序及结束标志。
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
+            var events = new JsonArray();
+            while (await reader.ReadLineAsync(ct) is { } line)
+            {
+                if (line.Length == 0) continue;
+                Assert.True(line.StartsWith("data: ", StringComparison.Ordinal), "Expected an SSE data event.");
+                events.Add(line == "data: [DONE]" ? JsonValue.Create("[DONE]") : JsonNode.Parse(line[6..]));
+                Assert.True(await reader.ReadLineAsync(ct) == "", "Missing SSE event separator.");
+            }
+            AssertJson(contract.Expect.DataEvents, events);
+        }
+        else if (reply?.Chunks.Length > 0 && (echo || contract.Expect.Chunks != null))
             await AssertStreamAsync(response, contract.Expect.Chunks ?? reply.Chunks, reply, scenario.Plan, ct, afterFirstChunk);
         else
         {

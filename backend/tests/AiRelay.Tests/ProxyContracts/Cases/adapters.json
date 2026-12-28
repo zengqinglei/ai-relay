@@ -24,7 +24,7 @@
     "upstream": [
       {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-responses"},"chunks":["data: {\"type\":\"response.completed\",\"response\":{\"model\":\"relay-demo\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"Blue.\"}]}],\"usage\":{\"input_tokens\":11,\"output_tokens\":5,\"input_tokens_details\":{\"cached_tokens\":3}}}}\n\n"]},"body":{"model":"relay-demo","stream":true,"store":false,"include":["reasoning.encrypted_content"],"input":[{"role":"user","content":"Name a color."}]}}
     ],
-    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-responses"},"body":{"id":"$nonempty","object":"chat.completion","created":"$unix","model":"relay-demo","choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":5,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":3}}},"usage":{"status":"success","model":"relay-demo","streaming":false}},
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-responses"},"body":{"id":"$nonempty","object":"chat.completion","created":"$unix","model":"relay-demo","choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":5,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":3}}},"usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":16,"baseCost":0.183,"finalCost":0.183}}},
     "note": "下游请求非流式，代理要求上游发送事件流。聚合后的 JSON 仍保留上游的事件流媒体类型。"
   },
   {
@@ -34,7 +34,7 @@
     "upstream": [
       {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-codex"},"chunks":["data: {\"type\":\"response.completed\",\"response\":{\"model\":\"relay-demo\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"Blue.\"}]}],\"usage\":{\"input_tokens\":11,\"output_tokens\":5,\"input_tokens_details\":{\"cached_tokens\":3}}}}\n\n"]},"body":{"model":"relay-demo","stream":true,"store":false,"include":["reasoning.encrypted_content"],"input":[{"role":"user","content":"Name a color."}],"instructions":"$nonempty"}}
     ],
-    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-codex"},"body":{"id":"$nonempty","object":"chat.completion","created":"$unix","model":"relay-demo","choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":5,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":3}}},"usage":{"status":"success","model":"relay-demo","streaming":false}},
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-codex"},"body":{"id":"$nonempty","object":"chat.completion","created":"$unix","model":"relay-demo","choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":5,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":3}}},"usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":16,"baseCost":0.183,"finalCost":0.183}}},
     "note": "下游请求非流式，代理要求上游发送事件流。聚合后的 JSON 仍保留上游的事件流媒体类型。"
   },
   {
@@ -66,5 +66,46 @@
     ],
     "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"generate-content-antigravity"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"upstreamModel":"claude-sonnet-4-5"}},
     "note": "合成模型名无内置匹配，平台使用默认映射，内部请求和尝试记录都写入映射后的名称。"
+  },
+  {
+    "id": "chat-via-responses-stream-usage",
+    "protocol": "responses",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}],"stream":true,"stream_options":{"include_usage":true}}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-responses-stream-usage"},"chunks":["data: {\"type\":\"response.created\",\"response\":{\"id\":\"resp-conversion\",\"model\":\"relay-demo\"}}\n\n","data: {\"type\":\"response.output_text.delta\",\"delta\":\"Blue.\"}\n\n","data: {\"type\":\"response.completed\",\"response\":{\"model\":\"relay-demo\",\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"Blue.\"}]}],\"usage\":{\"input_tokens\":11,\"output_tokens\":5,\"input_tokens_details\":{\"cached_tokens\":3}}}}\n\n"]},"body":{"model":"relay-demo","stream":true,"store":false,"include":["reasoning.encrypted_content"],"input":[{"role":"user","content":"Name a color."}]}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"chat-via-responses-stream-usage"},"usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":16,"baseCost":0.183,"finalCost":0.183}},"dataEvents":[{"id":"resp-conversion","object":"chat.completion.chunk","created":"$unix","model":"relay-demo","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]},{"id":"resp-conversion","object":"chat.completion.chunk","created":"$unix","model":"relay-demo","choices":[{"index":0,"delta":{"content":"Blue."},"finish_reason":null}]},{"id":"resp-conversion","object":"chat.completion.chunk","created":"$unix","model":"relay-demo","choices":[{"index":0,"delta":{"content":""},"finish_reason":"stop"}]},{"id":"resp-conversion","object":"chat.completion.chunk","created":"$unix","model":"relay-demo","choices":[],"usage":{"prompt_tokens":11,"completion_tokens":5,"total_tokens":16,"prompt_tokens_details":{"cached_tokens":3}}},"[DONE]"]},
+    "note": "转换后的用量事件保留含缓存的输入 11 和总数 16，数据库按未命中输入计费。"
+  },
+  {
+    "id": "beta-gemini-oauth-usage",
+    "protocol": "gemini-internal",
+    "request": {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "upstream": [
+      {"target":"/v1internal:streamGenerateContent?alt=sse","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"beta-gemini-oauth-usage"},"chunks":["data: {\"response\":{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Blue.\"}]},\"finishReason\":\"STOP\"}],\"usageMetadata\":{\"promptTokenCount\":11,\"candidatesTokenCount\":4,\"thoughtsTokenCount\":1,\"cachedContentTokenCount\":3,\"totalTokenCount\":16}}}\n\n"]},"absentHeaders":["x-goog-api-key"],"body":{"project":"project-demo","model":"relay-demo","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"beta-gemini-oauth-usage"},"body":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":11,"candidatesTokenCount":4,"thoughtsTokenCount":1,"cachedContentTokenCount":3,"totalTokenCount":16}},"usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":16,"baseCost":0.183,"finalCost":0.183}}},
+    "note": "非流式聚合保留 Gemini 原始用量，思考 1 计入输出，输入 11 已含缓存读 3。"
+  },
+  {
+    "id": "generate-content-antigravity-usage",
+    "protocol": "antigravity",
+    "request": {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "upstream": [
+      {"target":"/v1internal:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"generate-content-antigravity-usage"},"body":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":11,"candidatesTokenCount":4,"thoughtsTokenCount":1,"cachedContentTokenCount":3,"totalTokenCount":16}}},"absentHeaders":["x-api-key","x-goog-api-key"],"body":{"project":"project-demo","model":"relay-demo","requestId":"$nonempty","userAgent":"antigravity","requestType":"agent","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},"matchSubset":true}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"generate-content-antigravity-usage"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"upstreamModel":"relay-demo","billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":16,"baseCost":0.183,"finalCost":0.183}}},
+    "note": "同一 Google 用量格式经其他账号类型转发时，输入仍含缓存。",
+    "modelMapping": {"relay-demo":"relay-demo"}
+  },
+  {
+    "id": "messages-antigravity-usage",
+    "protocol": "antigravity",
+    "request": {"target":"/v1/messages","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/messages","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"messages-antigravity-usage"},"body":{"id":"msg-sample","type":"message","role":"assistant","content":[{"type":"text","text":"Blue."}],"stop_reason":"end_turn","usage":{"input_tokens":8,"output_tokens":5,"cache_read_input_tokens":3,"cache_creation_input_tokens":2}}},"absentHeaders":["x-api-key","x-goog-api-key"]}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"messages-antigravity-usage"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"upstreamModel":"claude-sonnet-4-5","billing":{"input":0,"output":0,"cacheRead":0,"cacheCreation":0,"total":0,"baseCost":0,"finalCost":0}}},
+    "note": "仅记录已有行为。消息响应按原样透传，未改写 Claude 输入数。当前账号路径只提取 Google 用量，未采集此消息的用量。"
   }
 ]

@@ -147,7 +147,7 @@ public class RelayFixture : IAsyncLifetime
                 : _upstream.Register(plan, credentials[i]);
             var account = new AccountToken(provider, auth, $"account-{i + 1}-{suffix}", contract.Concurrency?.Limit ?? 10,
                 priority: i + 1, accessToken: credentials[i], expiresIn: 3600, baseUrl: origin,
-                modelWhites: ["relay-demo"], modelMapping: contract.ModelMapping,
+                modelWhites: [contract.AccountModel], modelMapping: contract.ModelMapping,
                 extraProperties: new() { ["project_id"] = "project-demo" });
             accountIds[i] = account.Id;
             db.AddRange(account, new ProviderGroupAccountRelation(group.Id, account.Id));

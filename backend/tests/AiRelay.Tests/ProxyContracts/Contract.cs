@@ -11,6 +11,7 @@ internal sealed class Contract
     public required string Protocol { get; init; }
     public string? Note { get; init; }
     public string KeyState { get; init; } = "active";
+    public string AccountModel { get; init; } = "relay-demo";
     public Dictionary<string, string>? ModelMapping { get; init; }
     public bool RefusePrimaryConnection { get; init; }
     public decimal RateMultiplier { get; init; } = 1m;
@@ -68,6 +69,7 @@ internal sealed class ExpectedResult
     public string[] AbsentHeaders { get; init; } = [];
     public JsonNode? Body { get; init; }
     public string[]? Chunks { get; init; }
+    public JsonArray? DataEvents { get; init; }
     public ExpectedUsage? Usage { get; init; }
 }
 
