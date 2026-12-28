@@ -123,11 +123,13 @@ public class RelayFixture : IAsyncLifetime
         var (provider, auth) = contract.Protocol switch
         {
             "messages" => (Provider.Claude, AuthMethod.ApiKey),
+            "messages-oauth" => (Provider.Claude, AuthMethod.OAuth),
             "chat" => (Provider.OpenAICompatible, AuthMethod.ApiKey),
             "responses" => (Provider.OpenAI, AuthMethod.ApiKey),
             "codex" => (Provider.OpenAI, AuthMethod.OAuth),
             "gemini" => (Provider.Gemini, AuthMethod.ApiKey),
             "gemini-internal" => (Provider.Gemini, AuthMethod.OAuth),
+            "antigravity" => (Provider.Antigravity, AuthMethod.OAuth),
             _ => throw new InvalidOperationException("Unknown contract protocol.")
         };
         // 用独立上下文准备数据，避免为测试账号触发后台同步。

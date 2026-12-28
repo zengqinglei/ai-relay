@@ -7,8 +7,8 @@ namespace AiRelay.Tests.ProxyContracts;
 public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        new[] { "routes", "authentication", "responses", "requests", "failures", "disconnects", "billing" }.SelectMany(suite =>
-            Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
+        new[] { "routes", "authentication", "responses", "requests", "failures", "disconnects", "billing", "adapters" }
+            .SelectMany(suite => Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [ContractTheory]
     [MemberData(nameof(Cases))]

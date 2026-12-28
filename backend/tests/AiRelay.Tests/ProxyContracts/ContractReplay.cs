@@ -12,6 +12,10 @@ internal sealed class ContractReplay(RelayFixture fixture)
     public async Task ReplayAsync(Contract contract)
     {
         var scenario = await fixture.SeedAsync(contract);
+        // 非流式协议转换要等上游事件全部到齐后才开始返回 JSON。
+        var chunks = contract.Upstream.LastOrDefault()?.Reply.Chunks.Length ?? 0;
+        if (chunks > 1 && contract.Expect.Body is JsonObject or JsonArray)
+            scenario.Plan.NextChunk.Release(chunks - 1);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var ct = timeout.Token;
         using var request = BuildRequest(contract.Request, scenario);
@@ -74,14 +78,13 @@ internal sealed class ContractReplay(RelayFixture fixture)
                 .Any(h => h.Key.Equals(name, StringComparison.OrdinalIgnoreCase)), $"Unexpected response header: {name}");
 
         var reply = contract.Upstream.LastOrDefault()?.Reply;
-        if (reply?.Chunks.Length > 0)
+        var echo = contract.Expect.Body is JsonValue marker && marker.ToString() == "$upstream";
+        if (reply?.Chunks.Length > 0 && (echo || contract.Expect.Chunks != null))
             await AssertStreamAsync(response, contract.Expect.Chunks ?? reply.Chunks, reply, scenario.Plan, ct, afterFirstChunk);
         else
         {
             var actual = await response.Content.ReadAsStringAsync(ct);
-            var expected = contract.Expect.Body;
-            if (expected is JsonValue marker && marker.ToString() == "$upstream")
-                expected = reply!.Body;
+            var expected = echo ? reply!.Body : contract.Expect.Body;
             if (expected == null)
                 Assert.True(actual.Length == 0, "Expected an empty response.");
             else
