@@ -756,8 +756,8 @@ public class ModelRouteAppService(
                 if (evt.IsComplete && evt.Usage != null)
                     usage = evt.Usage;
 
-                // HTTP 2xx 的完整 JSON 也可能明确报告失败。保留原始响应和用量，不清除账号退避状态。
-                if (!headersWritten && (!isCheckStreamHealth || evt.IsTerminalFailure))
+                // 开启流健康检查时，首个有效输出前的错误仍交给下方重试逻辑，不能提前写出响应头。
+                if (!headersWritten && !isCheckStreamHealth)
                 {
                     if (evt.IsTerminalFailure)
                     {

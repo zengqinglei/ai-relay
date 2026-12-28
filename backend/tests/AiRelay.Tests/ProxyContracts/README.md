@@ -20,6 +20,7 @@ CI 启动隔离的 PostgreSQL 和 Redis 服务。测试宿主在两个临时回�
 | `protocol` | 账号类型。见下表，与下游路径分开选择 |
 | `keyState` | 默认可用，另支持 `disabled`、`expired` |
 | `accountModel` | 账号允许使用的测试模型，默认为 `relay-demo`。计费样本通过模型名选择 `prices.json` 中的合成单价 |
+| `checkStreamHealth` | 是否为账号开启流健康检查，默认关闭。仅流式请求启用检查 |
 | `modelMapping`、`rateMultiplier` | 账号的模型映射和分组倍率，默认倍率为 1 |
 | `request` | 下游请求。默认 POST，`target` 包含路径与原始查询。请求体为 JSON |
 | `upstream` | 按先后排列的 HTTP 交互。省略时不应收到上游请求。每项指定从 1 开始的账号编号、目标、请求头和回复。未指定请求体时与下游请求体相同 |
@@ -46,7 +47,8 @@ CI 启动隔离的 PostgreSQL 和 Redis 服务。测试宿主在两个临时回�
 ## 顺序与故障
 
 - 查询认证参数 `api_key` 按解码后的名字忽略大小写并去除全部重复项，头认证也遵循此规则。`query-key-forwarded` 沿用旧名称以方便版本对照，现要求只转发并记录业务参数，保留原始顺序和转义。
-- 完整 JSON 按实际用量字段区分 Responses 和 Chat Completions。Responses 正文明示失败或取消时，HTTP 状态、响应体和已报告的用量照常保留，尝试和调用均记为失败。
+- 完整 JSON 按实际用量字段区分 Responses 和 Chat Completions。非流式请求或关闭流健康检查时，Responses 正文明示失败或取消会保留 HTTP 状态、响应体和已报告的用量，尝试和调用均记为失败。
+- 开启流健康检查时，首个有效输出之前收到完整失败 JSON 或 SSE 中的裸 JSON 失败行，会丢弃本次尝试的缓冲内容，按既有策略重试或切换账号。`health-responses-*-switch` 核对最终响应只含成功账号的响应头与事件，费用计入最终账号。
 - 流式响应逐块写入并刷新。客户端按期望字节长度读取，确认上一块后才允许上游继续。若 `expect.chunks` 存在，则比较转换后的下游字节。需要聚合为单个 JSON 的调用允许上游先发完全部事件。
 - `reply.end` 默认为 `complete`。`upstream-abort` 在客户端读到前缀后中断上游，`client-close` 等待下游关闭后由模拟上游确认请求已取消。超时仅用于避免死锁。
 - `refusePrimaryConnection` 使用已绑定但未监听的临时回环端口。Gemini OAuth 的备用域名固定在客户端中，测试的出站处理器凭随机账号标识将其转回模拟上游，用 `backupEndpoint` 区分。其余外部目的地均被拒绝。
