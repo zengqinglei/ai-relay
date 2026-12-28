@@ -27,6 +27,7 @@ CI 启动隔离的 PostgreSQL 和 Redis 服务。测试宿主在两个临时回�
 | `reply` | 模拟上游的状态、响应头、JSON 或 UTF-8 文本块。设置 `Content-Encoding` 时按指定格式实际压缩 |
 | `expect` | 下游状态码、响应头、响应体或事件块。没有响应体时验证内容为空 |
 | `expect.usage` | 用量终态、是否流式、模型、下游状态码和尝试明细。默认每个上游响应对应一条尝试，连接拒绝和备用端点用 `attempts` 明确列出 |
+| `expect.usage.downstreamTarget` | 指定时核对用量记录中的下游路径与查询，以及每次尝试的上游路径与查询。上下游 URL 和状态描述均不得包含下游凭据 |
 | `expect.usage.billing` | 输入、输出、缓存读写、基础费用、最终费用和统计总量。同时核对 API Key 和账号的调用次数、成功次数、Token 和费用 |
 | `concurrency` | 并发上限、Redis 和粘性开关，以及在收到首块后用同一凭据发送的 `competitor` 请求 |
 
@@ -42,6 +43,7 @@ CI 启动隔离的 PostgreSQL 和 Redis 服务。测试宿主在两个临时回�
 
 ## 顺序与故障
 
+- 查询认证参数 `api_key` 按解码后的名字忽略大小写并去除全部重复项，头认证也遵循此规则。`query-key-forwarded` 沿用旧名称以方便版本对照，现要求只转发并记录业务参数，保留原始顺序和转义。
 - 流式响应逐块写入并刷新。客户端按期望字节长度读取，确认上一块后才允许上游继续。若 `expect.chunks` 存在，则比较转换后的下游字节。需要聚合为单个 JSON 的调用允许上游先发完全部事件。
 - `reply.end` 默认为 `complete`。`upstream-abort` 在客户端读到前缀后中断上游，`client-close` 等待下游关闭后由模拟上游确认请求已取消。超时仅用于避免死锁。
 - `refusePrimaryConnection` 使用已绑定但未监听的临时回环端口。Gemini OAuth 的备用域名固定在客户端中，测试的出站处理器凭随机账号标识将其转回模拟上游，用 `backupEndpoint` 区分。其余外部目的地均被拒绝。

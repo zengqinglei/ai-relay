@@ -5,6 +5,9 @@ namespace AiRelay.Domain.ApiKeys;
 /// </summary>
 public static class ApiKeyConstants
 {
+    /// <summary>用于下游认证的查询参数名。</summary>
+    public const string QueryParameterName = "api_key";
+
     /// <summary>
     /// 密钥前缀
     /// </summary>

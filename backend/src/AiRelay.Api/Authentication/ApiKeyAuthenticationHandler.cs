@@ -52,9 +52,7 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationS
         var validationResult = await _apiKeyAppService.ValidateAsync(apiKey);
         if (!validationResult.IsValid)
         {
-            var maskedKey = apiKey.Length > 8 ? apiKey.Substring(0, 8) + "***" : "***";
-            Logger.LogWarning("验证 ApiKey 失败：{Key}，原因：{Reason}",
-                maskedKey, validationResult.FailureReason);
+            Logger.LogWarning("API key validation failed. Reason: {Reason}", validationResult.FailureReason);
             return AuthenticateResult.Fail(validationResult.FailureReason ?? "Invalid ApiKey");
         }
 
