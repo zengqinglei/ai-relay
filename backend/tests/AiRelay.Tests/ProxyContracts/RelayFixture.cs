@@ -86,6 +86,19 @@ public class RelayFixture : IAsyncLifetime
 
     internal static string RandomValue() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
 
+    internal (ClientRequest Request, ExchangePlan Plan) DirectRequest(Contract contract, Scenario scenario)
+    {
+        var plan = new ExchangePlan(contract.Upstream);
+        var exchange = contract.Upstream.Single();
+        return (new ClientRequest
+        {
+            Method = contract.Request.Method,
+            Target = _upstream.Register(plan, scenario.Expand("$account")) + exchange.Target,
+            Headers = exchange.Headers,
+            Body = exchange.Body ?? contract.Request.Body
+        }, plan);
+    }
+
     internal async Task<Scenario> SeedAsync(Contract contract)
     {
         var exchanges = contract.Concurrency == null ? contract.Upstream

@@ -1,0 +1,49 @@
+name: Proxy baseline
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/proxy-contract-tests']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: airelay_tests
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres -d airelay_tests"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Measure loopback streaming with and without the proxy
+        working-directory: backend
+        env:
+          AIRELAY_TEST_POSTGRES_PORT: '5432'
+          AIRELAY_PROXY_BASELINE: ${{ runner.temp }}/proxy-baseline.json
+        run: >-
+          dotnet test tests/AiRelay.Tests/AiRelay.Tests.csproj --configuration Release
+          --filter 'FullyQualifiedName~ProxyContractTests.StreamingBaselineAsync'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: proxy-baseline
+          path: ${{ runner.temp }}/proxy-baseline.json
+          if-no-files-found: error

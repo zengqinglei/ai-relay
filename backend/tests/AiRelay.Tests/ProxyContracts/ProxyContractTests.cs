@@ -18,6 +18,9 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
         return new ContractReplay(fixture).ReplayAsync(contract);
     }
 
+    [PostgresFact]
+    public Task StreamingBaselineAsync() => ProxyBaseline.RunAsync(fixture);
+
     [ContractTheory]
     [MemberData(nameof(LocalConcurrency))]
     public Task LocalConcurrencyAsync(string id) =>
