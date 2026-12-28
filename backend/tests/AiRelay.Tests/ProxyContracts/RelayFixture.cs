@@ -49,13 +49,15 @@ public class RelayFixture : IAsyncLifetime
         _factory = new RelayFactory(connection.ConnectionString, RedisConnection, _upstream);
         _factory.UseKestrel(0);
         _factory.StartServer();
-        Client = new HttpClient(new SocketsHttpHandler
+        var transport = new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,
             UseProxy = false,
             MaxResponseDrainSize = 0
-        }) { BaseAddress = _factory.ClientOptions.BaseAddress };
+        };
+        var relay = _factory.ClientOptions.BaseAddress;
+        Client = new HttpClient(new ContractClientHandler(relay, _upstream.Origin, transport)) { BaseAddress = relay };
         using var health = await Client.GetAsync("/api/health");
         Assert.True(health.IsSuccessStatusCode);
     }
@@ -227,6 +229,20 @@ public class RelayFixture : IAsyncLifetime
         }
 
         public void Dispose() => _registration.Dispose();
+    }
+
+    // 用例的客户端只访问测试应用，基线的直连对照只访问假上游。
+    private sealed class ContractClientHandler(Uri relay, Uri upstream, HttpMessageHandler inner)
+        : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var uri = request.RequestUri!;
+            if (!uri.IsLoopback || uri.Scheme != Uri.UriSchemeHttp ||
+                (uri.Authority != relay.Authority && uri.Authority != upstream.Authority))
+                throw new InvalidOperationException("Contract client blocked outside loopback test endpoints.");
+            return base.SendAsync(request, ct);
+        }
     }
 
     // 仅允许请求测试的回环端口，避免凭据刷新、备用域名或定价更新访问外部网络。
