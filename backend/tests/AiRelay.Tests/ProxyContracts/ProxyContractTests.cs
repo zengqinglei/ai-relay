@@ -11,7 +11,7 @@ namespace AiRelay.Tests.ProxyContracts;
 public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        new[] { "routes", "authentication", "responses", "requests" }.SelectMany(suite =>
+        new[] { "routes", "authentication", "responses", "requests", "failures" }.SelectMany(suite =>
             Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [ContractTheory]
@@ -90,10 +90,11 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
         {
             var sample = contract.Upstream[i];
             var actual = requests[i];
+            Assert.Equal(sample.BackupEndpoint, actual.BackupEndpoint);
             Assert.Equal(contract.Request.Method, actual.Method);
-            Assert.True(actual.Target == scenario.Expand(sample.Target), $"Wrong upstream path or query at exchange {i}.");
+            Assert.True(actual.Target == scenario.Expand(sample.Target, sample.Account), $"Wrong upstream path or query at exchange {i}.");
             foreach (var (name, expected) in sample.Headers)
-                Assert.True(actual.Headers.TryGetValue(name, out var value) && value == scenario.Expand(expected),
+                Assert.True(actual.Headers.TryGetValue(name, out var value) && value == scenario.Expand(expected, sample.Account),
                     $"Upstream header mismatch: {name}");
             foreach (var name in sample.AbsentHeaders)
                 Assert.False(actual.Headers.ContainsKey(name), $"Unexpected upstream header: {name}");
@@ -142,14 +143,16 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
         Assert.Equal(expected.Streaming, record.IsStreaming);
         Assert.Equal(contract.Expect.Status, record.DownStatusCode);
         Assert.Equal(expected.Model, record.DownModelId);
-        Assert.Equal(contract.Upstream.Length, record.AttemptCount);
+        var expectedAttempts = expected.Attempts ?? contract.Upstream
+            .Select(exchange => new ExpectedAttempt(exchange.Account, exchange.Reply.Status)).ToArray();
+        Assert.Equal(expectedAttempts.Length, record.AttemptCount);
         var attempts = await db.UsageRecordAttempts.AsNoTracking().Where(a => a.UsageRecordId == record.Id)
             .OrderBy(a => a.AttemptNumber).ToListAsync(ct);
-        Assert.Equal(contract.Upstream.Length, attempts.Count);
+        Assert.Equal(expectedAttempts.Length, attempts.Count);
         for (var i = 0; i < attempts.Count; i++)
         {
-            Assert.Equal(scenario.AccountId, attempts[i].AccountTokenId);
-            Assert.Equal(contract.Upstream[i].Reply.Status, attempts[i].UpStatusCode);
+            Assert.Equal(scenario.AccountId(expectedAttempts[i].Account), attempts[i].AccountTokenId);
+            Assert.Equal(expectedAttempts[i].Status, attempts[i].UpStatusCode);
             Assert.Equal(expected.UpstreamModel ?? expected.Model, attempts[i].UpModelId);
         }
     }

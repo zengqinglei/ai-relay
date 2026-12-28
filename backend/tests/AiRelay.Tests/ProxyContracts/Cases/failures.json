@@ -1,0 +1,128 @@
+[
+  {
+    "id": "retry-429",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"0"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"retry-429"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}},"account":1}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"retry-429"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "switch-429",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-429"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}},"account":2}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-429"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "switch-500",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":500,"headers":{"Content-Type":"application/json","Retry-After":"0"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":500,"headers":{"Content-Type":"application/json","Retry-After":"0"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":500,"headers":{"Content-Type":"application/json","Retry-After":"0"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-500"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}},"account":2}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-500"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "switch-401",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":401,"headers":{"Content-Type":"application/json","Retry-After":"0"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":401,"headers":{"Content-Type":"application/json","Retry-After":"0"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":401,"headers":{"Content-Type":"application/json","Retry-After":"0"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"0s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-401"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}},"account":2}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-401"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}},
+    "note": "配置自定义上游地址时，401 也会在原账号重试后才切换。"
+  },
+  {
+    "id": "switch-connection-refused",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-connection-refused"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}},"account":2}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"switch-connection-refused"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"attempts":[{"account":1,"status":502},{"account":1,"status":502},{"account":1,"status":502},{"account":2,"status":200}]}},
+    "refusePrimaryConnection": true
+  },
+  {
+    "id": "alternate-google-endpoint",
+    "protocol": "gemini-internal",
+    "request": {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","project":"project-demo","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}}},
+    "upstream": [
+      {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":503,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"alternate-google-endpoint"},"body":{"response":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}]}}},"backupEndpoint":true}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"alternate-google-endpoint"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"attempts":[{"account":1,"status":200}]}},
+    "note": "同一账号的备用域名在测试内转到本地，两个 HTTP 请求合并为一次用量尝试。"
+  },
+  {
+    "id": "exhaust-chat",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":2}
+    ],
+    "expect": {"status":503,"headers":{"Content-Type":"application/json"},"body":{"error":{"message":"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）","type":"server_error","param":null,"code":"service_unavailable"}},"usage":{"status":"failed","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "exhaust-responses",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":2}
+    ],
+    "expect": {"status":503,"headers":{"Content-Type":"application/json"},"body":{"error":{"message":"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）","type":"server_error","param":null,"code":"service_unavailable"}},"usage":{"status":"failed","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "exhaust-messages",
+    "protocol": "messages",
+    "request": {"target":"/v1/messages","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/messages?beta=true","headers":{"x-api-key":"$account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1/messages?beta=true","headers":{"x-api-key":"$account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":2}
+    ],
+    "expect": {"status":503,"headers":{"Content-Type":"application/json"},"body":{"type":"error","error":{"type":"overloaded_error","message":"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）"}},"usage":{"status":"failed","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "exhaust-generate-content",
+    "protocol": "gemini",
+    "request": {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "upstream": [
+      {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$account"},"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":2}
+    ],
+    "expect": {"status":503,"headers":{"Content-Type":"application/json"},"body":{"error":{"code":503,"message":"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）","status":"UNAVAILABLE"}},"usage":{"status":"failed","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "exhaust-internal",
+    "protocol": "gemini-internal",
+    "request": {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","project":"project-demo","request":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}}},
+    "upstream": [
+      {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":401,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/v1internal/models/relay-demo:generateContent","headers":{"Authorization":"Bearer $account"},"reply":{"status":401,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":2}
+    ],
+    "expect": {"status":503,"headers":{"Content-Type":"application/json"},"body":{"error":{"code":503,"message":"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）","status":"UNAVAILABLE"}},"usage":{"status":"failed","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "exhaust-codex",
+    "protocol": "codex",
+    "request": {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":[{"role":"user","content":[{"type":"input_text","text":"Name a color."}]}],"stream":true,"store":true,"temperature":0.9}},
+    "upstream": [
+      {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $account"},"body":{"model":"relay-demo","stream":true,"store":false},"matchSubset":true,"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":1},
+      {"target":"/backend-api/codex/responses","headers":{"Authorization":"Bearer $account"},"body":{"model":"relay-demo","stream":true,"store":false},"matchSubset":true,"reply":{"status":429,"headers":{"Content-Type":"application/json","Retry-After":"60"},"body":{"error":{"message":"The test endpoint is unavailable.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"60s"}]}}},"account":2}
+    ],
+    "expect": {"status":503,"headers":{"Content-Type":"application/json"},"body":{"error":{"message":"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: relay-demo）","type":"server_error","param":null,"code":"service_unavailable"}},"usage":{"status":"failed","model":"relay-demo","streaming":true}}
+  }
+]

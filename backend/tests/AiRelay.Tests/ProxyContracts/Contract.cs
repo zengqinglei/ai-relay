@@ -12,6 +12,7 @@ internal sealed class Contract
     public string? Note { get; init; }
     public string KeyState { get; init; } = "active";
     public Dictionary<string, string>? ModelMapping { get; init; }
+    public bool RefusePrimaryConnection { get; init; }
     public required ClientRequest Request { get; init; }
     public UpstreamExchange[] Upstream { get; init; } = [];
     public required ExpectedResult Expect { get; init; }
@@ -37,6 +38,8 @@ internal sealed class ClientRequest
 
 internal sealed class UpstreamExchange
 {
+    public int Account { get; init; } = 1;
+    public bool BackupEndpoint { get; init; }
     public required string Target { get; init; }
     public Dictionary<string, string> Headers { get; init; } = [];
     public string[] AbsentHeaders { get; init; } = [];
@@ -68,4 +71,7 @@ internal sealed class ExpectedUsage
     public bool Streaming { get; init; }
     public required string Model { get; init; }
     public string? UpstreamModel { get; init; }
+    public ExpectedAttempt[]? Attempts { get; init; }
 }
+
+internal sealed record ExpectedAttempt(int Account, int Status);

@@ -44,7 +44,7 @@ public sealed class RelayFixture : IAsyncLifetime
         };
         _database = new DbContextOptionsBuilder<AiRelayDbContext>().UseNpgsql(connection.ConnectionString).Options;
         await _upstream.StartAsync();
-        _factory = new RelayFactory(connection.ConnectionString, _upstream.Origin);
+        _factory = new RelayFactory(connection.ConnectionString, _upstream);
         _factory.UseKestrel(0);
         _factory.StartServer();
         Client = new HttpClient(new SocketsHttpHandler
@@ -78,7 +78,6 @@ public sealed class RelayFixture : IAsyncLifetime
     internal async Task<Scenario> SeedAsync(Contract contract)
     {
         var plan = new ExchangePlan(contract.Upstream);
-        var origin = _upstream.Register(plan);
         await using var db = OpenDatabase();
         await using var scope = _factory.Services.CreateAsyncScope();
         var encryption = scope.ServiceProvider.GetRequiredService<IAesEncryptionProvider>();
@@ -104,20 +103,29 @@ public sealed class RelayFixture : IAsyncLifetime
             "gemini-internal" => (Provider.Gemini, AuthMethod.OAuth),
             _ => throw new InvalidOperationException("Unknown contract protocol.")
         };
-        var upstreamKey = RandomValue();
-        var account = new AccountToken(provider, auth, "account-" + suffix, 10, accessToken: upstreamKey,
-            expiresIn: 3600, baseUrl: origin, modelWhites: ["relay-demo"],
-            modelMapping: contract.ModelMapping,
-            extraProperties: new() { ["project_id"] = "project-demo" });
-
         // 用独立上下文准备数据，避免为测试账号触发后台同步。
-        db.AddRange(account, group, key, new ProviderGroupAccountRelation(group.Id, account.Id),
-            new ApiKeyProviderGroupBinding(key.Id, 1, group.Id));
+        db.AddRange(group, key, new ApiKeyProviderGroupBinding(key.Id, 1, group.Id));
+        var count = contract.Upstream.Select(x => x.Account).DefaultIfEmpty(1).Max();
+        var accountIds = new Guid[count];
+        var credentials = new string[count];
+        for (var i = 0; i < count; i++)
+        {
+            credentials[i] = RandomValue();
+            var origin = i == 0 && contract.RefusePrimaryConnection
+                ? _upstream.RefusedOrigin.AbsoluteUri
+                : _upstream.Register(plan, credentials[i]);
+            var account = new AccountToken(provider, auth, $"account-{i + 1}-{suffix}", 10,
+                priority: i + 1, accessToken: credentials[i], expiresIn: 3600, baseUrl: origin,
+                modelWhites: ["relay-demo"], modelMapping: contract.ModelMapping,
+                extraProperties: new() { ["project_id"] = "project-demo" });
+            accountIds[i] = account.Id;
+            db.AddRange(account, new ProviderGroupAccountRelation(group.Id, account.Id));
+        }
         await db.SaveChangesAsync();
-        return new Scenario(key.Id, account.Id, clientKey, upstreamKey, plan);
+        return new Scenario(key.Id, accountIds, clientKey, credentials, plan);
     }
 
-    private sealed class RelayFactory(string database, Uri upstream) : WebApplicationFactory<ProxyModelsController>
+    private sealed class RelayFactory(string database, FakeUpstream upstream) : WebApplicationFactory<ProxyModelsController>
     {
         protected override IHost CreateHost(IHostBuilder builder)
         {
@@ -192,24 +200,22 @@ public sealed class RelayFixture : IAsyncLifetime
     }
 
     // 仅允许请求测试的回环端口，避免凭据刷新、备用域名或定价更新访问外部网络。
-    private sealed class LocalOnlyHandler(Uri upstream) : DelegatingHandler
+    private sealed class LocalOnlyHandler(FakeUpstream upstream) : DelegatingHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            var url = request.RequestUri!;
-            if (url.Scheme != upstream.Scheme || url.Host != upstream.Host || url.Port != upstream.Port)
-                throw new InvalidOperationException("Outbound request blocked outside the test upstream.");
+            upstream.RequireLocalEndpoint(request);
             return base.SendAsync(request, ct);
         }
     }
 }
 
-internal sealed class Scenario(Guid keyId, Guid accountId, string clientKey, string upstreamKey, ExchangePlan plan)
+internal sealed class Scenario(Guid keyId, Guid[] accountIds, string clientKey, string[] credentials, ExchangePlan plan)
 {
     private readonly string _invalid = RelayFixture.RandomValue();
     public Guid KeyId => keyId;
-    public Guid AccountId => accountId;
+    public Guid AccountId(int account = 1) => accountIds[account - 1];
     public ExchangePlan Plan => plan;
-    public string Expand(string value) =>
-        value.Replace("$client", clientKey).Replace("$account", upstreamKey).Replace("$invalid", _invalid);
+    public string Expand(string value, int account = 1) =>
+        value.Replace("$client", clientKey).Replace("$account", credentials[account - 1]).Replace("$invalid", _invalid);
 }

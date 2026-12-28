@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
@@ -13,10 +14,14 @@ namespace AiRelay.Tests.ProxyContracts;
 internal sealed class FakeUpstream : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<string, ExchangePlan> _plans = new();
+    private readonly ConcurrentDictionary<string, string> _backupPaths = new();
+    private readonly Socket _closedPort = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
     private readonly WebApplication _app;
 
     public FakeUpstream()
     {
+        // 只绑定而不监听，稳定产生真正的连接拒绝，并防止该端口被其他测试占用。
+        _closedPort.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, 0));
@@ -25,14 +30,38 @@ internal sealed class FakeUpstream : IAsyncDisposable
     }
 
     public Uri Origin => new(_app.Urls.Single());
+    public Uri RefusedOrigin => new($"http://{_closedPort.LocalEndPoint}");
     public Task StartAsync() => _app.StartAsync();
-    public ValueTask DisposeAsync() => _app.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _closedPort.Dispose();
+        await _app.DisposeAsync();
+    }
 
-    public string Register(ExchangePlan plan)
+    public string Register(ExchangePlan plan, string credential)
     {
         var path = Guid.NewGuid().ToString("N");
         _plans[path] = plan;
+        _plans["backup-" + path] = plan;
+        _backupPaths[credential] = "backup-" + path;
         return new Uri(Origin, path).AbsoluteUri;
+    }
+
+    public void RequireLocalEndpoint(HttpRequestMessage request)
+    {
+        var url = request.RequestUri!;
+        // Gemini OAuth 的备用域名不读取账号 BaseUrl。只在此处改写目的地，保留协议路径和报文。
+        if (url.Scheme == "https" && url.Host == "daily-cloudcode-pa.sandbox.googleapis.com" &&
+            request.Headers.Authorization?.Parameter is { } credential &&
+            _backupPaths.TryGetValue(credential, out var prefix))
+        {
+            request.RequestUri = new Uri(Origin, prefix + url.PathAndQuery);
+            return;
+        }
+
+        if (url.Scheme != Origin.Scheme || url.Host != Origin.Host ||
+            (url.Port != Origin.Port && url.Port != RefusedOrigin.Port))
+            throw new InvalidOperationException("Outbound request blocked outside the test upstream.");
     }
 
     private async Task HandleAsync(HttpContext context)
@@ -47,7 +76,8 @@ internal sealed class FakeUpstream : IAsyncDisposable
 
         using var reader = new StreamReader(request.Body);
         var body = await reader.ReadToEndAsync(context.RequestAborted);
-        var received = new ReceivedRequest(request.Method, "/" + parts[2] + request.QueryString,
+        var received = new ReceivedRequest(parts[1].StartsWith("backup-", StringComparison.Ordinal),
+            request.Method, "/" + parts[2] + request.QueryString,
             request.Headers.ToDictionary(h => h.Key, h => h.Value.ToString(), StringComparer.OrdinalIgnoreCase),
             body.Length == 0 ? null : JsonNode.Parse(body));
         await plan.RespondAsync(received, context);
@@ -55,8 +85,9 @@ internal sealed class FakeUpstream : IAsyncDisposable
 }
 
 internal sealed class ReceivedRequest(
-    string method, string target, Dictionary<string, string> headers, JsonNode? body)
+    bool backupEndpoint, string method, string target, Dictionary<string, string> headers, JsonNode? body)
 {
+    public bool BackupEndpoint => backupEndpoint;
     public string Method => method;
     public string Target => target;
     public IReadOnlyDictionary<string, string> Headers => headers;
