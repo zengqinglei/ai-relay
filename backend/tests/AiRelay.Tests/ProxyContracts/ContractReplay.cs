@@ -250,11 +250,11 @@ internal sealed class ContractReplay(RelayFixture fixture)
         }
 
         if (expected.Billing is { } billing)
-            await AssertBillingAsync(record, billing, scenario, ct);
+            await AssertBillingAsync(record, billing, scenario, scenario.AccountId(expectedAttempts[^1].Account), ct);
     }
 
     private async Task AssertBillingAsync(
-        UsageRecord record, ExpectedBilling billing, Scenario scenario, CancellationToken ct)
+        UsageRecord record, ExpectedBilling billing, Scenario scenario, Guid accountId, CancellationToken ct)
     {
         Assert.Equal(billing.Input, record.InputTokens);
         Assert.Equal(billing.Output, record.OutputTokens);
@@ -264,7 +264,6 @@ internal sealed class ContractReplay(RelayFixture fixture)
         Assert.Equal(billing.FinalCost, record.FinalCost);
 
         await using var db = fixture.OpenDatabase();
-        var accountId = scenario.AccountId();
         while (true)
         {
             var key = await db.ApiKeys.AsNoTracking().SingleAsync(x => x.Id == scenario.KeyId, ct);

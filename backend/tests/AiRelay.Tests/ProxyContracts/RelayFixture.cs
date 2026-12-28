@@ -148,7 +148,8 @@ public class RelayFixture : IAsyncLifetime
             var account = new AccountToken(provider, auth, $"account-{i + 1}-{suffix}", contract.Concurrency?.Limit ?? 10,
                 priority: i + 1, accessToken: credentials[i], expiresIn: 3600, baseUrl: origin,
                 modelWhites: [contract.AccountModel], modelMapping: contract.ModelMapping,
-                extraProperties: new() { ["project_id"] = "project-demo" });
+                extraProperties: new() { ["project_id"] = "project-demo" },
+                isCheckStreamHealth: contract.CheckStreamHealth);
             accountIds[i] = account.Id;
             db.AddRange(account, new ProviderGroupAccountRelation(group.Id, account.Id));
         }

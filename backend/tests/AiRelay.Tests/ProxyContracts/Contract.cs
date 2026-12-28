@@ -12,6 +12,7 @@ internal sealed class Contract
     public string? Note { get; init; }
     public string KeyState { get; init; } = "active";
     public string AccountModel { get; init; } = "relay-demo";
+    public bool CheckStreamHealth { get; init; }
     public Dictionary<string, string>? ModelMapping { get; init; }
     public bool RefusePrimaryConnection { get; init; }
     public decimal RateMultiplier { get; init; } = 1m;
