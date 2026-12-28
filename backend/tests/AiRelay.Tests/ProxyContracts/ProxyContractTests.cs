@@ -11,7 +11,7 @@ namespace AiRelay.Tests.ProxyContracts;
 public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        new[] { "routes", "authentication" }.SelectMany(suite =>
+        new[] { "routes", "authentication", "responses" }.SelectMany(suite =>
             Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [ContractTheory]
@@ -31,6 +31,9 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
                 .SingleOrDefault(h => h.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
             Assert.True(actual?.SingleOrDefault() == expected, $"Response header mismatch: {name}");
         }
+        foreach (var name in contract.Expect.AbsentHeaders)
+            Assert.DoesNotContain(response.Headers.Concat(response.Content.Headers),
+                h => h.Key.Equals(name, StringComparison.OrdinalIgnoreCase));
 
         var reply = contract.Upstream.LastOrDefault()?.Reply;
         if (reply?.Chunks.Length > 0)

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -88,6 +89,8 @@ internal sealed class ExchangePlan(UpstreamExchange[] exchanges)
         if (reply.Chunks.Length == 0)
         {
             var bytes = Encoding.UTF8.GetBytes(reply.Body?.ToJsonString() ?? "");
+            if (reply.Headers.TryGetValue("Content-Encoding", out var encoding))
+                bytes = Compress(bytes, encoding);
             response.ContentLength = bytes.Length;
             await response.Body.WriteAsync(bytes, ct);
             return;
@@ -101,5 +104,19 @@ internal sealed class ExchangePlan(UpstreamExchange[] exchanges)
             if (i + 1 < reply.Chunks.Length)
                 await NextChunk.WaitAsync(ct);
         }
+    }
+
+    private static byte[] Compress(byte[] bytes, string encoding)
+    {
+        using var buffer = new MemoryStream();
+        using (Stream compressor = encoding switch
+        {
+            "gzip" => new GZipStream(buffer, CompressionMode.Compress, leaveOpen: true),
+            "br" => new BrotliStream(buffer, CompressionMode.Compress, leaveOpen: true),
+            "deflate" => new DeflateStream(buffer, CompressionMode.Compress, leaveOpen: true),
+            _ => throw new InvalidOperationException("Unknown response compression.")
+        })
+            compressor.Write(bytes);
+        return buffer.ToArray();
     }
 }

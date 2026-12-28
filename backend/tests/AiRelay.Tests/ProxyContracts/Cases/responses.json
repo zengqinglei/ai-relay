@@ -1,0 +1,38 @@
+[
+  {
+    "id": "non-200-passthrough",
+    "protocol": "chat",
+    "request": {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":201,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"non-200-passthrough","Cache-Control":"no-store"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}]}}}
+    ],
+    "expect": {"status":201,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"non-200-passthrough","Cache-Control":"no-store"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false}}
+  },
+  {
+    "id": "decoded-gzip",
+    "protocol": "messages",
+    "request": {"target":"/v1/messages","headers":{"x-api-key":"$client","anthropic-version":"2023-06-01"},"body":{"model":"relay-demo","max_tokens":12,"messages":[{"role":"user","content":"Name a color."}]}},
+    "upstream": [
+      {"target":"/v1/messages?beta=true","headers":{"x-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"decoded-gzip","Cache-Control":"no-store","Content-Encoding":"gzip"},"body":{"id":"msg-sample","type":"message","role":"assistant","content":[{"type":"text","text":"Blue."}],"stop_reason":"end_turn"}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"decoded-gzip","Cache-Control":"no-store"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false},"absentHeaders":["Content-Encoding","Content-Length"]}
+  },
+  {
+    "id": "decoded-br",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"decoded-br","Cache-Control":"no-store","Content-Encoding":"br"},"body":{"id":"resp-sample","object":"response","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Blue."}]}]}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"decoded-br","Cache-Control":"no-store"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false},"absentHeaders":["Content-Encoding","Content-Length"]}
+  },
+  {
+    "id": "decoded-deflate",
+    "protocol": "gemini",
+    "request": {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$client"},"body":{"contents":[{"role":"user","parts":[{"text":"Name a color."}]}]}},
+    "upstream": [
+      {"target":"/v1beta/models/relay-demo:generateContent","headers":{"x-goog-api-key":"$account"},"reply":{"status":200,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"decoded-deflate","Cache-Control":"no-store","Content-Encoding":"deflate"},"body":{"candidates":[{"content":{"role":"model","parts":[{"text":"Blue."}]},"finishReason":"STOP"}]}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json; charset=utf-8","X-Relay-Sample":"decoded-deflate","Cache-Control":"no-store"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false},"absentHeaders":["Content-Encoding","Content-Length"]}
+  }
+]
