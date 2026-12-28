@@ -50,9 +50,9 @@
     "upstream": [
       {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-responses-json"},"body":{"id":"resp-sample","object":"response","status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"Blue."}]}],"usage":{"input_tokens":11,"output_tokens":5,"total_tokens":16,"input_tokens_details":{"cached_tokens":3}}}}}
     ],
-    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-responses-json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":0,"output":0,"cacheRead":0,"cacheCreation":0,"total":0,"baseCost":0,"finalCost":0}}},
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"bill-responses-json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
     "rateMultiplier": 1.5,
-    "note": "当前非流式 Responses 按 Chat 字段取用量，标准的 input_tokens、output_tokens 和缓存明细未计入。"
+    "note": "完整 Responses 与流式完成事件使用相同的输入、输出和缓存明细。"
   },
   {
     "id": "bill-responses-sse",
@@ -119,5 +119,43 @@
     "expect": {"status":200,"headers":{"Content-Type":"text/event-stream","X-Relay-Sample":"bill-codex-sse"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":true,"billing":{"input":11,"output":5,"cacheRead":3,"cacheCreation":0,"total":19,"baseCost":0.213,"finalCost":0.3195}}},
     "rateMultiplier": 1.5,
     "note": "输入中已包含的缓存命中 Token 还会另加到总数和费用中。"
+  },
+  {
+    "id": "responses-usage-only",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"responses-usage-only"},"body":{"usage":{"input_tokens":7,"output_tokens":2,"input_tokens_details":null,"total_tokens":9}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"responses-usage-only"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":7,"output":2,"cacheRead":0,"cacheCreation":0,"total":9,"baseCost":0.11,"finalCost":0.11}}}
+  },
+  {
+    "id": "chat-usage-on-responses",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"chat-usage-on-responses"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Blue."},"finish_reason":"stop"}],"usage":{"prompt_tokens":7,"completion_tokens":2,"total_tokens":9}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"chat-usage-on-responses"},"body":"$upstream","usage":{"status":"success","model":"relay-demo","streaming":false,"billing":{"input":7,"output":2,"cacheRead":0,"cacheCreation":0,"total":9,"baseCost":0.11,"finalCost":0.11}}}
+  },
+  {
+    "id": "responses-failed-json",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"responses-failed-json"},"body":{"object":"response","status":"failed","error":{"code":"server_error","message":"The sample could not be completed."},"output":[],"usage":{"input_tokens":8,"output_tokens":1,"total_tokens":9}}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"responses-failed-json"},"body":"$upstream","usage":{"status":"failed","model":"relay-demo","streaming":false,"attempts":[{"account":1,"status":200,"state":"failed"}],"billing":{"input":8,"output":1,"cacheRead":0,"cacheCreation":0,"total":9,"baseCost":0.1,"finalCost":0.1}}},
+    "note": "HTTP 200 及响应体原样返回，明确的终止状态计入失败，已报告的用量照常记录。"
+  },
+  {
+    "id": "responses-cancelled-json",
+    "protocol": "responses",
+    "request": {"target":"/v1/responses","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","input":"Name a color."}},
+    "upstream": [
+      {"target":"/v1/responses","headers":{"Authorization":"Bearer $account","openai-beta":"responses=v1"},"reply":{"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"responses-cancelled-json"},"body":{"object":"response","status":"cancelled","error":null,"output":[],"usage":null}}}
+    ],
+    "expect": {"status":200,"headers":{"Content-Type":"application/json","X-Relay-Sample":"responses-cancelled-json"},"body":"$upstream","usage":{"status":"failed","model":"relay-demo","streaming":false,"attempts":[{"account":1,"status":200,"state":"failed"}]}},
+    "note": "HTTP 200 及响应体原样返回，明确的终止状态计入失败，已报告的用量照常记录。"
   }
 ]

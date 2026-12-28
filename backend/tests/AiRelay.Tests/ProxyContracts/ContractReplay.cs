@@ -259,7 +259,7 @@ internal sealed class ContractReplay(RelayFixture fixture)
             if (key.UsageTotal > 0 && account.UsageTotal > 0 && (billing.Total == 0 || account.TokensTotal > 0))
             {
                 Assert.Equal(1, key.UsageTotal);
-                Assert.Equal(1, key.SuccessTotal);
+                Assert.Equal(record.Status == UsageStatus.Success ? 1L : 0L, key.SuccessTotal);
                 Assert.Equal(billing.Total, key.TokensTotal);
                 Assert.Equal(billing.FinalCost, key.CostTotal);
                 Assert.Equal(key.UsageTotal, account.UsageTotal);
