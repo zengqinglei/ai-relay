@@ -86,11 +86,14 @@ public record InlineDataPart(
 );
 
 /// <summary>
-/// 响应中的 Token 使用量
+/// 响应中的 Token 使用量。InputTokens 保留上游原值。
+/// InputIncludesCacheRead 由报文格式决定，仅用于本次结算。
+/// OpenAI 和 Google 的输入已含缓存读取，Claude 的输入不含缓存读取。
 /// </summary>
 public record ResponseUsage(
     int InputTokens,
     int OutputTokens,
     int CacheReadTokens = 0,
-    int CacheCreationTokens = 0
+    int CacheCreationTokens = 0,
+    bool InputIncludesCacheRead = false
 );

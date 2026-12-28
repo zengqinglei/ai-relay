@@ -266,7 +266,7 @@ public class OpenAiBufferedChatResponseProcessor(DownRequestContext down) : IRes
         evt.ConvertedBytes = Encoding.UTF8.GetBytes(response.ToJsonString());
 
         if (_inputTokens > 0 || _outputTokens > 0)
-            evt.Usage = new ResponseUsage(_inputTokens, _outputTokens, _cachedTokens);
+            evt.Usage = new ResponseUsage(_inputTokens, _outputTokens, _cachedTokens, InputIncludesCacheRead: true);
     }
 
     private string ComputeFinishReason()

@@ -109,7 +109,7 @@ public class GoogleSseCollectorResponseProcessor : IResponseProcessor
             _lastChunkJson = json;
 
             if (root.TryGetProperty("usageMetadata", out var meta))
-                _lastUsage = ExtractUsage(meta);
+                _lastUsage = GoogleParseSseResponseProcessor.ExtractUsage(meta);
 
             if (root.TryGetProperty("candidates", out var candidates) &&
                 candidates.GetArrayLength() > 0 &&
@@ -170,15 +170,5 @@ public class GoogleSseCollectorResponseProcessor : IResponseProcessor
         }
 
         return node.ToJsonString();
-    }
-
-    private static ResponseUsage ExtractUsage(JsonElement meta)
-    {
-        int input = 0, output = 0, cached = 0, thoughts = 0;
-        if (meta.TryGetProperty("promptTokenCount", out var pt)) input = pt.GetInt32();
-        if (meta.TryGetProperty("candidatesTokenCount", out var ct2)) output = ct2.GetInt32();
-        if (meta.TryGetProperty("thoughtsTokenCount", out var tt)) thoughts = tt.GetInt32();
-        if (meta.TryGetProperty("cachedContentTokenCount", out var cc)) cached = cc.GetInt32();
-        return new ResponseUsage(input, output + thoughts, cached);
     }
 }

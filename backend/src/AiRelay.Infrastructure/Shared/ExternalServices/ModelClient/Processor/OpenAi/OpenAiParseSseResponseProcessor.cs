@@ -270,7 +270,7 @@ public class OpenAiParseSseResponseProcessor : IResponseProcessor
         {
             if (details.TryGetProperty("cached_tokens", out var c)) cached = c.GetInt32();
         }
-        return new ResponseUsage(input, output, cached);
+        return new ResponseUsage(input, output, cached, InputIncludesCacheRead: true);
     }
 
     private static ResponseUsage ExtractResponsesApiUsage(JsonElement usageElement)
@@ -282,7 +282,7 @@ public class OpenAiParseSseResponseProcessor : IResponseProcessor
         {
             if (details.TryGetProperty("cached_tokens", out var c)) cached = c.GetInt32();
         }
-        return new ResponseUsage(input, output, cached);
+        return new ResponseUsage(input, output, cached, InputIncludesCacheRead: true);
     }
 }
 

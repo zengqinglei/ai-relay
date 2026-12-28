@@ -94,5 +94,6 @@ public record UsageRecordEndItem(
     int AttemptCount,
     int? DownStatusCode,
     string? DownRequestHeaders = null,
-    string? DownRequestBody = null
+    string? DownRequestBody = null,
+    bool InputIncludesCacheRead = false
 ) : IUsageRecordItem;

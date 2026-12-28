@@ -162,6 +162,7 @@ public class UsageLifecycleAppService(
             upModelId,
             input.DownRequestHeaders,
             input.DownRequestBody,
+            input.InputIncludesCacheRead,
             cancellationToken);
 
         logger.LogDebug(
@@ -173,7 +174,9 @@ public class UsageLifecycleAppService(
             record.FinalCost);
 
         // 累加统计到 ApiKey
-        var tokens = (long)((record.InputTokens ?? 0) + (record.OutputTokens ?? 0) + (record.CacheReadTokens ?? 0));
+        var tokens = (long)(record.InputTokens ?? 0) + (record.OutputTokens ?? 0);
+        if (!input.InputIncludesCacheRead)
+            tokens += record.CacheReadTokens ?? 0;
         var cost = record.FinalCost ?? 0m;
         var isSuccess = record.Status == UsageStatus.Success;
 

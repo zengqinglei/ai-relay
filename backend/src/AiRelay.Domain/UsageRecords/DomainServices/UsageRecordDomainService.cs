@@ -31,6 +31,7 @@ public class UsageRecordDomainService(
         string? upModelId,
         string? downRequestHeaders = null,
         string? downRequestBody = null,
+        bool inputIncludesCacheRead = false,
         CancellationToken cancellationToken = default)
     {
         decimal baseCost = 0;
@@ -44,7 +45,15 @@ public class UsageRecordDomainService(
                 var cacheRead = cacheReadTokens ?? 0;
                 var cacheCreation = cacheCreationTokens ?? 0;
 
-                var inputCost = input * pricing.InputPrice;
+                // 保留原始输入用于入库和长上下文阈值，仅拆分按输入价计费的数量。
+                var tokensAtInputPrice = inputIncludesCacheRead ? Math.Max(0L, (long)input - cacheRead) : input;
+                if (inputIncludesCacheRead && pricing.CacheReadPrice == 0m)
+                {
+                    // 未提供缓存读价或显式零价时，命中部分也按输入价和输入倍率计费。
+                    tokensAtInputPrice += cacheRead;
+                }
+
+                var inputCost = tokensAtInputPrice * pricing.InputPrice;
                 var outputCost = output * pricing.OutputPrice;
                 var cacheReadCost = cacheRead * pricing.CacheReadPrice;
                 var cacheCreationCost = cacheCreation * pricing.CacheCreationPrice;

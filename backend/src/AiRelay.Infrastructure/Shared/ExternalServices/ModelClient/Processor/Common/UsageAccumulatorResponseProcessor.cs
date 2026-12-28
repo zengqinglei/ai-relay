@@ -13,6 +13,7 @@ public class UsageAccumulatorResponseProcessor : IResponseProcessor
     private int _outputTokens;
     private int _cacheReadTokens;
     private int _cacheCreationTokens;
+    private bool _inputIncludesCacheRead;
     private string? _modelId;
 
     public bool RequiresMutation => false;
@@ -29,13 +30,14 @@ public class UsageAccumulatorResponseProcessor : IResponseProcessor
             if (evt.Usage.OutputTokens > _outputTokens) _outputTokens = evt.Usage.OutputTokens;
             if (evt.Usage.CacheReadTokens > _cacheReadTokens) _cacheReadTokens = evt.Usage.CacheReadTokens;
             if (evt.Usage.CacheCreationTokens > _cacheCreationTokens) _cacheCreationTokens = evt.Usage.CacheCreationTokens;
+            _inputIncludesCacheRead |= evt.Usage.InputIncludesCacheRead;
         }
         if (!string.IsNullOrEmpty(evt.ModelId)) _modelId = evt.ModelId;
 
         // 在完成事件上附带累积的 Usage
         if (evt.IsComplete)
         {
-            evt.Usage = new ResponseUsage(_inputTokens, _outputTokens, _cacheReadTokens, _cacheCreationTokens);
+            evt.Usage = new ResponseUsage(_inputTokens, _outputTokens, _cacheReadTokens, _cacheCreationTokens, _inputIncludesCacheRead);
             evt.ModelId = _modelId;
         }
 

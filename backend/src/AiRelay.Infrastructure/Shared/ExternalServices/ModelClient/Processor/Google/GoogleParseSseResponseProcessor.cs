@@ -176,7 +176,7 @@ public class GoogleParseSseResponseProcessor : IResponseProcessor
         return errorMsg ?? "Unknown error from upstream";
     }
 
-    private static ResponseUsage ExtractUsage(JsonElement meta)
+    internal static ResponseUsage ExtractUsage(JsonElement meta)
     {
         int input = 0, output = 0, cached = 0, thoughts = 0;
         if (meta.TryGetProperty("promptTokenCount", out var pt)) input = pt.GetInt32();
@@ -184,6 +184,6 @@ public class GoogleParseSseResponseProcessor : IResponseProcessor
         if (meta.TryGetProperty("thoughtsTokenCount", out var tt)) thoughts = tt.GetInt32();
         if (meta.TryGetProperty("cachedContentTokenCount", out var cc)) cached = cc.GetInt32();
 
-        return new ResponseUsage(input, output + thoughts, cached);
+        return new ResponseUsage(input, output + thoughts, cached, InputIncludesCacheRead: true);
     }
 }

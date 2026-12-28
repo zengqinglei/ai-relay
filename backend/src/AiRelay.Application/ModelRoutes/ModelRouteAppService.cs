@@ -613,7 +613,8 @@ public class ModelRouteAppService(
                 AttemptCount: attemptNumber,
                 DownStatusCode: finalDownStatusCode,
                 DownRequestHeaders: null,
-                DownRequestBody: null
+                DownRequestBody: null,
+                InputIncludesCacheRead: finalUsage?.InputIncludesCacheRead ?? false
             ));
         }
 

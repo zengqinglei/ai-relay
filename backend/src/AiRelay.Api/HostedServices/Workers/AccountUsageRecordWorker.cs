@@ -115,7 +115,8 @@ public class AccountUsageRecordWorker(
                                 end.AttemptCount,
                                 end.DownStatusCode,
                                 end.DownRequestHeaders,
-                                end.DownRequestBody));
+                                end.DownRequestBody,
+                                end.InputIncludesCacheRead));
                         break;
 
                     default:

@@ -20,5 +20,6 @@ public record FinishUsageInputDto(
     // 返回下游状态码
     int? DownStatusCode,
     string? DownRequestHeaders = null,
-    string? DownRequestBody = null
+    string? DownRequestBody = null,
+    bool InputIncludesCacheRead = false
 );
