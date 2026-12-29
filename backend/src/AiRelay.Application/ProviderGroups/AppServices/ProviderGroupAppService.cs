@@ -10,7 +10,6 @@ using AiRelay.Domain.ProviderGroups.DomainServices;
 using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.ProviderGroups.Repositories;
 using AiRelay.Domain.Users.Entities;
-using AiRelay.Domain.Users.Specifications;
 using Leistd.Ddd.Application.AppServices;
 using Leistd.Data.Paging;
 using Leistd.Ddd.Domain.Repositories;
@@ -113,7 +112,7 @@ public class ProviderGroupAppService(
         var query = await providerGroupRepository.GetWithAssignmentsAsync(cancellationToken);
         var currentUserId = currentUser.Id!.Value;
 
-        if (!UserScopeSpecifications.IsAdmin(currentUser) || input.OnlyCurrentUserVisible == true)
+        if (input.OnlyCurrentUserVisible == true)
         {
             query = query.Where(x => !x.AssignedUsers.Any() || x.AssignedUsers.Any(y => y.UserId == currentUserId));
         }
@@ -247,13 +246,6 @@ public class ProviderGroupAppService(
             .ToList();
     }
 
-    private async Task<ProviderGroup?> GetAccessibleGroupAsync(Guid id, CancellationToken cancellationToken)
-    {
-        if (UserScopeSpecifications.IsAdmin(currentUser))
-        {
-            return await providerGroupRepository.GetWithDetailsAsync(id, cancellationToken);
-        }
-
-        return await providerGroupRepository.GetVisibleByIdAsync(id, currentUser.Id!.Value, cancellationToken);
-    }
+    private Task<ProviderGroup?> GetAccessibleGroupAsync(Guid id, CancellationToken cancellationToken) =>
+        providerGroupRepository.GetWithDetailsAsync(id, cancellationToken);
 }

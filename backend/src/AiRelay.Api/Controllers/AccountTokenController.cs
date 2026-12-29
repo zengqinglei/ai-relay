@@ -64,7 +64,6 @@ public sealed class AccountTokenController(IAccountTokenAppService accountTokenA
     /// <param name="accountId">可选：账户ID（提供时尝试上游拉取）</param>
     [HttpGet("provider/{provider}/models")]
     [Authorize(Policy = PermissionConstant.AccountTokens.Default)]
-    [AllowAnonymous]
     public async Task<IActionResult> GetAvailableModels(
         Provider provider,
         Guid? accountId,
