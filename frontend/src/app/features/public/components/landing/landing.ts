@@ -1,8 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject,signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import {lucideArrowRight,lucideWorkflow,lucideLayers,lucideChartLine,lucideMessagesSquare,lucideShieldCheck,lucideKeyRound} from '@ng-icons/lucide';
+import {
+  lucideArrowRight,
+  lucideWorkflow,
+  lucideLayers,
+  lucideChartLine,
+  lucideMessagesSquare,
+  lucideShieldCheck,
+  lucideKeyRound,
+} from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 
@@ -17,7 +25,7 @@ import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
 @Component({
   selector: 'app-landing',
   standalone: true,
-    imports: [
+  imports: [
     RouterLink,
     NgIcon,
     HlmButton,
@@ -28,9 +36,17 @@ import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
     LanguageSwitcher,
     TranslocoDirective,
   ],
-    providers: [provideIcons({
-    lucideArrowRight,lucideWorkflow,lucideLayers,lucideChartLine,lucideMessagesSquare,lucideShieldCheck,lucideKeyRound,
-  })],
+  providers: [
+    provideIcons({
+      lucideArrowRight,
+      lucideWorkflow,
+      lucideLayers,
+      lucideChartLine,
+      lucideMessagesSquare,
+      lucideShieldCheck,
+      lucideKeyRound,
+    }),
+  ],
   templateUrl: './landing.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -46,21 +62,61 @@ export class Landing {
     this.securityConfig.refresh();
   }
   private readonly transloco = inject(TranslocoService);
-  protected readonly protocols=[
-    {name:'OpenAI',path:'/v1/chat/completions',body:{ "model": "gpt-4.1", "messages": [{ "role": "user", "content": "Hello" }] }},
-    {name:'Responses',path:'/v1/responses',body:{ "model": "gpt-4.1", "input": "Hello" }},
-    {name:'Claude',path:'/v1/messages',body:{ "model": "claude-sonnet-4", "max_tokens": 256, "messages": [{ "role": "user", "content": "Hello" }] }},
-    {name:'Gemini',path:'/v1beta/models/gemini-2.5-pro:generateContent',body:{ "contents": [{ "parts": [{ "text": "Hello" }] }] }},
+  protected readonly protocols = [
+    {
+      name: 'OpenAI',
+      path: '/v1/chat/completions',
+      body: { model: 'gpt-4.1', messages: [{ role: 'user', content: 'Hello' }] },
+    },
+    { name: 'Responses', path: '/v1/responses', body: { model: 'gpt-4.1', input: 'Hello' } },
+    {
+      name: 'Claude',
+      path: '/v1/messages',
+      body: {
+        model: 'claude-sonnet-4',
+        max_tokens: 256,
+        messages: [{ role: 'user', content: 'Hello' }],
+      },
+    },
+    {
+      name: 'Gemini',
+      path: '/v1beta/models/gemini-2.5-pro:generateContent',
+      body: { contents: [{ parts: [{ text: 'Hello' }] }] },
+    },
   ];
-  protected readonly current=signal(this.protocols[0]!);
-  protected readonly example=computed(()=>JSON.stringify(this.current().body,null,2));
-  protected readonly features=[
-    {icon:'lucideWorkflow',title:'landing.features.routeTitle',description:'landing.features.routeDesc'},
-    {icon:'lucideLayers',title:'landing.features.groupTitle',description:'landing.features.groupDesc'},
-    {icon:'lucideChartLine',title:'landing.features.usageTitle',description:'landing.features.usageDesc'},
-    {icon:'lucideMessagesSquare',title:'landing.features.chatTitle',description:'landing.features.chatDesc'},
-    {icon:'lucideShieldCheck',title:'landing.features.identityTitle',description:'landing.features.identityDesc'},
-    {icon:'lucideKeyRound',title:'landing.features.subscriptionTitle',description:'landing.features.subscriptionDesc'},
+  protected readonly current = signal(this.protocols[0]!);
+  protected readonly example = computed(() => JSON.stringify(this.current().body, null, 2));
+  protected readonly features = [
+    {
+      icon: 'lucideWorkflow',
+      title: 'landing.features.routeTitle',
+      description: 'landing.features.routeDesc',
+    },
+    {
+      icon: 'lucideLayers',
+      title: 'landing.features.groupTitle',
+      description: 'landing.features.groupDesc',
+    },
+    {
+      icon: 'lucideChartLine',
+      title: 'landing.features.usageTitle',
+      description: 'landing.features.usageDesc',
+    },
+    {
+      icon: 'lucideMessagesSquare',
+      title: 'landing.features.chatTitle',
+      description: 'landing.features.chatDesc',
+    },
+    {
+      icon: 'lucideShieldCheck',
+      title: 'landing.features.identityTitle',
+      description: 'landing.features.identityDesc',
+    },
+    {
+      icon: 'lucideKeyRound',
+      title: 'landing.features.subscriptionTitle',
+      description: 'landing.features.subscriptionDesc',
+    },
   ];
   protected readonly stats = computed(() => [
     { value: this.features.length, label: 'landing.stats.capabilities' },

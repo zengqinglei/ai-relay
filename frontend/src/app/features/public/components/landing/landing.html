@@ -7,9 +7,21 @@
           <span>AI Relay</span>
         </a>
         <nav class="hidden items-center gap-1 md:flex" [attr.aria-label]="t('landing.nav.label')">
-          <button hlmBtn variant="ghost" size="sm" (click)="capabilities.scrollIntoView()">{{t('landing.nav.features')}}</button>
-          <button hlmBtn variant="ghost" size="sm" (click)="providers.scrollIntoView()">{{t('landing.nav.stack')}}</button>
-          <a hlmBtn variant="ghost" size="sm" href="https://github.com/zengqinglei/ai-relay#readme" target="_blank" rel="noopener noreferrer">{{t('landing.nav.docs')}}</a>
+          <button hlmBtn variant="ghost" size="sm" (click)="capabilities.scrollIntoView()">
+            {{ t('landing.nav.features') }}
+          </button>
+          <button hlmBtn variant="ghost" size="sm" (click)="providers.scrollIntoView()">
+            {{ t('landing.nav.stack') }}
+          </button>
+          <a
+            hlmBtn
+            variant="ghost"
+            size="sm"
+            href="https://github.com/zengqinglei/ai-relay#readme"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ t('landing.nav.docs') }}</a
+          >
         </nav>
         <div class="ms-auto flex items-center gap-3">
           <app-language-switcher />
@@ -109,15 +121,30 @@
         </div>
 
         <div class="relative mx-auto max-w-3xl px-4 pb-14 sm:px-6">
-          <section class="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm" [attr.aria-label]="t('landing.stack.title')">
+          <section
+            class="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm"
+            [attr.aria-label]="t('landing.stack.title')"
+          >
             <div class="bg-muted flex flex-wrap gap-1 border-b p-2">
-              @for(protocol of protocols;track protocol.path){
-                <button hlmBtn [variant]="current()===protocol?'secondary':'ghost'" [attr.aria-pressed]="current()===protocol" size="sm" (click)="current.set(protocol)">{{protocol.name}}</button>
+              @for (protocol of protocols; track protocol.path) {
+                <button
+                  hlmBtn
+                  [variant]="current() === protocol ? 'secondary' : 'ghost'"
+                  [attr.aria-pressed]="current() === protocol"
+                  size="sm"
+                  (click)="current.set(protocol)"
+                >
+                  {{ protocol.name }}
+                </button>
               }
             </div>
             <div class="grid gap-4 p-5 text-sm sm:p-6" aria-live="polite">
-              <code class="break-all"><span class="text-primary font-semibold">POST</span> {{current().path}}</code>
-              <pre class="text-muted-foreground min-h-52 overflow-auto break-words whitespace-pre-wrap"><code>{{example()}}</code></pre>
+              <code class="break-all"
+                ><span class="text-primary font-semibold">POST</span> {{ current().path }}</code
+              >
+              <pre
+                class="text-muted-foreground min-h-52 overflow-auto break-words whitespace-pre-wrap"
+              ><code>{{example()}}</code></pre>
             </div>
           </section>
         </div>
@@ -130,13 +157,19 @@
           <ul
             class="text-muted-foreground flex flex-wrap items-center justify-center gap-x-10 gap-y-3 text-base font-semibold"
           >
-            <li>OpenAI</li><li>Claude</li><li>Gemini</li><li>Antigravity</li><li>DeepSeek</li><li>Qwen</li>
+            <li>OpenAI</li>
+            <li>Claude</li>
+            <li>Gemini</li>
+            <li>Antigravity</li>
+            <li>DeepSeek</li>
+            <li>Qwen</li>
           </ul>
         </div>
       </section>
 
       <section
-        id="features" #capabilities
+        id="features"
+        #capabilities
         class="mx-auto flex max-w-6xl scroll-mt-16 flex-col gap-10 px-4 py-20 sm:px-6 sm:py-28"
       >
         <div class="flex max-w-2xl flex-col gap-3">
@@ -153,7 +186,6 @@
             <li
               hlmCard
               class="min-w-0 grow basis-full sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(33.333%-0.7rem)]"
-
             >
               <div hlmCardContent class="flex h-full flex-col gap-3">
                 <span
@@ -231,7 +263,15 @@
         class="text-muted-foreground mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs sm:px-6"
       >
         <span>© {{ year }} AI Relay</span>
-        <a hlmBtn variant="link" size="sm" href="https://github.com/zengqinglei/ai-relay" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a
+          hlmBtn
+          variant="link"
+          size="sm"
+          href="https://github.com/zengqinglei/ai-relay"
+          target="_blank"
+          rel="noopener noreferrer"
+          >GitHub</a
+        >
         <span>{{ t('landing.footer.tagline') }}</span>
       </div>
     </footer>

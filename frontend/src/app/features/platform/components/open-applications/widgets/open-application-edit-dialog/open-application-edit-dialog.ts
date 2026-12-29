@@ -38,7 +38,6 @@ import { KeepOpenOnHistory } from '../../../../../../shared/directives/keep-open
 import {
   CreateOpenApplicationInputDto,
   OpenApplicationClientType,
-  OpenApplicationConsentType,
   OpenApplicationOutputDto,
   OpenApplicationScopeOutputDto,
   OpenApplicationType,
@@ -55,7 +54,6 @@ interface OpenApplicationEditFormModel {
   showInSwitcher: boolean;
   applicationType: OpenApplicationType;
   clientType: OpenApplicationClientType;
-  consentType: OpenApplicationConsentType | null;
   redirectUris: string[];
   postLogoutRedirectUris: string[];
   permissions: string[];
@@ -219,14 +217,6 @@ export class OpenApplicationEditDialog {
     { label: this.texts.templateDesktop(), value: 'desktop' as const },
   ]);
 
-  readonly consentTypes:OpenApplicationConsentType[]=['explicit','external','implicit','systematic'];
-  readonly consentLabel=(value:string)=>this.transloco.translate('openApp.consent.'+value);
-  changeConsent(consentType:OpenApplicationConsentType|null|undefined){
-    if(!consentType) return;
-    this.formModel.update(model=>({...model,consentType}));
-    this.applicationForm().markAsDirty();
-  }
-
   readonly applicationTypeOptions = computed(() => [
     { label: this.texts.appTypeWeb(), value: 'web' as const },
     { label: this.texts.appTypeNative(), value: 'native' as const },
@@ -322,7 +312,6 @@ export class OpenApplicationEditDialog {
           showInSwitcher: application.showInSwitcher ?? false,
           applicationType: application.applicationType,
           clientType: application.clientType,
-          consentType: application.consentType ?? null,
           redirectUris: [...application.redirectUris],
           postLogoutRedirectUris: [...application.postLogoutRedirectUris],
           permissions: [...application.permissions],
@@ -345,7 +334,6 @@ export class OpenApplicationEditDialog {
       showInSwitcher: false,
       applicationType: 'web',
       clientType: 'public',
-      consentType: 'explicit',
       redirectUris: [],
       postLogoutRedirectUris: [],
       permissions: [...authorizationCodePermissions],
@@ -538,7 +526,6 @@ export class OpenApplicationEditDialog {
               showInSwitcher: model.applicationType === 'web' && model.showInSwitcher,
               applicationType: model.applicationType,
               clientType: model.clientType,
-              ...(model.consentType ? {consentType:model.consentType} : {}),
               redirectUris: model.redirectUris,
               postLogoutRedirectUris: model.postLogoutRedirectUris,
               permissions: model.permissions,
@@ -558,7 +545,6 @@ export class OpenApplicationEditDialog {
             showInSwitcher: model.applicationType === 'web' && model.showInSwitcher,
             applicationType: model.applicationType,
             clientType: model.clientType,
-              ...(model.consentType ? {consentType:model.consentType} : {}),
             redirectUris: model.redirectUris,
             postLogoutRedirectUris: model.postLogoutRedirectUris,
             permissions: model.permissions,

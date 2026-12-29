@@ -101,7 +101,7 @@
     "seconds": "{{value}} 秒",
     "identity": "登录统计",
     "units": "指标",
-    "tokens": "令牌数",
+    "tokens": "Token 数",
     "empty": "暂无用量记录",
     "denied": "没有查看统计数据的权限",
     "previous": "较上期",

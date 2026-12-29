@@ -19,7 +19,7 @@
   "reasoning": "推理过程",
   "image": "生成的图片",
   "streaming": "正在回复…",
-  "ask": "输入消息，按回车发送",
+  "ask": "Enter 发送，Shift+Enter 换行",
   "stop": "停止生成",
   "send": "发送",
   "noGroups": "暂无可用分组",

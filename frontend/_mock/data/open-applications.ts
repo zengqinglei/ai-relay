@@ -21,7 +21,6 @@ export const OPEN_APPLICATIONS: MockOpenApplication[] = [
     showInSwitcher: !environment.preview,
     applicationType: 'web',
     clientType: 'public',
-    consentType:'explicit',
     redirectUris: ['http://localhost:4200/auth/callback'],
     postLogoutRedirectUris: ['http://localhost:4200/auth/logout-callback'],
     permissions: [
@@ -50,7 +49,6 @@ export const OPEN_APPLICATIONS: MockOpenApplication[] = [
     displayName: 'AI Relay Desktop',
     applicationType: 'native',
     clientType: 'public',
-    consentType:'explicit',
     redirectUris: [`${DESKTOP_SCHEME}://oauth/callback`],
     postLogoutRedirectUris: [`${DESKTOP_SCHEME}://oauth/logout-callback`],
     permissions: [

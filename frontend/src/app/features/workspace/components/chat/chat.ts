@@ -40,6 +40,7 @@ import { LayoutService } from '../../../../core/services/layout-service';
 import { ProviderGroupService } from '../../../../core/services/relay-service';
 import { ListEmpty } from '../../../../shared/components/list-empty/list-empty';
 import { ModelPicker } from '../../../../shared/components/model-picker/model-picker';
+import { ImeGuard } from '../../../../shared/directives/ime-guard';
 import { InlineDataPart } from '../../../../shared/dtos/chat-stream-event.dto';
 import { AppDate } from '../../../../shared/pipes/app-date-pipe';
 import { inlineImage } from '../../../../shared/utils/inline-image';
@@ -50,7 +51,7 @@ import {
   UpdateChatSessionInputDto,
 } from '../../dtos/chat-session.dto';
 import { ChatSessionService } from '../../services/chat-session-service';
-import { ChatMarkdown } from './chat-markdown';
+import { ChatMarkdown, ChatPreview } from './chat-markdown';
 
 @Component({
   selector: 'app-chat',
@@ -58,6 +59,8 @@ import { ChatMarkdown } from './chat-markdown';
   imports: [
     ModelPicker,
     ChatMarkdown,
+    ChatPreview,
+    ImeGuard,
     AppDate,
     TranslocoDirective,
     NgIcon,
@@ -100,7 +103,7 @@ export class Chat {
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private pending?: Subscription;
   protected readonly sessions = signal<ChatSessionOutputDto[]>([]);
-  protected readonly messages = signal<ChatMessageOutputDto[]>([]);
+  protected readonly messages = signal<(ChatMessageOutputDto & { failedRequest?: SendChatMessageInputDto })[]>([]);
   protected readonly remaining = signal(0);
   protected readonly search = signal('');
   protected readonly filter = computed(() =>
@@ -121,7 +124,6 @@ export class Chat {
   protected readonly files = signal<InlineDataPart[]>([]);
   protected readonly invalidFile = signal(false);
   protected readonly uploading = signal(false);
-  protected readonly retryInput = signal<SendChatMessageInputDto | null>(null);
   protected readonly groups = toSignal(
     inject(ProviderGroupService)
       .visible()
@@ -152,7 +154,7 @@ export class Chat {
       this.stop();
       this.files.set([]);
       this.invalidFile.set(false);
-      this.retryInput.set(null);
+      this.error.set(false);
       this.messages.set([]);
       this.remaining.set(0);
       this.editing.set(false);
@@ -278,12 +280,12 @@ export class Chat {
   protected stop() {
     this.pending?.unsubscribe();
     this.messages.update((rows) =>
-      rows.filter((row) => row.content || row.reasoningContent || row.attachments?.length),
+      rows.filter((row) => row.failedRequest || row.content || row.reasoningContent || row.attachments?.length),
     );
   }
   protected readonly image = inlineImage;
   protected key(event: KeyboardEvent) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       this.send();
     }
@@ -328,9 +330,7 @@ export class Chat {
     this.files.update((files) => files.filter((_, index) => index !== i));
   }
   protected retry() {
-    const previous = this.retryInput();
-    if (previous) this.send(previous);
-    else if (this.id()) void this.load(this.id()!);
+    if (this.id()) void this.load(this.id()!);
     else void this.start();
   }
   protected send(previous?: SendChatMessageInputDto) {
@@ -342,7 +342,6 @@ export class Chat {
       : this.files().length
         ? this.files()
         : undefined;
-    this.retryInput.set(null);
     if (!previous) {
       this.files.set([]);
       this.draft.set('');
@@ -353,7 +352,7 @@ export class Chat {
     const creationTime = new Date().toISOString();
     const reply = crypto.randomUUID();
     this.messages.update((rows) => [
-      ...rows,
+      ...rows.map(row=> previous && row.failedRequest === previous ? {...row,failedRequest:undefined}:row),
       { id: crypto.randomUUID(), content, attachments, sessionId: id, role: 'user', creationTime },
       { id: reply, sessionId: id, content: '', role: 'assistant', creationTime },
     ]);
@@ -391,11 +390,8 @@ export class Chat {
           if (following) this.scroll();
         },
         error: () => {
-          this.error.set(true);
-          this.retryInput.set({ content, attachments });
-          this.messages.update((rows) =>
-            rows.filter((row) => row.id !== reply || row.content || row.attachments?.length),
-          );
+          this.messages.update(rows=>rows.map(row=>row.id===reply?{...row,failedRequest:{content,attachments}}:row));
+          this.scroll();
         },
       });
   }

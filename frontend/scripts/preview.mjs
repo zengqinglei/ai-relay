@@ -100,17 +100,20 @@ try {
     try {
       if (name === 'viewer')
         await page.addInitScript(() => sessionStorage.setItem('previewRole', 'viewer'));
-      if(name!=='viewer'){
-        await page.goto(base.href+(name==='desktop'?'#/landing':'#/'));
+      if (name !== 'viewer') {
+        await page.goto(base.href + (name === 'desktop' ? '#/landing' : '#/'));
         await page.locator('app-landing h1').waitFor();
         await page.locator('app-landing code').first().waitFor();
         await shot('landing');
-        await page.locator('app-landing').getByRole('button',{name:'Gemini',exact:true}).click();
+        await page
+          .locator('app-landing')
+          .getByRole('button', { name: 'Gemini', exact: true })
+          .click();
         await expect(page.locator('app-landing code').first()).toContainText('/v1beta/');
-        await page.goto(base.href+'#/auth/register');
+        await page.goto(base.href + '#/auth/register');
         await page.locator('app-register #username').waitFor();
         await shot('register');
-        await page.goto(base.href+'#/auth/forgot-password');
+        await page.goto(base.href + '#/auth/forgot-password');
         await page.locator('app-forgot-password #email').waitFor();
         await shot('forgot');
       }
@@ -167,15 +170,22 @@ try {
         .first()
         .waitFor();
       await shot('users');
-      for(const [path,tag] of [['roles','app-role-table'],['open-applications','app-open-application-table'],['operation-records','app-operation-record-table']]){
-        await page.goto(base.href+'#/platform/'+path);
-        await page.locator(tag+' tbody td').first().waitFor();
+      for (const [path, tag] of [
+        ['roles', 'app-role-table'],
+        ['open-applications', 'app-open-application-table'],
+        ['operation-records', 'app-operation-record-table'],
+      ]) {
+        await page.goto(base.href + '#/platform/' + path);
+        await page
+          .locator(tag + ' tbody td')
+          .first()
+          .waitFor();
         await shot(path);
       }
-      await page.goto(base.href+'#/platform/settings');
+      await page.goto(base.href + '#/platform/settings');
       await page.locator('app-system-settings').waitFor();
       await shot('settings');
-      await page.goto(base.href+'#/workspace/settings/profile');
+      await page.goto(base.href + '#/workspace/settings/profile');
       await page.locator('#profile-username').waitFor();
       await shot('profile');
       await page.goto(base.href + '#/platform/accounts');
@@ -334,6 +344,30 @@ try {
       }
       await page.goto(base.href + '#/workspace/chat');
       await page.getByTestId('chat-reply').first().waitFor();
+      if(name==='desktop'){
+        await expect(page.getByTestId('session').first()).toContainText('AI Relay');
+        await expect(page.getByTestId('session').first()).not.toContainText('**');
+        const compose=async(target)=>{
+          for(const state of [{isComposing:true,keyCode:13},{isComposing:false,keyCode:229}]){
+            await target.dispatchEvent('keydown',{key:'Enter',bubbles:true,...state});
+          }
+        };
+        await page.getByTestId('chat-rename').click();
+        const title=page.getByTestId('chat-title');
+        await title.fill('Review');
+        await compose(title);
+        await expect(title).toBeVisible();
+        await title.press('Enter');
+        await expect(title).toHaveCount(0);
+        await expect(page.getByTestId('session').first()).toContainText('Review');
+        const input=page.getByTestId('chat-input');
+        await input.fill('Hello');
+        await compose(input);
+        await expect(input).toHaveValue('Hello');
+        await input.press('End');
+        await input.press('Shift+Enter');
+        await expect(input).toHaveValue('Hello\n');
+      }
       await page.getByTestId('chat-new').click();
       await expect(page.getByTestId('chat-reply')).toHaveCount(0);
       await page.getByTestId('chat-input').fill('Hello');
@@ -370,6 +404,7 @@ try {
         await page.getByTestId('retry-chat').waitFor();
         await expect(page.getByTestId('sent-image')).toBeVisible();
         await expect(page.getByTestId('chat-reply').last()).toContainText('Streaming');
+        await expect(page.getByTestId('chat-reply').last().getByTestId('retry-chat')).toBeVisible();
         await shot('chat-interrupted');
         await page.getByTestId('retry-chat').click();
         await page.getByTestId('chat-stop').waitFor();
@@ -396,6 +431,11 @@ try {
         await expect(page.getByTestId('chat-stop')).toHaveCount(0);
         await page.getByTestId('session').first().click();
         await page.getByTestId('sent-image').first().waitFor();
+        await ask('error');
+        await page.getByTestId('retry-chat').waitFor();
+        await page.getByTestId('session').nth(1).click();
+        await expect(page.getByTestId('chat-reply').first()).toContainText('AI Relay');
+        await expect(page.getByTestId('retry-chat')).toHaveCount(0);
       }
     } catch (error) {
       await page.screenshot({ path: 'screenshots/' + name + '-failure.png' });

@@ -275,7 +275,6 @@ function createOpenApplication(req: MockRequest) {
     showInSwitcher: body.showInSwitcher ?? false,
     applicationType: body.applicationType,
     clientType: body.clientType,
-    consentType:body.consentType ?? 'explicit',
     redirectUris: body.redirectUris || [],
     postLogoutRedirectUris: body.postLogoutRedirectUris || [],
     permissions: body.permissions || [],
@@ -317,7 +316,6 @@ function updateOpenApplication(req: MockRequest) {
 
   applications[index] = {
     ...applications[index],
-    consentType:body.consentType ?? applications[index].consentType,
     properties: {
       ...applications[index].properties,
       home_uri: body.homeUrl ?? '',

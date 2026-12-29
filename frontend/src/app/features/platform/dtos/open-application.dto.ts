@@ -4,8 +4,6 @@ import { PagedRequestDto } from '../../../shared/dtos/paged-request.dto';
 export type OpenApplicationType = 'web' | 'native';
 export type OpenApplicationClientType = 'public' | 'confidential';
 
-export type OpenApplicationConsentType = 'explicit' | 'external' | 'implicit' | 'systematic';
-
 export interface OpenApplicationOutputDto {
   id: string;
   clientId: string;
@@ -15,7 +13,6 @@ export interface OpenApplicationOutputDto {
   showInSwitcher?: boolean;
   applicationType: OpenApplicationType;
   clientType: OpenApplicationClientType;
-  consentType?: OpenApplicationConsentType;
   redirectUris: string[];
   postLogoutRedirectUris: string[];
   permissions: string[];
@@ -36,7 +33,6 @@ export interface CreateOpenApplicationInputDto {
   showInSwitcher?: boolean;
   applicationType: OpenApplicationType;
   clientType: OpenApplicationClientType;
-  consentType?: OpenApplicationConsentType;
   redirectUris: string[];
   postLogoutRedirectUris: string[];
   permissions: string[];
@@ -50,7 +46,6 @@ export interface UpdateOpenApplicationInputDto {
   showInSwitcher?: boolean;
   applicationType: OpenApplicationType;
   clientType: OpenApplicationClientType;
-  consentType?: OpenApplicationConsentType;
   redirectUris: string[];
   postLogoutRedirectUris: string[];
   permissions: string[];
