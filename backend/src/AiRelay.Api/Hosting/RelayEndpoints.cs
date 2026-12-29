@@ -1,4 +1,5 @@
 using AiRelay.Api.Auth.Proxy;
+using AiRelay.Application.ApiKeys.Options;
 using AiRelay.Api.Middlewares.SmartProxy;
 using AiRelay.Api.Middlewares.SmartProxy.ErrorHandling;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
@@ -12,6 +13,7 @@ internal static class RelayEndpoints
     public static void AddRelayEndpoints(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
+        services.AddOptions<DefaultProviderModelsOptions>().BindConfiguration(DefaultProviderModelsOptions.SectionName);
         services.PostConfigure<ModelPricingOptions>(options =>
         {
             if (string.IsNullOrWhiteSpace(options.LocalPath))
@@ -31,6 +33,9 @@ internal static class RelayEndpoints
     public static void MapRelayEndpoints(this WebApplication app)
     {
         app.MapHealthChecks("/api/health").AllowAnonymous();
+        // 旧客户端可能将方法拼在冒号后。仅斜杠子路径支持转发，保留原 405。
+        app.MapPost("/v1internal:{method}", () => Results.StatusCode(StatusCodes.Status405MethodNotAllowed))
+            .AllowAnonymous();
         foreach (var (profile, definition) in RouteProfileRegistry.Profiles)
         {
             app.Map($"{definition.PathPrefix}/{{**catch-all}}", (HttpContext context) =>

@@ -1,5 +1,6 @@
 using AiRelay.Application.Settings.Errors;
 using AiRelay.Domain.Users.Errors;
+using AiRelay.Domain.Shared.Errors;
 using AiRelay.Domain.Auth.Errors;
 using AiRelay.Application.OpenApplications.Errors;
 using Leistd.Authorization.Errors;
@@ -95,7 +96,7 @@ public sealed class ApiExceptionMappingsTests(ProjectWebApplicationFactory facto
 
         var codeTypes = new[]
         {
-            typeof(RoleErrorCodes),
+            typeof(RoleErrorCodes), typeof(RelayErrorCodes),
             typeof(AppSettingErrorCodes), typeof(UserErrorCodes),
             typeof(AuthErrorCodes), typeof(SecurityErrorCodes),
             typeof(ExternalAuthErrorCodes),

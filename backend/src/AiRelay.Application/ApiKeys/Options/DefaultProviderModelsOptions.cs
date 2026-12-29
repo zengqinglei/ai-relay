@@ -6,10 +6,5 @@ public class DefaultProviderModelsOptions
 
     public string ProviderIdPrefix { get; set; } = "ai-relay";
 
-    public string[] Models { get; set; } =
-    [
-        "glm-5.1",
-        "qwen3.5-plus",
-        "minimax-m2.7"
-    ];
+    public string[] Models { get; set; } = [];
 }

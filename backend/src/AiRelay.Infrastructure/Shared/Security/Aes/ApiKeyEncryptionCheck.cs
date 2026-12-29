@@ -1,3 +1,4 @@
+using Leistd.UnitOfWork.EntityFrameworkCore.Database;
 using AiRelay.Domain.Shared.Security.Aes.Options;
 using AiRelay.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -23,7 +24,7 @@ public sealed record EncryptionCheckResult(
     public bool Ready => !NeedsFallbackKey && Active.Unavailable == 0 && Deleted.Unavailable == 0;
 }
 
-public sealed class ApiKeyEncryptionCheck(AiRelayDbContext db, IOptions<EncryptionOptions> options)
+public sealed class ApiKeyEncryptionCheck(IDbContextProvider<AiRelayDbContext> contexts, IOptions<EncryptionOptions> options)
 {
     public async Task<EncryptionCheckResult> CheckAsync(CancellationToken cancellationToken = default)
     {
@@ -32,6 +33,7 @@ public sealed class ApiKeyEncryptionCheck(AiRelayDbContext db, IOptions<Encrypti
         var unavailable = new List<Guid>();
         var result = new EncryptionCheckResult(new(), new(), unavailable, options.Value.IncludeFallbackKey);
 
+        var db = await contexts.GetDbContextAsync(cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync("SET TRANSACTION READ ONLY", cancellationToken);
         var rows = db.ApiKeys.IgnoreQueryFilters().AsNoTracking().OrderBy(k => k.Id)
@@ -62,6 +64,7 @@ public sealed class ApiKeyEncryptionCheck(AiRelayDbContext db, IOptions<Encrypti
             return 0;
 
         var invalid = 0;
+        var db = await contexts.GetDbContextAsync(cancellationToken);
         var rows = db.ApiKeys.AsNoTracking().Where(k => !k.IsDeleted).Select(k => new { k.EncryptedSecret, k.SecretHash });
         AesEncryptionProvider? current;
         try

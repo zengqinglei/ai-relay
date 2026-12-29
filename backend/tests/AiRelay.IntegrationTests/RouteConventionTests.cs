@@ -26,6 +26,15 @@ public sealed class RouteConventionTests(ProjectWebApplicationFactory factory)
         new("/connect/", "OIDC 协议端点，路径由客户端配置与发现文档约定"),
         new("/hubs/", "实时连接端点，不是版本化的资源接口"),
         new("/healthz/", "部署探针，路径由编排配置引用"),
+        new("/api/health", "兼容原部署探针"),
+        new("/v1/models", "模型列表协议"),
+        new("/v1/messages/{**catch-all}", "Claude Messages 协议"),
+        new("/v1/responses/{**catch-all}", "OpenAI Responses 协议"),
+        new("/v1/chat/completions/{**catch-all}", "Chat Completions 协议"),
+        new("/v1beta/{**catch-all}", "Google Gemini 协议"),
+        new("/v1internal/{**catch-all}", "Google 内部协议"),
+        new("/v1internal:{method}", "保留冒号形式的 405"),
+        new("/backend-api/codex/{**catch-all}", "Codex 协议"),
         new("/" + SpaExtensions.SpaFallbackPattern, "SPA 回落：服务端前缀之外、未命中静态文件的路径交给前端路由"),
     ];
 

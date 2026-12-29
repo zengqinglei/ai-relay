@@ -1,3 +1,4 @@
+using Leistd.UnitOfWork.EntityFrameworkCore.Database;
 using System.Security.Cryptography;
 using System.Text;
 using AiRelay.Domain.Shared.Security.Aes.Options;
@@ -11,7 +12,7 @@ namespace AiRelay.Infrastructure.Shared.Security.Aes;
 
 public sealed class ApiKeyRotationException(string message) : Exception(message);
 
-public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<EncryptionOptions> options)
+public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> contexts, IOptions<EncryptionOptions> options)
 {
     private const int BatchSize = 500;
 
@@ -25,12 +26,13 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
             ? new AesEncryptionProvider(Options.Create(new EncryptionOptions()))
             : null;
 
+        var db = await contexts.GetDbContextAsync(cancellationToken);
         if (!db.Database.IsNpgsql())
             throw new ApiKeyRotationException("API key rotation requires PostgreSQL.");
 
         try
         {
-            return await RotateInTransactionAsync(current, previous, fallback, cancellationToken);
+            return await RotateInTransactionAsync(db, current, previous, fallback, cancellationToken);
         }
         catch (Exception ex) when (ex is not ApiKeyRotationException and not OperationCanceledException)
         {
@@ -71,7 +73,8 @@ public sealed class ApiKeyRotationService(AiRelayDbContext db, IOptions<Encrypti
         }
     }
 
-    private async Task<int> RotateInTransactionAsync(
+    private static async Task<int> RotateInTransactionAsync(
+        AiRelayDbContext db,
         AesEncryptionProvider current, AesEncryptionProvider? previous, AesEncryptionProvider? fallback,
         CancellationToken cancellationToken)
     {

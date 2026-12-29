@@ -22,7 +22,7 @@ public class RedisConcurrencyStrategy(IConnectionMultiplexer connectionMultiplex
         local requestId = @requestId
         local ttl = tonumber(@ttl)
 
-        -- 使用 Redis 服务器时间
+        -- Use Redis server time
         local timeResult = redis.call('TIME')
         local now = tonumber(timeResult[1])
         local cutoffTime = now - ttl
@@ -64,7 +64,7 @@ public class RedisConcurrencyStrategy(IConnectionMultiplexer connectionMultiplex
         local key = @key
         local ttl = tonumber(@ttl)
 
-        -- 使用 Redis 服务器时间
+        -- Use Redis server time
         local timeResult = redis.call('TIME')
         local now = tonumber(timeResult[1])
         local cutoffTime = now - ttl
