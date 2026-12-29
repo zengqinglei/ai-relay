@@ -1,4 +1,10 @@
-# AiRelay
+# AI Relay
+
+> **2.0 正在开发中，本分支不能用于部署。** 预览界面使用模拟数据，后端业务仍在迁移。
+
+AI Relay 为 Claude、Gemini、OpenAI 和 Antigravity 等模型服务提供统一代理入口，集中管理上游账号、分组、订阅和调用用量。
+
+2.0 骨架来自 [Leistd v2.1.0-beta.284](https://github.com/zengqinglei/leistd-net/tree/v2.1.0-beta.284)，生成参数见 [来源记录](.leistd/template.json)。[代理契约](contracts/proxy/README.md) 用于后续后端迁移对照。
 
 基于 .NET 10 和 Leistd.* 组件构建的应用，后端采用 Domain、Application、Infrastructure、Api 四层结构。
 前端使用 Angular 22。

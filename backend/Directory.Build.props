@@ -5,7 +5,7 @@
     升级框架只改这一处，随后按框架升级说明处理破坏性变更。
   -->
   <PropertyGroup>
-    <LeistdFrameworkVersion>2.0.1</LeistdFrameworkVersion>
+    <LeistdFrameworkVersion>2.1.0-beta.284</LeistdFrameworkVersion>
   </PropertyGroup>
 
   <!--
