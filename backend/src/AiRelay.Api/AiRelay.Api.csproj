@@ -69,4 +69,7 @@
     <PackageReference Include="Leistd.Settings.Hosting" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="model_pricing.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

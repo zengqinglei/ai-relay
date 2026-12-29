@@ -19,6 +19,8 @@
 | 证书轮换、数据库升级等运维操作 | [运维手册](operations/runbooks/)中对应的一份 | |
 | 线上查询、客户问题排查、数据修正、事件复盘 | 项目 Skill 的运维操作流程 | [部署](deploy/README.md) |
 
+代理与数据兼容规则见[代理后端决定记录](project/relay-backend.md)。
+
 ## 规范归属
 
 `standards/` 是模板提供的工程规范基线，随模板更新，项目内不改写。项目自己的规则写入 `project/{topic}.md`，与 `standards/` 冲突时以它为准。

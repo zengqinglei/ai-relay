@@ -1,5 +1,6 @@
 using AiRelay.Api.Hosting.ExceptionMappings;
 using Leistd.ExceptionHandling.Options;
+using AiRelay.Domain.Shared.Errors;
 
 namespace AiRelay.Api.Hosting;
 
@@ -10,6 +11,10 @@ internal static class ApiExceptionMappings
     public static void Configure(GlobalExceptionOptions options)
     {
         AuthExceptionMappings.Configure(options);
+        options.MapCode(RelayErrorCodes.NotFound, StatusCodes.Status404NotFound);
+        options.MapCode(RelayErrorCodes.Unauthenticated, StatusCodes.Status401Unauthorized);
+        options.MapCode(RelayErrorCodes.Forbidden, StatusCodes.Status403Forbidden);
+        options.MapCode(RelayErrorCodes.Unavailable, StatusCodes.Status503ServiceUnavailable);
         OpenApplicationExceptionMappings.Configure(options);
         UserExceptionMappings.Configure(options);
         RoleExceptionMappings.Configure(options);

@@ -1,0 +1,49 @@
+name: Backend model
+on:
+  push:
+    branches: [feature/2.0-backend]
+    paths: ['backend/**', '.github/workflows/backend-model.yml']
+permissions:
+  contents: read
+concurrency:
+  group: backend-model-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore
+      - run: dotnet build --no-restore
+      - name: Scaffold migration
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.16
+          dotnet ef migrations add Relay --no-build --context AiRelayDbContext --project src/AiRelay.Infrastructure --startup-project src/AiRelay.Api --output-dir Persistence/Migrations/Identity
+          git add src/AiRelay.Infrastructure/Persistence/Migrations
+          git diff --cached --binary > ../migration.patch
+      - name: Apply project style
+        if: always()
+        run: |
+          dotnet format style AiRelay.sln --no-restore --diagnostics IDE0001 IDE0002 IDE0005 IDE0161
+          git diff --binary -- . ':(exclude)src/AiRelay.Infrastructure/Persistence/Migrations' > ../style.patch
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-model
+          path: |
+            migration.patch
+            style.patch

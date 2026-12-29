@@ -42,4 +42,7 @@
     <ProjectReference Include="..\..\src\AiRelay.Infrastructure\AiRelay.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="../../../contracts/proxy/**/*.json" Link="ProxyContracts/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

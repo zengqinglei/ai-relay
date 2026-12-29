@@ -79,6 +79,12 @@ jobs:
           esac
           if [ "$run_audit" != true ]; then echo "未改后端依赖，跳过审计"; exit 0; fi
           pwsh -NoProfile -File scripts/audit-backend-dependencies.ps1
+      - name: Start isolated relay test services
+        run: |
+          docker run -d --name relay-postgres -p 127.0.0.1::5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          docker run -d --name relay-redis -p 127.0.0.1::6379 redis:7-alpine
+          echo "AIRELAY_TEST_POSTGRES_PORT=$(docker port relay-postgres 5432 | cut -d: -f2)" >> "$GITHUB_ENV"
+          echo "AIRELAY_TEST_REDIS_PORT=$(docker port relay-redis 6379 | cut -d: -f2)" >> "$GITHUB_ENV"
       - name: Verify
         shell: pwsh
         env:

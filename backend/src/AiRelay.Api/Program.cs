@@ -78,6 +78,7 @@ builder.Services.AddMultiTenancyCore();
 
 builder.AddAiRelayAuthentication();
 builder.Services.AddApiAuthorization();
+builder.AddRelayEndpoints();
 // 将权限定义作为 ASP.NET Core 授权策略解析。
 builder.Services.AddPermissionAuthorization();
 
@@ -144,6 +145,7 @@ app.UseAuthorization();
 app.UseOperationFailureRecording();
 
 app.MapControllers();
+app.MapRelayEndpoints();
 // 组件自带的端点（设置、权限、操作记录、通知、租户与租户连接），路由与原控制器一致
 app.MapComponentEndpoints();
 if (app.Environment.IsDevelopment())
