@@ -55,3 +55,9 @@
 - 上游凭据永不返回原文，编辑留空不传。操作记录统一使用 target 参数。account-token 动作有 created、updated、deleted、enabled、disabled、reset，api-key 有前五项，provider-group 有前三项。前缀和动作间用点连接。
 
 账号重置状态为 POST /api/v1/account-tokens/{id}/reset-status，删除为 DELETE /api/v1/account-tokens/{id}，均返回 204。账号查询可重复传 providerGroupIds，任一分组匹配即可。Google 项目编号使用 extraProperties.project_id。
+
+## F3 账号授权和测试
+
+- GET /api/v1/account-tokens/oauth-url 传 provider，返回 authUrl、sessionId。按 1.x 将授权码或回调 URL 中的 code 与 sessionId 一并提交账号创建或更新。Antigravity 仅 OAuth，OpenAICompatible 仅 ApiKey。预览只模拟成功状态，不访问厂商。
+- GET /api/v1/account-tokens/provider/{provider}/models 可传 accountId，返回 label、value 及可选 category、vendor。白名单为 modelWhites 数组，映射为 modelMapping 对象。关联分组用 providerGroupIds。
+- POST /api/v1/account-tokens/{id}/model-test 传 modelId 和 message。SSE data 为 ChatStreamEvent，支持 content、reasoningContent 和 isComplete 或 [DONE] 结束标记。取消订阅中止 HTTP 请求。

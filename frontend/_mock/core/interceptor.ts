@@ -1,3 +1,4 @@
+import {PreviewStream} from './preview-stream';
 import { HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { InjectionToken, inject } from '@angular/core';
 import { from, of, throwError } from 'rxjs';
@@ -63,6 +64,7 @@ export const mockInterceptor: HttpInterceptorFn = (req, next) => {
     }),
   ).pipe(
     mergeMap((result) => {
+      if(result instanceof PreviewStream)return result.events();
       // 只认显式的 MockResponse：按字段猜会把自带 status 字段的业务 DTO 当成响应选项，正文丢成 null
       const explicit = MockResponse.is(result) ? result : undefined;
       const response = explicit

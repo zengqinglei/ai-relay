@@ -1,5 +1,5 @@
-import {PagedRequestDto} from '../../../shared/dtos/paged-request.dto';
-import {RouteProfile} from './account-token.dto';
+import { PagedRequestDto } from '../../../shared/dtos/paged-request.dto';
+import { RouteProfile } from './account-token.dto';
 
 /**
  * ApiKey 绑定分组输入 DTO — 维度改为 RouteProfile

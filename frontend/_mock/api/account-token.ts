@@ -1,3 +1,4 @@
+import {PreviewStream} from '../core/preview-stream';
 import {
   AccountTokenOutputDto,
   CreateAccountTokenInputDto,
@@ -5,7 +6,7 @@ import {
 } from '../../src/app/features/platform/dtos/account-token.dto';
 import { PERMISSIONS } from '../../src/app/shared/constants/permission.constants';
 import { MockException, MockRequest, MockResponse } from '../core/models';
-import { requirePermission } from './authorization';
+import {hasPermission, requirePermission } from './authorization';
 
 const projects = ['Atlas', 'Studio', 'Orbit', 'Beacon', 'Nova', 'Delta'];
 export const accounts: AccountTokenOutputDto[] = Array.from({ length: 24 }, (_, i) => {
@@ -69,7 +70,8 @@ function toggle(req: MockRequest, isActive: boolean) {
 
 function fields(body: CreateAccountTokenInputDto) {
   const {
-    name,extraProperties,
+    name,
+    extraProperties,
     description,
     baseUrl,
     priority,
@@ -83,7 +85,8 @@ function fields(body: CreateAccountTokenInputDto) {
     isCheckStreamHealth,
   } = body;
   return {
-    name,extraProperties,
+    name,
+    extraProperties,
     description,
     baseUrl,
     priority,
@@ -98,12 +101,25 @@ function fields(body: CreateAccountTokenInputDto) {
   };
 }
 
-export const ACCOUNT_API = {
+export const ACCOUNT_API={
+  'GET /api/v1/account-tokens/oauth-url':()=>{
+   if(!hasPermission(PERMISSIONS.accounts.create))requirePermission(PERMISSIONS.accounts.update);
+   return {authUrl:'',sessionId:'preview'};
+  },
+  'GET /api/v1/account-tokens/provider/:provider/models':({params}:MockRequest)=>{
+   const models:Record<string,string[]>={OpenAI:['gpt-4.1','gpt-4.1-mini'],Claude:['claude-sonnet-4','claude-opus-4'],Gemini:['gemini-2.5-pro','gemini-2.5-flash'],Antigravity:['gemini-2.5-flash','claude-sonnet-4'],OpenAICompatible:['deepseek-chat','deepseek-reasoner']};
+   return (models[params.provider]??[]).map(value=>({label:value,value,category:'Chat'}));
+  },
+  'POST /api/v1/account-tokens/:id/model-test':(req:MockRequest)=>{
+   requirePermission(PERMISSIONS.accounts.test);find(req);
+   return new PreviewStream(['Preview',' · ',req.body.modelId,' · ','OK']);
+  },
   'GET /api/v1/account-tokens': ({ queryParams: q }: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.default);
     const items = accounts.filter(
       (a) =>
-        (!q['providerGroupIds'] || a.providerGroupIds.some(id=>q['providerGroupIds'].includes(id))) &&
+        (!q['providerGroupIds'] ||
+          a.providerGroupIds.some((id) => q['providerGroupIds'].includes(id))) &&
         (!q['keyword'] || a.name.toLowerCase().includes(String(q['keyword']).toLowerCase())) &&
         (!q['provider'] || String(q['provider']) === a.provider) &&
         (!q['authMethod'] || String(q['authMethod']) === a.authMethod) &&
@@ -116,13 +132,20 @@ export const ACCOUNT_API = {
     };
   },
   'GET /api/v1/account-tokens/:id': (req: MockRequest) => ({ ...find(req) }),
-  'DELETE /api/v1/account-tokens/:id':(req:MockRequest)=>{
+  'DELETE /api/v1/account-tokens/:id': (req: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.delete);
-    const row=find(req);accounts.splice(accounts.indexOf(row),1);return new MockResponse({status:204});
+    const row = find(req);
+    accounts.splice(accounts.indexOf(row), 1);
+    return new MockResponse({ status: 204 });
   },
-  'POST /api/v1/account-tokens/:id/reset-status':(req:MockRequest)=>{
-    Object.assign(find(req,true),{status:'Normal',lockedUntil:undefined,statusDescription:undefined,limitedModels:[]});
-    return new MockResponse({status:204});
+  'POST /api/v1/account-tokens/:id/reset-status': (req: MockRequest) => {
+    Object.assign(find(req, true), {
+      status: 'Normal',
+      lockedUntil: undefined,
+      statusDescription: undefined,
+      limitedModels: [],
+    });
+    return new MockResponse({ status: 204 });
   },
   'POST /api/v1/account-tokens': ({ body }: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.create);

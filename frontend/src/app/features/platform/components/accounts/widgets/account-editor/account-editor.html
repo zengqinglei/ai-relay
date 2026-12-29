@@ -30,7 +30,9 @@
             }
           </hlm-field>
           @if (account(); as row) {
-            <p class="text-muted-foreground text-sm">{{t('relay.labels.'+row.provider)}} · {{t('relay.labels.'+row.authMethod)}}</p>
+            <p class="text-muted-foreground text-sm">
+              {{ t('relay.labels.' + row.provider) }} · {{ t('relay.labels.' + row.authMethod) }}
+            </p>
           } @else {
             <div class="grid gap-4 sm:grid-cols-2">
               <hlm-field
@@ -41,7 +43,9 @@
                   /></hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
                     @for (item of providers; track item) {
-                      <hlm-select-item [value]="item">{{ t('relay.labels.'+item) }}</hlm-select-item>
+                      <hlm-select-item [value]="item">{{
+                        t('relay.labels.' + item)
+                      }}</hlm-select-item>
                     }
                   </hlm-select-content></hlm-select
                 > </hlm-field
@@ -52,8 +56,10 @@
                     ><hlm-select-value
                   /></hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
-                    @for (item of methods; track item) {
-                      <hlm-select-item [value]="item">{{ t('relay.labels.'+item) }}</hlm-select-item>
+                    @for (item of methods(); track item) {
+                      <hlm-select-item [value]="item">{{
+                        t('relay.labels.' + item)
+                      }}</hlm-select-item>
                     }
                   </hlm-select-content></hlm-select
                 >
@@ -76,14 +82,33 @@
               }}</hlm-field-error>
             }
           </hlm-field>
-@if(draft().provider==='Gemini'||draft().provider==='Antigravity'){
- <hlm-field><label hlmFieldLabel for="editor-project">{{t('accounts.project')}}</label><input hlmInput autocomplete="off" id="editor-project" [formField]="fields.project"/></hlm-field>}
-          @if (draft().authMethod === 'OAuth') {
-            <button type="button" hlmBtn variant="secondary" disabled>
-              {{ t('accounts.authorized') }} · {{ t('accounts.later') }}
-            </button>
-          } @else {
-@if(demo){<p class="text-muted-foreground text-sm">{{t('accounts.preview')}}</p>}
+          @if (draft().provider === 'Gemini' || draft().provider === 'Antigravity') {
+            <hlm-field
+              ><label hlmFieldLabel for="editor-project">{{ t('accounts.project') }}</label
+              ><input hlmInput autocomplete="off" id="editor-project" [formField]="fields.project"
+            /></hlm-field>
+          }
+          @if(draft().authMethod==='OAuth'){
+<div class="flex flex-wrap items-center gap-2">
+<button type="button" hlmBtn variant="outline" [disabled]="authorizing()" (click)="authorize()" data-testid="account-authorize">{{demo?t('accounts.simulate'):t('accounts.authorize')}}</button>
+@if(authorization();as session){
+@if(demo){<span data-testid="demo-authorized" class="text-sm">{{t('accounts.granted')}}</span>}
+@else{
+<a hlmBtn [href]="session.authUrl" target="_blank" rel="noopener noreferrer">{{t('accounts.open')}}</a>
+<button hlmBtn variant="outline" type="button" (click)="copyUrl(session.authUrl)">{{t('accounts.copy')}}</button>}
+}
+</div>
+@if(authError()){<p role="alert" class="text-destructive text-sm">{{t('accounts.authError')}}</p>}
+@if(!demo){
+<hlm-field><label hlmFieldLabel for="auth-code">{{t('accounts.callback')}}</label>
+<input id="auth-code" type="password" hlmInput autocomplete="new-password" [formField]="fields.code"/>
+@for(error of fields.code().errors();track error.kind){<hlm-field-error [validator]="error.kind">{{t('accounts.needsAuth')}}</hlm-field-error>}
+</hlm-field>}
+@else if(!account()&&!authorization()){<p class="text-muted-foreground text-xs">{{t('accounts.needsAuth')}}</p>}
+} @else {
+            @if (demo) {
+              <p class="text-muted-foreground text-sm">{{ t('accounts.preview') }}</p>
+            }
             <hlm-field>
               <label hlmFieldLabel for="editor-credential">{{ t('accounts.credential') }}</label>
               <input
@@ -95,7 +120,9 @@
                 [formField]="fields.credential"
                 [placeholder]="account() ? t('accounts.keep') : ''"
               />
-@if(account()){<p class="text-muted-foreground text-xs">{{t('accounts.keep')}}</p>}
+              @if (account()) {
+                <p class="text-muted-foreground text-xs">{{ t('accounts.keep') }}</p>
+              }
               @for (error of fields.credential().errors(); track error.kind) {
                 <hlm-field-error [validator]="error.kind">{{
                   error.message ?? t('validation.' + error.kind, error)
@@ -153,42 +180,38 @@
               }
             </hlm-field>
           </div>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <hlm-field>
-              <label hlmFieldLabel for="editor-models">{{ t('accounts.models') }}</label>
-              <input
-                hlmInput
-                type="text"
-                id="editor-models"
-                class="w-full"
-                autocomplete="off"
-                [formField]="fields.models"
-                [placeholder]="t('accounts.csv')"
-              />
-              @for (error of fields.models().errors(); track error.kind) {
-                <hlm-field-error [validator]="error.kind">{{
-                  error.message ?? t('validation.' + error.kind, error)
-                }}</hlm-field-error>
-              }</hlm-field
-            ><hlm-field>
-              <label hlmFieldLabel for="editor-mapping">{{ t('accounts.mapping') }}</label>
-              <input
-                hlmInput
-                type="text"
-                id="editor-mapping"
-                class="w-full"
-                autocomplete="off"
-                [formField]="fields.mapping"
-                [placeholder]="t('accounts.pairs')"
-              />
-              @for (error of fields.mapping().errors(); track error.kind) {
-                <hlm-field-error [validator]="error.kind">{{
-                  error.message ?? t('validation.' + error.kind, error)
-                }}</hlm-field-error>
-              }
-            </hlm-field>
-          </div>
-          <hlm-field>
+          <hlm-field><label hlmFieldLabel for="account-groups">{{t('accounts.groups')}}</label>
+<hlm-select-multiple [formField]="fields.groupIds">
+<hlm-select-trigger buttonId="account-groups" class="w-full">
+<hlm-select-placeholder>{{t('accounts.requireGroup')}}</hlm-select-placeholder>
+<ng-template hlmSelectValues let-values><hlm-select-values-content>{{groupName(values[0])}} @if(values.length>1){(+{{values.length-1}})}</hlm-select-values-content></ng-template></hlm-select-trigger>
+<hlm-select-content *hlmSelectPortal><hlm-select-group>@for(g of groups();track g.id){<hlm-select-item [value]="g.id">{{g.name}}</hlm-select-item>}</hlm-select-group></hlm-select-content></hlm-select-multiple>
+@for(error of fields.groupIds().errors();track error.kind){<hlm-field-error [validator]="error.kind">{{t('accounts.requireGroup')}}</hlm-field-error>}
+</hlm-field>
+<hlm-field><label hlmFieldLabel for="account-models">{{t('accounts.models')}}</label>
+<hlm-select-multiple [formField]="fields.models">
+<hlm-select-trigger buttonId="account-models" class="w-full"><hlm-select-placeholder>{{t('accounts.all')}}</hlm-select-placeholder>
+<ng-template hlmSelectValues let-values><hlm-select-values-content>{{values.join(' · ')}}</hlm-select-values-content></ng-template></hlm-select-trigger>
+<hlm-select-content *hlmSelectPortal><hlm-select-group>@for(name of available();track name){<hlm-select-item [value]="name">{{name}}</hlm-select-item>}</hlm-select-group></hlm-select-content>
+</hlm-select-multiple></hlm-field>
+<div class="flex items-end gap-2">
+<hlm-field><label hlmFieldLabel for="custom-model">{{t('accounts.custom')}}</label>
+<input id="custom-model" hlmInput autocomplete="off" [formField]="fields.custom" (keydown.enter)="$event.preventDefault();addModel()"/></hlm-field>
+<button hlmBtn variant="outline" type="button" (click)="addModel()">{{t('accounts.addModel')}}</button>
+</div>
+<datalist id="known-models">@for(model of available();track model){<option [value]="model">{{model}}</option>}</datalist>
+<div class="flex flex-wrap items-center justify-between gap-2">
+<h3 class="text-sm font-semibold">{{t('accounts.mapping')}}</h3>
+<button hlmBtn type="button" variant="outline" size="sm" (click)="addMapping()" data-testid="add-mapping">{{t('accounts.addMapping')}}</button></div>
+@for(pair of fields.mapping;track pair;let i=$index){
+<div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+<hlm-field><label hlmFieldLabel [for]="'model-from-'+i">{{t('accounts.source')}}</label>
+<input hlmInput [id]="'model-from-'+i" autocomplete="off" list="known-models" [formField]="pair.from"/></hlm-field>
+<hlm-field><label hlmFieldLabel [for]="'model-to-'+i">{{t('accounts.target')}}</label>
+<input hlmInput [id]="'model-to-'+i" autocomplete="off" list="known-models" [formField]="pair.to"/></hlm-field>
+<button hlmBtn type="button" variant="outline" (click)="removeMapping(i)">{{t('accounts.removeMapping')}}</button>
+</div>}
+@if(fields().dirty()&&fields.mapping().errors().length){<p role="alert" class="text-destructive text-sm">{{t('validation.modelMapping')}}</p>}<hlm-field>
             <label hlmFieldLabel for="editor-description">{{ t('accounts.description') }}</label>
             <input
               hlmInput

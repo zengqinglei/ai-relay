@@ -58,20 +58,31 @@ export const PERMISSION_DEFINITIONS = [
         name: PERMISSIONS.accounts.default,
         displayName: 'Accounts',
         parentName: undefined,
-        children: [leaf(PERMISSIONS.accounts.create, 'Create', PERMISSIONS.accounts.default),leaf(PERMISSIONS.accounts.update, 'Update', PERMISSIONS.accounts.default),leaf(PERMISSIONS.accounts.delete, 'Delete', PERMISSIONS.accounts.default),leaf(PERMISSIONS.accounts.test, 'Test', PERMISSIONS.accounts.default)],
+        children: [
+          leaf(PERMISSIONS.accounts.create, 'Create', PERMISSIONS.accounts.default),
+          leaf(PERMISSIONS.accounts.update, 'Update', PERMISSIONS.accounts.default),
+          leaf(PERMISSIONS.accounts.delete, 'Delete', PERMISSIONS.accounts.default),
+          leaf(PERMISSIONS.accounts.test, 'Test', PERMISSIONS.accounts.default),
+        ],
       },
       {
         name: PERMISSIONS.groups.default,
         displayName: 'Groups',
         parentName: undefined,
-        children: [leaf(PERMISSIONS.groups.create, 'Create', PERMISSIONS.groups.default),leaf(PERMISSIONS.groups.update, 'Update', PERMISSIONS.groups.default),leaf(PERMISSIONS.groups.delete, 'Delete', PERMISSIONS.groups.default)],
+        children: [
+          leaf(PERMISSIONS.groups.create, 'Create', PERMISSIONS.groups.default),
+          leaf(PERMISSIONS.groups.update, 'Update', PERMISSIONS.groups.default),
+          leaf(PERMISSIONS.groups.delete, 'Delete', PERMISSIONS.groups.default),
+        ],
       },
       {
         name: PERMISSIONS.subscriptions.default,
         displayName: 'Subscriptions',
         parentName: undefined,
         children: [
-          leaf(PERMISSIONS.subscriptions.create, 'Create', PERMISSIONS.subscriptions.default),leaf(PERMISSIONS.subscriptions.update, 'Update', PERMISSIONS.subscriptions.default),leaf(PERMISSIONS.subscriptions.delete, 'Delete', PERMISSIONS.subscriptions.default),
+          leaf(PERMISSIONS.subscriptions.create, 'Create', PERMISSIONS.subscriptions.default),
+          leaf(PERMISSIONS.subscriptions.update, 'Update', PERMISSIONS.subscriptions.default),
+          leaf(PERMISSIONS.subscriptions.delete, 'Delete', PERMISSIONS.subscriptions.default),
         ],
       },
       {
@@ -217,7 +228,16 @@ export const PERMISSION_GRANTS: Record<string, { version: number; permissionName
       PERMISSIONS.settings.retention,
     ],
   },
-  'Role/role_member': { version: 1, permissionNames: [PERMISSIONS.users.default,PERMISSIONS.accounts.default,PERMISSIONS.groups.default,PERMISSIONS.subscriptions.default,PERMISSIONS.usage.default] },
+  'Role/role_member': {
+    version: 1,
+    permissionNames: [
+      PERMISSIONS.users.default,
+      PERMISSIONS.accounts.default,
+      PERMISSIONS.groups.default,
+      PERMISSIONS.subscriptions.default,
+      PERMISSIONS.usage.default,
+    ],
+  },
 };
 
 export function grantKey(providerName: string, providerKey: string): string {

@@ -1,42 +1,145 @@
 <ng-container *transloco="let t">
-<hlm-dialog appKeepOpenOnHistory disableClose [closeOnOutsidePointerEvents]="false" state="open" (stateChanged)="$event==='closed'&&closed.emit()">
-<hlm-dialog-content appImeGuard *hlmDialogPortal [showCloseButton]="false" class="sm:max-w-lg">
-<hlm-dialog-header><h2 hlmDialogTitle>{{item()?t('subscriptions.edit'):t('subscriptions.new')}}</h2><p hlmDialogDescription>{{t('subscriptions.summary')}}</p></hlm-dialog-header>
-<form #root novalidate (submit)="$event.preventDefault();save()">
-<div data-dialog-body class="flex flex-col gap-4 py-1">
-<hlm-field>
-<label hlmFieldLabel for="editor-name">{{t('subscriptions.name')}}</label>
-<input hlmInput type="text" id="editor-name" class="w-full" autocomplete="off" [formField]="fields.name" />
-@for(error of fields.name().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field><hlm-field>
-<label hlmFieldLabel for="editor-description">{{t('subscriptions.description')}}</label>
-<input hlmInput type="text" id="editor-description" class="w-full" autocomplete="off" [formField]="fields.description" />
-@for(error of fields.description().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>
-@if(!item()&&!demo){<hlm-field>
-<label hlmFieldLabel for="editor-secret">{{t('subscriptions.secret')}}</label>
-<input hlmInput type="password" id="editor-secret" class="w-full" autocomplete="new-password" [formField]="fields.secret" [placeholder]="t('subscriptions.auto')"/>
-@for(error of fields.secret().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>}
-@if(demo){<p class="text-muted-foreground text-sm">{{t('subscriptions.demo')}}</p>}
-<hlm-field><app-date-time-field [formField]="fields.expiresAt" [timeZone]="preferences.timeZone()??null" [label]="t('subscriptions.expires')"/>
-@for(error of fields.expiresAt().errors();track error.kind){<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>
-<hlm-field><label hlmFieldLabel for="edit-groups">{{t('subscriptions.bindings')}}</label>
-<hlm-select-multiple class="w-full" [formField]="fields.groups">
-<hlm-select-trigger buttonId="edit-groups" class="w-full">
-<hlm-select-placeholder>{{t('subscriptions.bindings')}}</hlm-select-placeholder>
-<ng-template hlmSelectValues let-values><hlm-select-values-content>{{ labelOf(values[0]) }} @if(values.length>1){(+{{values.length-1}})}</hlm-select-values-content></ng-template>
-</hlm-select-trigger>
-<hlm-select-content *hlmSelectPortal><hlm-select-group>
-@for(option of groups();track option.id){<hlm-select-item [value]="option.id">{{option.name}}</hlm-select-item>}
-</hlm-select-group></hlm-select-content></hlm-select-multiple>@for(error of fields.groups().errors();track error.kind){<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error></hlm-field>
-@for(group of draft().groups;track group){<div class="flex items-center justify-between text-sm"><span>{{labelOf(group)}}</span><span class="text-muted-foreground">{{t('subscriptions.priority')}} {{ $index + 1 }}</span></div>}
-</div>
-<hlm-dialog-footer><button type="button" hlmBtn variant="outline" [disabled]="guard.busy()" (click)="guard.requestClose()">{{t('common.cancel')}}</button>
-<button type="submit" hlmBtn [disabled]="fields().submitting()" data-testid="subscriptions-save">{{t('common.save')}}</button></hlm-dialog-footer>
-</form><app-dialog-close #guard="appDialogClose" [dirty]="fields().dirty()" [busy]="fields().submitting()" (dismissed)="closed.emit()"/>
-</hlm-dialog-content></hlm-dialog></ng-container>
+  <hlm-dialog
+    appKeepOpenOnHistory
+    disableClose
+    [closeOnOutsidePointerEvents]="false"
+    state="open"
+    (stateChanged)="$event === 'closed' && closed.emit()"
+  >
+    <hlm-dialog-content appImeGuard *hlmDialogPortal [showCloseButton]="false" class="sm:max-w-lg">
+      <hlm-dialog-header
+        ><h2 hlmDialogTitle>{{ item() ? t('subscriptions.edit') : t('subscriptions.new') }}</h2>
+        <p hlmDialogDescription>{{ t('subscriptions.summary') }}</p></hlm-dialog-header
+      >
+      <form #root novalidate (submit)="$event.preventDefault(); save()">
+        <div data-dialog-body class="flex flex-col gap-4 py-1">
+          <hlm-field>
+            <label hlmFieldLabel for="editor-name">{{ t('subscriptions.name') }}</label>
+            <input
+              hlmInput
+              type="text"
+              id="editor-name"
+              class="w-full"
+              autocomplete="off"
+              [formField]="fields.name"
+            />
+            @for (error of fields.name().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }</hlm-field
+          ><hlm-field>
+            <label hlmFieldLabel for="editor-description">{{
+              t('subscriptions.description')
+            }}</label>
+            <input
+              hlmInput
+              type="text"
+              id="editor-description"
+              class="w-full"
+              autocomplete="off"
+              [formField]="fields.description"
+            />
+            @for (error of fields.description().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </hlm-field>
+          @if (!item() && !demo) {
+            <hlm-field>
+              <label hlmFieldLabel for="editor-secret">{{ t('subscriptions.secret') }}</label>
+              <input
+                hlmInput
+                type="password"
+                id="editor-secret"
+                class="w-full"
+                autocomplete="new-password"
+                [formField]="fields.secret"
+                [placeholder]="t('subscriptions.auto')"
+              />
+              @for (error of fields.secret().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            </hlm-field>
+          }
+          @if (demo) {
+            <p class="text-muted-foreground text-sm">{{ t('subscriptions.demo') }}</p>
+          }
+          <hlm-field
+            ><app-date-time-field
+              [formField]="fields.expiresAt"
+              [timeZone]="preferences.timeZone() ?? null"
+              [label]="t('subscriptions.expires')"
+            />
+            @for (error of fields.expiresAt().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </hlm-field>
+          <hlm-field
+            ><label hlmFieldLabel for="edit-groups">{{ t('subscriptions.bindings') }}</label>
+            <hlm-select-multiple class="w-full" [formField]="fields.groups">
+              <hlm-select-trigger buttonId="edit-groups" class="w-full">
+                <hlm-select-placeholder>{{ t('subscriptions.bindings') }}</hlm-select-placeholder>
+                <ng-template hlmSelectValues let-values
+                  ><hlm-select-values-content
+                    >{{ labelOf(values[0]) }}
+                    @if (values.length > 1) {
+                      (+{{ values.length - 1 }})
+                    }
+                  </hlm-select-values-content></ng-template
+                >
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal
+                ><hlm-select-group>
+                  @for (option of groups(); track option.id) {
+                    <hlm-select-item [value]="option.id">{{ option.name }}</hlm-select-item>
+                  }
+                </hlm-select-group></hlm-select-content
+              ></hlm-select-multiple
+            >
+            @for (error of fields.groups().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </hlm-field>
+          @for (group of draft().groups; track group) {
+            <div class="flex items-center justify-between text-sm">
+              <span>{{ labelOf(group) }}</span><span class="text-muted-foreground"
+                >{{ t('subscriptions.priority') }} {{ $index + 1 }}</span
+              >
+            </div>
+          }
+        </div>
+        <hlm-dialog-footer
+          ><button
+            type="button"
+            hlmBtn
+            variant="outline"
+            [disabled]="guard.busy()"
+            (click)="guard.requestClose()"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          <button
+            type="submit"
+            hlmBtn
+            [disabled]="fields().submitting()"
+            data-testid="subscriptions-save"
+          >
+            {{ t('common.save') }}
+          </button></hlm-dialog-footer
+        >
+      </form>
+      <app-dialog-close
+        #guard="appDialogClose"
+        [dirty]="fields().dirty()"
+        [busy]="fields().submitting()"
+        (dismissed)="closed.emit()"
+      /> </hlm-dialog-content></hlm-dialog
+></ng-container>
