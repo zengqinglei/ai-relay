@@ -1,3 +1,5 @@
+using AiRelay.Application.OperationRecords.Provider;
+using Leistd.OperationRecords.AspNetCore.Attributes;
 using AiRelay.Application.Permissions.Provider;
 using System.Text;
 using System.Text.Json;
@@ -108,6 +110,7 @@ public sealed class AccountTokenController(IAccountTokenAppService accountTokenA
     /// </summary>
     [HttpPost]
     [Authorize(Policy = PermissionConstant.AccountTokens.Create)]
+    [OperationRecordAction(OperationRecordActions.AccountTokenCreated)]
     public async Task<AccountTokenOutputDto> CreateAsync(
         [FromBody] CreateAccountTokenInputDto input,
         CancellationToken cancellationToken)
@@ -120,6 +123,7 @@ public sealed class AccountTokenController(IAccountTokenAppService accountTokenA
     /// </summary>
     [HttpPut("{id}")]
     [Authorize(Policy = PermissionConstant.AccountTokens.Update)]
+    [OperationRecordAction(OperationRecordActions.AccountTokenUpdated, "id")]
     public async Task<AccountTokenOutputDto> UpdateAsync(
         Guid id,
         [FromBody] UpdateAccountTokenInputDto input,
@@ -133,6 +137,7 @@ public sealed class AccountTokenController(IAccountTokenAppService accountTokenA
     /// </summary>
     [HttpDelete("{id}")]
     [Authorize(Policy = PermissionConstant.AccountTokens.Delete)]
+    [OperationRecordAction(OperationRecordActions.AccountTokenDeleted, "id")]
     public async Task DeleteAsync(
         Guid id,
         CancellationToken cancellationToken)
@@ -145,6 +150,7 @@ public sealed class AccountTokenController(IAccountTokenAppService accountTokenA
     /// </summary>
     [HttpPatch("{id}/enable")]
     [Authorize(Policy = PermissionConstant.AccountTokens.Update)]
+    [OperationRecordAction(OperationRecordActions.AccountTokenEnabled, "id")]
     public async Task EnableAsync(
         Guid id,
         CancellationToken cancellationToken)
@@ -157,6 +163,7 @@ public sealed class AccountTokenController(IAccountTokenAppService accountTokenA
     /// </summary>
     [HttpPatch("{id}/disable")]
     [Authorize(Policy = PermissionConstant.AccountTokens.Update)]
+    [OperationRecordAction(OperationRecordActions.AccountTokenDisabled, "id")]
     public async Task DisableAsync(
         Guid id,
         CancellationToken cancellationToken)
@@ -169,6 +176,7 @@ public sealed class AccountTokenController(IAccountTokenAppService accountTokenA
     /// </summary>
     [HttpPost("{id}/reset-status")]
     [Authorize(Policy = PermissionConstant.AccountTokens.Update)]
+    [OperationRecordAction(OperationRecordActions.AccountTokenReset, "id")]
     public async Task ResetStatusAsync(
         Guid id,
         CancellationToken cancellationToken)

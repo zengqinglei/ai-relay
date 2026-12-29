@@ -1,3 +1,7 @@
+using AiRelay.Application.OperationRecords.Provider;
+using AiRelay.Application.Permissions.Provider;
+using Leistd.OperationRecords.Models;
+using Leistd.OperationRecords.Recording;
 using Leistd.Data.Querying;
 using AiRelay.Application.Shared.Paging;
 using AiRelay.Application.ProviderAccounts.Dtos;
@@ -28,6 +32,7 @@ namespace AiRelay.Application.ProviderAccounts.AppServices;
 /// 账户令牌应用服务
 /// </summary>
 public class AccountTokenAppService(
+    IOperationRecorder operationRecorder,
     IRepository<AccountToken, Guid> accountTokenRepository,
     IRepository<ProviderGroupAccountRelation, Guid> relationRepository,
     AccountTokenDomainService accountTokenDomainService,
@@ -320,7 +325,7 @@ public class AccountTokenAppService(
         if (input.IsActive.HasValue)
             accountQuery = accountQuery.Where(a => a.IsActive == input.IsActive.Value);
 
-        var providerGroupIds = ParseProviderGroupIds(input.ProviderGroupIds);
+        var providerGroupIds = ParseProviderGroupIds(string.Join(",", input.ProviderGroupIds));
         if (providerGroupIds.Count > 0)
         {
             var relationQuery = await relationRepository.GetQueryableAsync(cancellationToken);
@@ -485,6 +490,8 @@ public class AccountTokenAppService(
 
         await providerGroupDomainService.SyncAccountRelationsAsync(accountToken.Id, input.ProviderGroupIds, cancellationToken);
 
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenCreated,
+            OperationTarget.For(accountToken.Id), PermissionConstant.AccountTokens.Create, cancellationToken);
         logger.LogInformation("Created account: {Name}({Provider}-{AuthMethod})", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
         return await GetAsync(accountToken.Id, cancellationToken);
     }
@@ -604,6 +611,8 @@ public class AccountTokenAppService(
         }
 
         await accountTokenRepository.UpdateAsync(accountToken, cancellationToken: cancellationToken);
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenUpdated,
+            OperationTarget.For(id), PermissionConstant.AccountTokens.Update, cancellationToken);
         logger.LogInformation("Updated account: {Name}({Provider}-{AuthMethod})", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
         return await GetAsync(id, cancellationToken);
     }
@@ -615,6 +624,8 @@ public class AccountTokenAppService(
 
         logger.LogInformation("Deleting account: {Name}({Provider}-{AuthMethod})", account.Name, account.Provider, account.AuthMethod);
         await accountTokenRepository.DeleteAsync(account, cancellationToken: cancellationToken);
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenDeleted,
+            OperationTarget.For(id), PermissionConstant.AccountTokens.Delete, cancellationToken);
         logger.LogInformation("Deleted account: {Name}({Provider}-{AuthMethod})", account.Name, account.Provider, account.AuthMethod);
     }
 
@@ -627,6 +638,8 @@ public class AccountTokenAppService(
         account.Enable();
         await accountTokenRepository.UpdateAsync(account, cancellationToken: cancellationToken);
 
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenEnabled,
+            OperationTarget.For(id), PermissionConstant.AccountTokens.Update, cancellationToken);
         logger.LogInformation("Enabled account: {Name}({Provider}-{AuthMethod})", account.Name, account.Provider, account.AuthMethod);
     }
 
@@ -639,6 +652,8 @@ public class AccountTokenAppService(
         account.Disable();
         await accountTokenRepository.UpdateAsync(account, cancellationToken: cancellationToken);
 
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenDisabled,
+            OperationTarget.For(id), PermissionConstant.AccountTokens.Update, cancellationToken);
         logger.LogInformation("Disabled account: {Name}({Provider}-{AuthMethod})", account.Name, account.Provider, account.AuthMethod);
     }
 
@@ -651,6 +666,8 @@ public class AccountTokenAppService(
         await accountRateLimitDomainService.ClearAsync(account, cancellationToken);
         await accountTokenDomainService.ClearCacheAsync(account.Id, cancellationToken);
         await concurrencyStrategy.ClearAsync(account.Id, cancellationToken);
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenReset,
+            OperationTarget.For(id), PermissionConstant.AccountTokens.Update, cancellationToken);
         logger.LogInformation("Reset account: {Name}({Provider}-{AuthMethod})", account.Name, account.Provider, account.AuthMethod);
     }
 

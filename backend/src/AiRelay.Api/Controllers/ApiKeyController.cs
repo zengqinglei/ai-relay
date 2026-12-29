@@ -1,3 +1,5 @@
+using AiRelay.Application.OperationRecords.Provider;
+using Leistd.OperationRecords.AspNetCore.Attributes;
 using AiRelay.Api.Auth.Authorization;
 using AiRelay.Application.Permissions.Provider;
 using AiRelay.Application.ApiKeys.AppServices;
@@ -54,6 +56,7 @@ public sealed class ApiKeyController(IApiKeyAppService apiKeyAppService) : BaseC
     /// </summary>
     [HttpPost]
     [Authorize(Policy = PermissionConstant.ApiKeys.Create)]
+    [OperationRecordAction(OperationRecordActions.ApiKeyCreated)]
     public async Task<ApiKeyOutputDto> CreateAsync(
         [FromBody] CreateApiKeyInputDto input,
         CancellationToken cancellationToken)
@@ -66,6 +69,7 @@ public sealed class ApiKeyController(IApiKeyAppService apiKeyAppService) : BaseC
     /// </summary>
     [HttpPut("{id}")]
     [Authorize(Policy = PermissionConstant.ApiKeys.Update)]
+    [OperationRecordAction(OperationRecordActions.ApiKeyUpdated, "id")]
     public async Task<ApiKeyOutputDto> UpdateAsync(
         Guid id,
         [FromBody] UpdateApiKeyInputDto input,
@@ -79,6 +83,7 @@ public sealed class ApiKeyController(IApiKeyAppService apiKeyAppService) : BaseC
     /// </summary>
     [HttpDelete("{id}")]
     [Authorize(Policy = PermissionConstant.ApiKeys.Delete)]
+    [OperationRecordAction(OperationRecordActions.ApiKeyDeleted, "id")]
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await apiKeyAppService.DeleteAsync(id, cancellationToken);
@@ -89,6 +94,7 @@ public sealed class ApiKeyController(IApiKeyAppService apiKeyAppService) : BaseC
     /// </summary>
     [HttpPatch("{id}/enable")]
     [Authorize(Policy = PermissionConstant.ApiKeys.Update)]
+    [OperationRecordAction(OperationRecordActions.ApiKeyEnabled, "id")]
     public async Task EnableAsync(
         Guid id,
         [FromBody] EnableApiKeyInputDto input,
@@ -102,6 +108,7 @@ public sealed class ApiKeyController(IApiKeyAppService apiKeyAppService) : BaseC
     /// </summary>
     [HttpPatch("{id}/disable")]
     [Authorize(Policy = PermissionConstant.ApiKeys.Update)]
+    [OperationRecordAction(OperationRecordActions.ApiKeyDisabled, "id")]
     public async Task DisableAsync(Guid id, CancellationToken cancellationToken)
     {
         await apiKeyAppService.DisableAsync(id, cancellationToken);

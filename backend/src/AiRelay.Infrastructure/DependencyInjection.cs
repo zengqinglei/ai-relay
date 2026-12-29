@@ -119,6 +119,7 @@ public static class DependencyInjection
     private static void AddRelayProviders(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<ModelPricingOptions>(configuration.GetSection(ModelPricingOptions.SectionName));
+        services.Configure<UsageCleanupOptions>(configuration.GetSection(UsageCleanupOptions.SectionName));
         services.Configure<UsageLoggingOptions>(configuration.GetSection(UsageLoggingOptions.SectionName));
         services.Configure<EncryptionOptions>(configuration.GetSection(EncryptionOptions.SectionName));
         services.Configure<ProviderOAuthOptions>(configuration.GetSection("ProviderOAuth"));

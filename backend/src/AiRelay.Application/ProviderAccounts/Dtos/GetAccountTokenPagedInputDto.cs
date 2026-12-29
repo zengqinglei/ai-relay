@@ -38,5 +38,5 @@ public record GetAccountTokenPagedInputDto : PageRequest
     /// 所属分组过滤（逗号分隔的 Guid 列表）
     /// </summary>
     [Display(Name = "Provider group")]
-    public string? ProviderGroupIds { get; init; }
+    public string[] ProviderGroupIds { get; init; } = [];
 }

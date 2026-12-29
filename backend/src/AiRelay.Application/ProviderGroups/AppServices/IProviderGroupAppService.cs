@@ -9,7 +9,6 @@ namespace AiRelay.Application.ProviderGroups.AppServices;
 /// </summary>
 public interface IProviderGroupAppService : IAppService
 {
-    #region 分组管理
 
     Task<ProviderGroupOutputDto> CreateAsync(CreateProviderGroupInputDto input, CancellationToken cancellationToken = default);
 
@@ -23,5 +22,4 @@ public interface IProviderGroupAppService : IAppService
 
     Task<List<ProviderGroupOutputDto>> GetVisibleListAsync(CancellationToken cancellationToken = default);
 
-    #endregion
 }

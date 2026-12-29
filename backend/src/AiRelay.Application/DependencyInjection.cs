@@ -44,6 +44,8 @@ using AiRelay.Application.ProviderAccounts.AppServices;
 using AiRelay.Application.ProviderAccounts.EventHandlers;
 using AiRelay.Application.UsageRecords.AppServices;
 using AiRelay.Application.ProviderGroups.AppServices;
+using AiRelay.Application.ProviderAccounts.BackgroundJobs;
+using AiRelay.Application.UsageRecords.BackgroundJobs;
 using AiRelay.Application.UsageRecords.Queue;
 using AiRelay.Application.UsageRecords.Workers;
 using AiRelay.Domain.ProviderAccounts.Events;
@@ -139,6 +141,10 @@ public static class DependencyInjection
         services.TryAddTransient<AutoModelResolver>();
         services.TryAddTransient<AccountFingerprintAppService>();
         services.TryAddTransient<IAccountQuotaAppService, AccountQuotaAppService>();
+        services.AddRecurringJob<AccountQuotaRefreshJob>("relay.accounts.quota",
+            RecurringJobSchedule.Every(TimeSpan.FromMinutes(5)), RecurringJobScope.Cluster);
+        services.AddRecurringJob<UsageCleanupJob>("relay.usage.cleanup",
+            RecurringJobSchedule.DailyAt(new TimeOnly(3, 30)), RecurringJobScope.Cluster);
         services.TryAddTransient<IUsageLifecycleAppService, UsageLifecycleAppService>();
         services.TryAddEnumerable(ServiceDescriptor.Transient<IEventHandler<AccountDisabledEvent>, AccountDisabledEventHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Transient<IEventHandler<AccountCircuitBrokenEvent>, AccountCircuitBrokenEventHandler>());

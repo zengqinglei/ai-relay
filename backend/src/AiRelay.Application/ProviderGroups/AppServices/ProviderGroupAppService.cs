@@ -1,3 +1,7 @@
+using AiRelay.Application.OperationRecords.Provider;
+using AiRelay.Application.Permissions.Provider;
+using Leistd.OperationRecords.Models;
+using Leistd.OperationRecords.Recording;
 using Leistd.Data.Querying;
 using AiRelay.Application.Shared.Paging;
 using AiRelay.Application.ProviderGroups.Dtos;
@@ -22,6 +26,7 @@ namespace AiRelay.Application.ProviderGroups.AppServices;
 /// 提供商分组应用服务实现
 /// </summary>
 public class ProviderGroupAppService(
+    IOperationRecorder operationRecorder,
     IProviderGroupRepository providerGroupRepository,
     IRepository<ProviderGroupAccountRelation, Guid> relationRepository,
     IRepository<User, Guid> userRepository,
@@ -44,6 +49,8 @@ public class ProviderGroupAppService(
             input.RateMultiplier,
             cancellationToken);
 
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.ProviderGroupCreated,
+            OperationTarget.For(group.Id), PermissionConstant.ProviderGroups.Create, cancellationToken);
         logger.LogInformation("Created group (ID: {Id})", group.Id);
         return await MapToOutputDtoAsync(group, cancellationToken);
     }
@@ -68,6 +75,8 @@ public class ProviderGroupAppService(
             input.RateMultiplier,
             cancellationToken);
 
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.ProviderGroupUpdated,
+            OperationTarget.For(id), PermissionConstant.ProviderGroups.Update, cancellationToken);
         logger.LogInformation("Updated group (ID: {Id})", id);
         return await MapToOutputDtoAsync(group, cancellationToken);
     }
@@ -83,6 +92,8 @@ public class ProviderGroupAppService(
         }
 
         await providerGroupDomainService.DeleteGroupAsync(id, cancellationToken);
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.ProviderGroupDeleted,
+            OperationTarget.For(id), PermissionConstant.ProviderGroups.Delete, cancellationToken);
         logger.LogInformation("Deleted group (ID: {Id})", id);
     }
 

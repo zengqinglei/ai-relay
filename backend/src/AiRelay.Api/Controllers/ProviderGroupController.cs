@@ -1,3 +1,5 @@
+using AiRelay.Application.OperationRecords.Provider;
+using Leistd.OperationRecords.AspNetCore.Attributes;
 using AiRelay.Api.Auth.Authorization;
 using AiRelay.Application.Permissions.Provider;
 using AiRelay.Application.ProviderGroups.AppServices;
@@ -51,6 +53,7 @@ public sealed class ProviderGroupController(IProviderGroupAppService providerGro
     /// </summary>
     [HttpPost]
     [Authorize(Policy = PermissionConstant.ProviderGroups.Create)]
+    [OperationRecordAction(OperationRecordActions.ProviderGroupCreated)]
     public async Task<ProviderGroupOutputDto> CreateAsync(
         [FromBody] CreateProviderGroupInputDto input,
         CancellationToken cancellationToken)
@@ -63,6 +66,7 @@ public sealed class ProviderGroupController(IProviderGroupAppService providerGro
     /// </summary>
     [HttpPut("{id}")]
     [Authorize(Policy = PermissionConstant.ProviderGroups.Update)]
+    [OperationRecordAction(OperationRecordActions.ProviderGroupUpdated, "id")]
     public async Task<ProviderGroupOutputDto> UpdateAsync(
         Guid id,
         [FromBody] UpdateProviderGroupInputDto input,
@@ -76,6 +80,7 @@ public sealed class ProviderGroupController(IProviderGroupAppService providerGro
     /// </summary>
     [HttpDelete("{id}")]
     [Authorize(Policy = PermissionConstant.ProviderGroups.Delete)]
+    [OperationRecordAction(OperationRecordActions.ProviderGroupDeleted, "id")]
     public async Task DeleteAsync(
         Guid id,
         CancellationToken cancellationToken)

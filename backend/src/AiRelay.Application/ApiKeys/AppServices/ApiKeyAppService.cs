@@ -1,3 +1,7 @@
+using AiRelay.Application.OperationRecords.Provider;
+using AiRelay.Application.Permissions.Provider;
+using Leistd.OperationRecords.Models;
+using Leistd.OperationRecords.Recording;
 using AiRelay.Application.Shared;
 using AiRelay.Application.ApiKeys.Dtos;
 using AiRelay.Application.ApiKeys.Options;
@@ -22,6 +26,7 @@ using Microsoft.Extensions.Options;
 namespace AiRelay.Application.ApiKeys.AppServices;
 
 public class ApiKeyAppService(
+    IOperationRecorder operationRecorder,
     ApiKeyDomainService apiKeyDomainService,
     IApiKeyRepository apiKeyRepository,
     IProviderGroupRepository providerGroupRepository,
@@ -58,6 +63,7 @@ public class ApiKeyAppService(
         result.Secret = DecryptSecret(apiKey.EncryptedSecret);
         await FillOwnerInfoAsync([result], cancellationToken);
 
+        await RecordAsync(OperationRecordActions.ApiKeyCreated, apiKey.Id, PermissionConstant.ApiKeys.Create, cancellationToken);
         logger.LogInformation("Created API key (ID: {Id})", apiKey.Id);
         return result;
     }
@@ -78,6 +84,7 @@ public class ApiKeyAppService(
             bindings!,
             cancellationToken);
 
+        await RecordAsync(OperationRecordActions.ApiKeyUpdated, id, PermissionConstant.ApiKeys.Update, cancellationToken);
         logger.LogInformation("Updated API key (ID: {Id})", id);
         return await GetAsync(id, cancellationToken);
     }
@@ -88,6 +95,7 @@ public class ApiKeyAppService(
 
         RequireAccessibleApiKey(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id);
         await apiKeyDomainService.DeleteAsync(id, cancellationToken);
+        await RecordAsync(OperationRecordActions.ApiKeyDeleted, id, PermissionConstant.ApiKeys.Delete, cancellationToken);
         logger.LogInformation("Deleted API key (ID: {Id})", id);
     }
 
@@ -97,6 +105,7 @@ public class ApiKeyAppService(
 
         RequireAccessibleApiKey(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id);
         await apiKeyDomainService.EnableAsync(id, newExpiresAt, cancellationToken);
+        await RecordAsync(OperationRecordActions.ApiKeyEnabled, id, PermissionConstant.ApiKeys.Update, cancellationToken);
         logger.LogInformation("Enabled API key (ID: {Id})", id);
     }
 
@@ -106,6 +115,7 @@ public class ApiKeyAppService(
 
         RequireAccessibleApiKey(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id);
         await apiKeyDomainService.DisableAsync(id, cancellationToken);
+        await RecordAsync(OperationRecordActions.ApiKeyDisabled, id, PermissionConstant.ApiKeys.Update, cancellationToken);
         logger.LogInformation("Disabled API key (ID: {Id})", id);
     }
 
@@ -137,10 +147,6 @@ public class ApiKeyAppService(
         }
 
         var results = objectMapper.Map<List<ApiKey>, List<ApiKeyOutputDto>>(apiKeys);
-        for (var i = 0; i < apiKeys.Count; i++)
-        {
-            results[i].Secret = DecryptSecret(apiKeys[i].EncryptedSecret);
-        }
 
         await FillOwnerInfoAsync(results, cancellationToken);
         return new PagedResult<ApiKeyOutputDto>(totalCount, results);
@@ -208,7 +214,7 @@ public class ApiKeyAppService(
             throw new BusinessException(RelayErrorCodes.InvalidRequest, "Default provider group not found");
         }
 
-        return await apiKeyDomainService.CreateWithKeyAsync(
+        var created = await apiKeyDomainService.CreateWithKeyAsync(
             userId,
             defaultApiKeyName,
             "Default API key",
@@ -216,6 +222,9 @@ public class ApiKeyAppService(
             null,
             [(1, defaultGroup.Id)],
             cancellationToken);
+        await operationRecorder.RecordSucceededAsync(OperationRecordActions.ApiKeyCreated,
+            OperationTarget.For(created.Id), OperationRecordAuthorizations.AuthenticatedSelf, cancellationToken);
+        return created;
     }
 
     private static IReadOnlyList<DefaultProviderModelEndpointOutputDto> BuildDefaultProviderModelEndpoints(
@@ -245,6 +254,12 @@ public class ApiKeyAppService(
             logger.LogError(ex, "Failed to decrypt API key");
             return "***DECRYPT_ERROR***";
         }
+    }
+
+    private async Task RecordAsync(string action, Guid id, string permission, CancellationToken cancellationToken)
+    {
+        await operationRecorder.RecordSucceededAsync(action, OperationTarget.For(id),
+            scope.IsPlatform ? permission : OperationRecordAuthorizations.AuthenticatedSelf, cancellationToken);
     }
 
     private ApiKey RequireAccessibleApiKey(ApiKey? apiKey, Guid id)

@@ -9,6 +9,21 @@ namespace AiRelay.Application.OperationRecords.Provider;
 /// </remarks>
 public static class OperationRecordActions
 {
+    public const string AccountTokenCreated = "account-token.created";
+    public const string AccountTokenUpdated = "account-token.updated";
+    public const string AccountTokenDeleted = "account-token.deleted";
+    public const string AccountTokenEnabled = "account-token.enabled";
+    public const string AccountTokenDisabled = "account-token.disabled";
+    public const string AccountTokenReset = "account-token.reset";
+    public const string ApiKeyCreated = "api-key.created";
+    public const string ApiKeyUpdated = "api-key.updated";
+    public const string ApiKeyDeleted = "api-key.deleted";
+    public const string ApiKeyEnabled = "api-key.enabled";
+    public const string ApiKeyDisabled = "api-key.disabled";
+    public const string ProviderGroupCreated = "provider-group.created";
+    public const string ProviderGroupUpdated = "provider-group.updated";
+    public const string ProviderGroupDeleted = "provider-group.deleted";
+
     /// <summary>创建用户。</summary>
     public const string UserCreated = "user.created";
 

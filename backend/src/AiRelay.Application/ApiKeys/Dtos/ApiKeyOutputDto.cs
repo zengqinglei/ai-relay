@@ -38,7 +38,8 @@ public record ApiKeyOutputDto
     /// <summary>
     /// 密钥（⚠️ 创建时返回明文，查询时显式解密返回）
     /// </summary>
-    public required string Secret { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Secret { get; set; }
 
     /// <summary>
     /// 是否启用

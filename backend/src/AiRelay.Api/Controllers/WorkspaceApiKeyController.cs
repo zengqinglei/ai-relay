@@ -1,3 +1,5 @@
+using AiRelay.Application.OperationRecords.Provider;
+using Leistd.OperationRecords.AspNetCore.Attributes;
 using AiRelay.Api.Auth.Authorization;
 using AiRelay.Application.ApiKeys.AppServices;
 using AiRelay.Application.ApiKeys.Dtos;
@@ -29,22 +31,27 @@ public sealed class WorkspaceApiKeyController(IApiKeyAppService keys, IApiKeyMet
         => metrics.GetMetricsAsync(cancellationToken);
 
     [HttpPost]
+    [OperationRecordAction(OperationRecordActions.ApiKeyCreated)]
     public Task<ApiKeyOutputDto> CreateAsync([FromBody] CreateApiKeyInputDto input, CancellationToken cancellationToken)
         => keys.CreateAsync(input, cancellationToken);
 
     [HttpPut("{id}")]
+    [OperationRecordAction(OperationRecordActions.ApiKeyUpdated, "id")]
     public Task<ApiKeyOutputDto> UpdateAsync(Guid id, [FromBody] UpdateApiKeyInputDto input, CancellationToken cancellationToken)
         => keys.UpdateAsync(id, input, cancellationToken);
 
     [HttpDelete("{id}")]
+    [OperationRecordAction(OperationRecordActions.ApiKeyDeleted, "id")]
     public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
         => keys.DeleteAsync(id, cancellationToken);
 
     [HttpPatch("{id}/enable")]
+    [OperationRecordAction(OperationRecordActions.ApiKeyEnabled, "id")]
     public Task EnableAsync(Guid id, [FromBody] EnableApiKeyInputDto input, CancellationToken cancellationToken)
         => keys.EnableAsync(id, input.ExpiresAt, cancellationToken);
 
     [HttpPatch("{id}/disable")]
+    [OperationRecordAction(OperationRecordActions.ApiKeyDisabled, "id")]
     public Task DisableAsync(Guid id, CancellationToken cancellationToken)
         => keys.DisableAsync(id, cancellationToken);
 }

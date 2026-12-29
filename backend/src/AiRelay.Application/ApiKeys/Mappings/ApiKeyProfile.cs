@@ -10,7 +10,7 @@ public class ApiKeyProfile : IRegister
     public void Register(TypeAdapterConfig config)
     {
         config.NewConfig<ApiKey, ApiKeyOutputDto>()
-            .Map(dest => dest.Secret, src => "***") // 具体解密已在 ApiKeyAppService 中显式进行
+            .Ignore(dest => dest.Secret) // 具体解密已在 ApiKeyAppService 中显式进行
             .AfterMapping((src, dest) =>
             {
                 dest.UsageToday = src.UsageToday;
