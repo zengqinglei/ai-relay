@@ -1,0 +1,38 @@
+name: Backend tests
+on:
+  push:
+    branches: [feature/2.0-backend]
+    paths: ['backend/**', '.github/workflows/backend-tests.yml']
+permissions:
+  contents: read
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/Directory.Packages.props', 'backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet restore
+      - run: dotnet build --no-restore
+      - name: Start isolated relay test services
+        run: |
+          docker run -d --name relay-postgres -p 127.0.0.1::5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
+          docker run -d --name relay-redis -p 127.0.0.1::6379 redis:7-alpine
+          echo "AIRELAY_TEST_POSTGRES_PORT=$(docker port relay-postgres 5432 | cut -d: -f2)" >> "$GITHUB_ENV"
+          echo "AIRELAY_TEST_REDIS_PORT=$(docker port relay-redis 6379 | cut -d: -f2)" >> "$GITHUB_ENV"
+      - run: dotnet test --no-build --logger "console;verbosity=minimal"

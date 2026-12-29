@@ -1,5 +1,4 @@
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Context;
-using Xunit;
 
 namespace AiRelay.IntegrationTests.ProxyContracts;
 

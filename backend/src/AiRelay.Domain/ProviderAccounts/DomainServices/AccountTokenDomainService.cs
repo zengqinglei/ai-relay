@@ -2,7 +2,6 @@ using AiRelay.Domain.ProviderAccounts.Entities;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient;
 using AiRelay.Domain.Shared.ExternalServices.ModelProvider;
-using AiRelay.Domain.Shared.ExternalServices.ModelProvider.Dto;
 using AiRelay.Domain.Shared.OAuth.Authorize;
 using Leistd.Ddd.Domain.Repositories;
 using Leistd.ExceptionHandling;

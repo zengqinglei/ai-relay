@@ -5,7 +5,6 @@ using AiRelay.Domain.UsageRecords.DomainServices;
 using AiRelay.Domain.UsageRecords.Entities;
 using AiRelay.Domain.UsageRecords.Repositories;
 using Leistd.Ddd.Application.AppServices;
-using Leistd.Ddd.Domain.Repositories;
 using Leistd.Data.Querying;
 using Microsoft.Extensions.Logging;
 

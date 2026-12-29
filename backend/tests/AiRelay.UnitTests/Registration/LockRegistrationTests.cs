@@ -6,7 +6,6 @@ using Leistd.Lock.Redis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
-using Xunit;
 
 namespace AiRelay.UnitTests.Registration;
 

@@ -1,5 +1,4 @@
 using AiRelay.Domain.Shared.Utilities;
-using Xunit;
 
 namespace AiRelay.UnitTests.Domain.UsageRecords;
 

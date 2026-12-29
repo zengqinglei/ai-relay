@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.UsageRecords.Entities;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
 
 namespace AiRelay.IntegrationTests.ProxyContracts;
 

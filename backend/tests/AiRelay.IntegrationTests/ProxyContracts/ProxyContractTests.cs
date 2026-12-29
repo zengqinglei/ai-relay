@@ -1,5 +1,3 @@
-using Xunit;
-
 namespace AiRelay.IntegrationTests.ProxyContracts;
 
 [Collection("Proxy HTTP")]

@@ -1,6 +1,5 @@
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Dto;
 using AiRelay.Infrastructure.Shared.ExternalServices.ModelClient.Processor.OpenAi;
-using Xunit;
 
 namespace AiRelay.UnitTests.Application.ModelRoutes;
 

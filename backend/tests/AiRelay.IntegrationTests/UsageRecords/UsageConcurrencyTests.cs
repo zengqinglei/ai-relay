@@ -32,7 +32,6 @@ using Leistd.Security.Users;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace AiRelay.IntegrationTests.UsageRecords;
 

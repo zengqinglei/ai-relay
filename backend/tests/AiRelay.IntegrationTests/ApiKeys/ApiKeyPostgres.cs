@@ -6,7 +6,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Microsoft.Extensions.Options;
-using Xunit;
 
 namespace AiRelay.IntegrationTests.ApiKeys;
 

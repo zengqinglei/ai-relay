@@ -2,7 +2,6 @@ using AiRelay.Domain.ApiKeys.Entities;
 using AiRelay.Domain.ProviderAccounts.Entities;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.Utilities;
-using Xunit;
 
 namespace AiRelay.UnitTests.Domain.UsageRecords;
 

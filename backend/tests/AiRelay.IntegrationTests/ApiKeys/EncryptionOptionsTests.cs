@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using AiRelay.Domain.Shared.Security.Aes.Options;
-using Xunit;
 
 namespace AiRelay.IntegrationTests.ApiKeys;
 

@@ -1,7 +1,6 @@
 using System.Text.Json;
 using AiRelay.Application.ModelRoutes.Dtos;
 using AiRelay.Domain.Shared.Json;
-using Xunit;
 
 namespace AiRelay.UnitTests.Application.ModelRoutes;
 

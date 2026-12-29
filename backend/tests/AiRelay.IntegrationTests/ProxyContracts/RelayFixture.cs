@@ -17,8 +17,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using AiRelay.IntegrationTests.Fixtures;
-using Xunit;
 
 namespace AiRelay.IntegrationTests.ProxyContracts;
 

@@ -1,7 +1,6 @@
 using AiRelay.Application.ModelRoutes;
 using Leistd.ExceptionHandling;
 using AiRelay.Domain.Shared.Errors;
-using Xunit;
 
 namespace AiRelay.UnitTests.Application.ModelRoutes;
 

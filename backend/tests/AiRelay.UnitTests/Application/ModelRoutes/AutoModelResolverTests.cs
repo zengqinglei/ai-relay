@@ -2,11 +2,9 @@ using AiRelay.Application.ApiKeys.Options;
 using AiRelay.Application.ModelRoutes;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Context;
 using Leistd.ExceptionHandling;
-using AiRelay.Domain.Shared.Errors;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
-using Xunit;
 
 namespace AiRelay.UnitTests.Application.ModelRoutes;
 
