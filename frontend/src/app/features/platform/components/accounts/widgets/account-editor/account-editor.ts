@@ -61,7 +61,7 @@ export class AccountEditor implements OnInit {
   private readonly submitForm = injectFormSubmission();
   private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
   protected readonly demo = !!inject(PREVIEW_ACCOUNT, { optional: true });
-  private readonly enumNames=translateObjectSignal<Record<string,string>>('relay.labels');
+  private readonly enumNames=translateObjectSignal('relay.labels');
  protected readonly display=(value:string)=>this.enumNames()[value]??'';
  protected readonly providers = providers;
   protected readonly methods = authMethods;

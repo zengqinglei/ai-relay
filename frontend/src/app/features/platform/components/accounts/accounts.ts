@@ -108,7 +108,7 @@ import { AccountEditor } from './widgets/account-editor/account-editor';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Accounts {
-  protected readonly enumNames=translateObjectSignal<Record<string,string>>('relay.labels');
+  protected readonly enumNames=translateObjectSignal('relay.labels');
  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(AccountTokenService);

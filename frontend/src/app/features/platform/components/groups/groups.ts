@@ -41,7 +41,7 @@ import {UserManagementService} from '../../services/user-management-service';
 @Component({selector:'app-groups',imports:[PageHeader,RelayTable,TranslocoDirective,NgIcon,HlmBadge,HlmButton,HlmInput,...HlmTooltipImports,ListFilterReset,StatusSegmentFilter,ColumnValue,ToolbarFit,AppDate,AppNumber,FacetedFilter,...HlmDropdownMenuImports,GroupEditor],providers:[provideIcons({lucideLayers,lucideRefreshCw,lucideEye,lucidePlus,lucideEllipsis,lucidePencil})],templateUrl:'./groups.html',changeDetection:ChangeDetectionStrategy.OnPush})
 export class Groups{
  private readonly service=inject(ProviderGroupService);
- protected readonly enumNames=translateObjectSignal<Record<string,string>>('relay.labels');
+ protected readonly enumNames=translateObjectSignal('relay.labels');
  private readonly route=inject(ActivatedRoute);
  private readonly layout=inject(LayoutService);
  protected readonly mine=this.route.snapshot.data['mine']===true;

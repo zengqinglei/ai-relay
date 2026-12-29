@@ -33,7 +33,7 @@
 </hlm-select-trigger>
 <hlm-select-content *hlmSelectPortal><hlm-select-group>
 @for(option of groups();track option.id){<hlm-select-item [value]="option.id">{{option.name}}</hlm-select-item>}
-</hlm-select-group></hlm-select-content></hlm-select-multiple>@for(error of fields.groups().errors();track error.kind){<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error></hlm-field>
+</hlm-select-group></hlm-select-content></hlm-select-multiple>@for(error of fields.groups().errors();track error.kind){<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}</hlm-field>
 @for(group of draft().groups;track group){<div class="flex items-center justify-between text-sm"><span>{{labelOf(group)}}</span><span class="text-muted-foreground">{{t('subscriptions.priority')}} {{ $index + 1 }}</span></div>}
 </div>
 <hlm-dialog-footer><button type="button" hlmBtn variant="outline" [disabled]="guard.busy()" (click)="guard.requestClose()">{{t('common.cancel')}}</button>

@@ -38,7 +38,7 @@ import {ProviderGroupService} from '../../services/relay-service';
 @Component({selector:'app-usage',imports:[PageHeader,RelayTable,TranslocoDirective,NgIcon,HlmBadge,HlmButton,HlmInput,...HlmTooltipImports,ListFilterReset,StatusSegmentFilter,ColumnValue,ToolbarFit,AppDate,AppNumber,FacetedFilter,...HlmSheetImports,HlmDateRangePicker,HlmDateRangeInput],providers:[provideIcons({lucideChartColumn,lucideRefreshCw,lucideEye})],templateUrl:'./usage.html',changeDetection:ChangeDetectionStrategy.OnPush})
 export class UsageRecords{
  private readonly service=inject(UsageRecordService);
- protected readonly enumNames=translateObjectSignal<Record<string,string>>('relay.labels');
+ protected readonly enumNames=translateObjectSignal('relay.labels');
  private readonly route=inject(ActivatedRoute);
  private readonly layout=inject(LayoutService);
  protected readonly mine=this.route.snapshot.data['mine']===true;
