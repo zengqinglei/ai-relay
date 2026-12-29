@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Net;
 using System.Net.Http.Json;
@@ -190,7 +192,9 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
         await using var scope = Factory.Services.CreateAsyncScope();
         var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
         var account = await db.AccountTokens.SingleAsync(x => x.Id == id);
-        Assert.True(string.Equals(account.AccessToken, credential, StringComparison.Ordinal));
+        Assert.NotNull(account.AccessToken);
+        Assert.True(CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(account.AccessToken), Encoding.UTF8.GetBytes(credential)));
     }
 
     [Fact]
