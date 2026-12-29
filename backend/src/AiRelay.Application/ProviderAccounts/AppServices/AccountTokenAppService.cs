@@ -58,6 +58,14 @@ public class AccountTokenAppService(
 {
     public async Task<OAuthUrlOutputDto> GetOAuthUrlAsync(GetAuthUrlInputDto input, CancellationToken cancellationToken = default)
     {
+        var scope = await AuthorizationScopeAsync(input.Provider, input.AccountId, cancellationToken);
+        if (input.AccountId is { } id)
+        {
+            var account = await accountTokenRepository.GetByIdAsync(id, cancellationToken);
+            if (account == null || account.Provider != input.Provider || account.AuthMethod != AuthMethod.OAuth)
+                throw InvalidOAuthSession();
+        }
+
         // 1. 获取 OAuth Provider
         var provider = serviceProvider.GetKeyedService<IOAuthProvider>(input.Provider);
         if (provider == null)
@@ -71,7 +79,7 @@ public class AccountTokenAppService(
         };
 
         // 3. 存储会话 (关联 Verifier)
-        var sessionId = await oauthSessionManager.CreateSessionAsync(session, cancellationToken);
+        var sessionId = await oauthSessionManager.CreateSessionAsync(scope, session, cancellationToken);
 
         // 4. 生成 Code Challenge
         var codeChallenge = GenerateCodeChallenge(session.CodeVerifier);
@@ -440,9 +448,9 @@ public class AccountTokenAppService(
         if (input.AuthMethod == AuthMethod.OAuth)
         {
             // 1. 获取 Session
-            var session = await oauthSessionManager.GetAndRemoveSessionAsync(input.SessionId!, cancellationToken);
-            if (session == null)
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "OAuth session invalid or expired");
+            var scope = await AuthorizationScopeAsync(input.Provider, null, cancellationToken);
+            var session = await oauthSessionManager.GetAndRemoveSessionAsync(scope, input.SessionId!, cancellationToken)
+                ?? throw InvalidOAuthSession();
 
             // 2. 获取对应的 OAuth Provider
             var provider = serviceProvider.GetKeyedService<IOAuthProvider>(input.Provider);
@@ -517,20 +525,20 @@ public class AccountTokenAppService(
         UpdateAccountTokenInputDto input,
         CancellationToken cancellationToken = default)
     {
-        var accountToken = await accountTokenRepository.GetByIdAsync(id, cancellationToken)
-            ?? throw new BusinessException(RelayErrorCodes.NotFound, $"Account not found: {id}");
-
-        logger.LogInformation("Updating account: {Name}({Provider}-{AuthMethod})", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
-
-        bool hasOAuthReauthorizeInput =
+        var hasOAuthReauthorizeInput =
             !string.IsNullOrWhiteSpace(input.AuthCode) ||
             !string.IsNullOrWhiteSpace(input.SessionId);
+        var accountToken = await accountTokenRepository.GetByIdAsync(id, cancellationToken)
+            ?? throw (hasOAuthReauthorizeInput ? InvalidOAuthSession()
+                : new BusinessException(RelayErrorCodes.NotFound, $"Account not found: {id}"));
+
+        logger.LogInformation("Updating account: {Name}({Provider}-{AuthMethod})", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
 
         if (hasOAuthReauthorizeInput)
         {
             if (accountToken.AuthMethod != AuthMethod.OAuth)
             {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "Authorization codes require an OAuth account");
+                throw InvalidOAuthSession();
             }
 
             if (string.IsNullOrWhiteSpace(input.AuthCode) || string.IsNullOrWhiteSpace(input.SessionId))
@@ -557,11 +565,9 @@ public class AccountTokenAppService(
 
         if (hasOAuthReauthorizeInput)
         {
-            var session = await oauthSessionManager.GetAndRemoveSessionAsync(input.SessionId!, cancellationToken);
-            if (session == null)
-            {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "OAuth session invalid or expired");
-            }
+            var scope = await AuthorizationScopeAsync(accountToken.Provider, id, cancellationToken);
+            var session = await oauthSessionManager.GetAndRemoveSessionAsync(scope, input.SessionId!, cancellationToken)
+                ?? throw InvalidOAuthSession();
 
             var provider = serviceProvider.GetKeyedService<IOAuthProvider>(accountToken.Provider);
             if (provider == null)
@@ -688,6 +694,17 @@ public class AccountTokenAppService(
             OperationTarget.For(id), PermissionConstant.AccountTokens.Update, cancellationToken);
         logger.LogInformation("Reset account: {Name}({Provider}-{AuthMethod})", account.Name, account.Provider, account.AuthMethod);
     }
+
+    private async Task<OAuthSessionScope> AuthorizationScopeAsync(Provider provider, Guid? accountId, CancellationToken ct)
+    {
+        var permission = accountId == null ? PermissionConstant.AccountTokens.Create : PermissionConstant.AccountTokens.Update;
+        if (currentUser.Id is not { } userId || !await permissionChecker.IsGrantedAsync(permission, ct))
+            throw new BusinessException(RelayErrorCodes.Forbidden, "Account authorization is not permitted.");
+        return new OAuthSessionScope(userId, provider, accountId);
+    }
+
+    private static BusinessException InvalidOAuthSession() =>
+        new(RelayErrorCodes.InvalidRequest, "OAuth session invalid or expired");
 
     private async Task<HashSet<Guid>?> VisibleGroupIdsAsync(CancellationToken cancellationToken)
     {

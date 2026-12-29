@@ -1,42 +1,46 @@
-using AiRelay.Domain.Shared.OAuth.Authorize;
-using Microsoft.Extensions.Caching.Distributed;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using AiRelay.Domain.Shared.OAuth.Authorize;
+using Leistd.Lock.Abstractions;
+using Leistd.Timing;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace AiRelay.Infrastructure.Shared.OAuth.Authorize;
 
-/// <summary>
-/// OAuth 会话管理器实现 (基于 Redis/Memory)
-/// </summary>
-public class OAuthSessionManager(IDistributedCache cache) : IOAuthSessionManager
+/// <summary>沿用模板通行密钥的领取方式。锁仅覆盖缓存取删，交换令牌前会话已作废。</summary>
+public sealed class OAuthSessionManager(IDistributedCache cache, IDistributedLock distributedLock, IClock clock) : IOAuthSessionManager
 {
-    private const string CacheKeyPrefix = "oauth_session:";
-    private static readonly TimeSpan DefaultExpiration = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
 
-    public async Task<string> CreateSessionAsync(OAuthSession session, CancellationToken cancellationToken = default)
+    public async Task<string> CreateSessionAsync(OAuthSessionScope scope, OAuthSession session, CancellationToken cancellationToken = default)
     {
         var sessionId = Guid.NewGuid().ToString("N");
-        var key = CacheKeyPrefix + sessionId;
-        var value = JsonSerializer.SerializeToUtf8Bytes(session);
-
-        await cache.SetAsync(key, value, new DistributedCacheEntryOptions
-        {
-            AbsoluteExpirationRelativeToNow = DefaultExpiration
-        }, cancellationToken);
-
+        session.CreatedAt = clock.Now;
+        await cache.SetAsync(Key(scope, sessionId), JsonSerializer.SerializeToUtf8Bytes(session),
+            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = Lifetime }, cancellationToken);
         return sessionId;
     }
 
-    public async Task<OAuthSession?> GetAndRemoveSessionAsync(string sessionId, CancellationToken cancellationToken = default)
+    public async Task<OAuthSession?> GetAndRemoveSessionAsync(OAuthSessionScope scope, string sessionId, CancellationToken cancellationToken = default)
     {
-        var key = CacheKeyPrefix + sessionId;
-        var value = await cache.GetAsync(key, cancellationToken);
-
+        if (!Guid.TryParseExact(sessionId, "N", out _))
+            return null;
+        var key = Key(scope, sessionId);
+        await using var held = await distributedLock.LockAsync(key + ":lock", cancellationToken);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, held.LockLost);
+        var value = await cache.GetAsync(key, linked.Token);
         if (value == null)
             return null;
 
-        // 获取后立即移除，确保一次性使用
-        await cache.RemoveAsync(key, cancellationToken);
-
-        return JsonSerializer.Deserialize<OAuthSession>(value);
+        await cache.RemoveAsync(key, linked.Token);
+        linked.Token.ThrowIfCancellationRequested();
+        var session = JsonSerializer.Deserialize<OAuthSession>(value);
+        return session != null && session.CreatedAt + Lifetime > clock.Now ? session : null;
     }
+
+    // 不同发起人、厂商和目标使用独立的键，锁日志中也不出现可用的会话标识。
+    private static string Key(OAuthSessionScope scope, string sessionId) =>
+        $"oauth_session:{scope.UserId:N}:{scope.Provider}:{scope.AccountId?.ToString("N") ?? "new"}:" +
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sessionId)));
 }
