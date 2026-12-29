@@ -24,10 +24,10 @@ jobs:
             -p:TemplateVersion=2.1.0-beta.284 -p:TemplateSourceSha="$(git rev-parse HEAD)"
           dotnet new install "$RUNNER_TEMP/packages/Leistd.Templates.2.1.0-beta.284.nupkg"
           dotnet new fullstack-app -n AiRelay -o "$RUNNER_TEMP/AiRelay" \
-            --ServiceRole Identity --IncludeMultiTenancy false --IncludeEmail true \
-            --IncludeExternalLogin true --IncludeOperationRecords true --IncludeLocalization true \
-            --IncludeRealTime false --IncludeNotifications false --IncludeWebhooks false \
-            --IncludeDistributedEvents false --Ci github
+            --service-role Identity --include-multi-tenancy false --include-email true \
+            --include-external-login true --include-operation-records true --include-localization true \
+            --include-real-time false --include-notifications false --include-webhooks false \
+            --include-distributed-events false --ci github
           tar -C "$RUNNER_TEMP/AiRelay" -czf skeleton.tar.gz .
       - uses: actions/upload-artifact@v7
         with:
