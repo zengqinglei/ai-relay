@@ -18,7 +18,7 @@
 
 - 通过模板的密码验证结果触发透明升级。旧格式只有在验证成功后才切换，未登录用户保留原验证值。
 - 使用 OpenIddict 内置服务目录承载 s2s。外部服务令牌 sub 取原客户端标识，服务器验签后用受保护的授权类型声明区分本地机器主体。通过与用户标识相同的客户端标识验证隔离。
-- 对接方继续使用同一公开地址及 issuer。userinfo 的 GET、POST 均覆盖姓名、用户名、邮箱、邮箱验证状态及角色数组。
+- 原开放应用保留 consentType，授权流程沿用模板的 implicit。对接方继续使用同一公开地址及 issuer。userinfo 的 GET、POST 均覆盖姓名、用户名、邮箱、邮箱验证状态及角色数组。
 
 ## 1.x 数据升级决定记录
 
@@ -26,6 +26,7 @@
 
 - 预演 `--upgrade-v1` 在 PostgreSQL 只读事务核对每张表的数量、列类型、冲突行、管理员和 API Key 来源。用量表读取统计估算，避免停机前扫描大表。输出只含汇总、分类和冲突行标识。
 - 正式执行 `--upgrade-v1 --apply --backup-confirmed` 前停所有写入并备份。对 14 张业务表、6 张身份与 OpenIddict 表、权限表和迁移历史共 22 张表申请 ACCESS EXCLUSIVE NOWAIT，冲突立即退出。锁持有至提交，期间这些表的读写均阻塞。根据 [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html) 用 SET SCHEMA 移动表与索引。主事务不扫描用量详情，耗时主要取决于身份、API Key 和账号数量。
+- 在已有 PostgreSQL 事务内调用 [EF 的显式事务迁移方式](https://learn.microsoft.com/ef/core/what-is-new/ef-core-9.0/breaking-changes#exception-is-thrown-when-applying-migrations-in-an-explicit-transaction)。互斥由升级锁承担。先用两个 IHistoryRepository 建立历史表，再由 EF 逐项迁移。[NpgsqlMigrator](https://github.com/npgsql/efcore.pg/blob/v10.0.0/src/EFCore.PG/Migrations/Internal/NpgsqlMigrator.cs#L93-L96) 会在基类建立历史表之前查询它，缺表会使外部事务失效。管理权限与业务数据均随外层事务提交。
 - 指定新的 Encryption__Key。旧密钥可由 Encryption__PreviousKey 或 ENCRYPTION_KEY 传入。只有一个变量时用作目标密钥。仅在已确认存在旧回退密钥数据时显式提供 Encryption__IncludeFallbackKey=true。按原算法解密并校验每条记录及软删除行，轮换只改两列，随后从数据库重新验证。任何一条失败则整体回滚。
 - 上游账号沿用部署托管的 Encryption__Key，使用 .NET [HKDF](https://learn.microsoft.com/dotnet/api/system.security.cryptography.hkdf) 按用途派生独立密钥，用 [AES-GCM](https://learn.microsoft.com/dotnet/api/system.security.cryptography.aesgcm) 为每次写入生成随机 nonce 并认证字段名。单独的 EF 迁移将两列扩容为 text，保证原最大长度内容也可加密保存。按 [EF Core 模型缓存说明](https://learn.microsoft.com/en-us/ef/core/modeling/dynamic-model) 将配置实例纳入模型缓存键。换密钥时使用 `--rotate-api-keys`，确认备份后追加 `--apply --backup-confirmed`，订阅与账号在一个事务内轮换。两步验证等模板功能继续使用 Data Protection。旧密钥与密钥环均需随备份保管。
 - 升级提交后运行 `--clean-usage-headers --apply --backup-confirmed`。新写入与接口返回始终过滤敏感头。历史详情按主键每批最多 500 条独立提交，仅更新有变化的字段，允许在线重跑。预演省略两个写入开关，报告待处理数量。扫描时间随非空详情数量增长，写入量随受影响行增长，独立于升级停机时间。

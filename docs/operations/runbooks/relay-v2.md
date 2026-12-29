@@ -76,7 +76,7 @@ docker exec -i ai-relay-db pg_restore -U postgres --exit-on-error -d AiRelayRest
 
 ## 以后单独升级 PostgreSQL
 
-先在 PostgreSQL 15 验收 2.0。另选停机窗口，停止写入，使用 [pg_dump 与 pg_restore](https://www.postgresql.org/docs/18/backup-dump.html) 对已验收的库做逻辑迁移。使用新的项目、主机或停用旧容器后的独立 PG18 卷。使用 `docker-compose.pg18.yml` 覆盖文件新建 PG18 空库，保留 PG15 原卷。保持数据库角色名一致，将备份还原到没有预建业务对象的空库，确认应用角色、授权和序列可用，再重启同版 2.0。初始化脚本会预建 airelay schema，可另建空数据库作为还原目标并在连接串中指定。退回时停止 PG18 上的写入，切回 PG15 原库、原密钥与原 2.0 镜像。切回前先处理两边的写入差异。
+先在 PostgreSQL 15 验收 2.0。详细命令见[数据库主版本升级](postgres-redis-major-upgrade.md)。另选停机窗口，停止写入，使用 [pg_dump 与 pg_restore](https://www.postgresql.org/docs/18/backup-dump.html) 对已验收的库做逻辑迁移。使用新的项目、主机或停用旧容器后的独立 PG18 卷。使用 `docker-compose.pg18.yml` 覆盖文件新建 PG18 空库，保留 PG15 原卷。保持数据库角色名一致，将备份还原到没有预建业务对象的空库，确认应用角色、授权和序列可用，再重启同版 2.0。初始化脚本会预建 airelay schema，可另建空数据库作为还原目标并在连接串中指定。退回时停止 PG18 上的写入，切回 PG15 原库、原密钥与原 2.0 镜像。切回前先处理两边的写入差异。
 
 ## 反向代理
 

@@ -178,11 +178,11 @@ OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
 - DbMigrator：`--service-access <文件>` 只读预演（库还没迁移时按空目录加内置 API 计算）；加 `--apply` 依次执行 schema 迁移、对齐内置 API、在一个事务里应用清单（清单提到的旧镜像行在这个事务里接管，被拒绝时原样保留），新密钥打印到标准输出。控制库连接与 API 相同，不要设置 `ConnectionStrings:MigrationTarget`。
 - 内置 API 是 `OAuth:Resource`：DbMigrator 读自己的配置，默认值与 API 的 `appsettings.json` 相同。改过 API 的这个值时，执行清单的 Migrator 必须传同一个值（如 `-e OAuth__Resource=<值>`），否则预演与对齐按默认值计算，引用内置 API 的清单会被拒绝。
 
-主 Compose 用 `db-migrator` 镜像执行（`run` 的参数替换默认的 `--apply`）：
+主 Compose 的 `db-migrator` 服务与 API 共用同一镜像。`run` 的参数会覆盖默认的 `--apply`。
 
 ```bash
-docker compose run --rm -v ./service-access.json:/manifest.json:ro db-migrator --service-access /manifest.json
-docker compose run --rm -v ./service-access.json:/manifest.json:ro db-migrator --service-access /manifest.json --apply
+docker compose -f deploy/docker-compose.yml run --rm -v "$PWD/service-access.json:/manifest.json:ro" db-migrator --service-access /manifest.json
+docker compose -f deploy/docker-compose.yml run --rm -v "$PWD/service-access.json:/manifest.json:ro" db-migrator --service-access /manifest.json --apply
 # 改过 API 的 OAuth:Resource 时，两条命令都加：-e OAuth__Resource=<与 API 相同的值>
 ```
 
