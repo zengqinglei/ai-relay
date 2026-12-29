@@ -4,7 +4,7 @@
 
 - 代理路径只接受 API Key 认证。来源保护仍覆盖会话管理接口。代理响应由厂商协议处理器写出，应用的状态页和静态资源压缩仅作用于各自的路径。
 - 跨请求用量事件按先后顺序写入单读者队列，关闭时等待消费完成。进程崩溃时内存中尚未处理的事件可能丢失。
-- 业务表保留原名称及字段类型，使用业务库的 airelay schema。实体审计、软删除和仓储使用 Leistd 的约定。计费累计使用 PostgreSQL 原子更新，避免覆盖并发修改。
+- 业务表使用业务库的 airelay schema，先原样移动，再将账号的两列凭据扩容为 text。实体审计、软删除和仓储使用 Leistd 的约定。计费累计使用 PostgreSQL 原子更新，避免覆盖并发修改。
 - API Key 查找沿用原密钥与哈希。上游 OAuth 的 Google 客户端机密由部署注入 ProviderOAuth__GeminiSecret 和 ProviderOAuth__AntigravitySecret。上游 HTTPS 连接使用系统信任链，内部签发的证书须配置受信任的 CA。
 
 ## 资源访问与用量
@@ -24,8 +24,15 @@
 
 逐标签核对了 v1.11.0 至 v1.13.2 的 15 个版本。v1.11.0 至 v1.11.2 的终点为 AddOpenIddictOAuthServer，其后各版为 AddUserIsSuperAdmin。DbMigrator 核对完整迁移序列，前者在同一事务补布尔列和 10.0.7 迁移记录。仅在没有有效超级管理员时，按 DefaultAdmin__Username 匹配原用户，匹配不到立即退出。保留旧身份表和成员关系，Admin 角色按宿主权限目录完整授予，其他角色无平台授权。外部提供商名转小写，用户标识与客户端密钥哈希保留。
 
-- 预演 `--upgrade-v1` 在 PostgreSQL 只读事务核对每张表的数量、列类型、冲突行、管理员和 API Key 来源。用临时密钥环检查加密后字段长度，不创建持久密钥。输出只含汇总、分类和冲突行标识。
-- 正式执行 `--upgrade-v1 --apply --backup-confirmed` 前停所有写入并备份。对 14 张业务表、6 张身份与 OpenIddict 表和迁移历史申请 ACCESS EXCLUSIVE NOWAIT，冲突立即退出。锁持有至提交，期间这些表的读写均阻塞。根据 [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html) 用 SET SCHEMA 移动表与索引。主事务不扫描用量详情，耗时主要取决于身份、API Key 和账号数量。
+- 预演 `--upgrade-v1` 在 PostgreSQL 只读事务核对每张表的数量、列类型、冲突行、管理员和 API Key 来源。用量表读取统计估算，避免停机前扫描大表。输出只含汇总、分类和冲突行标识。
+- 正式执行 `--upgrade-v1 --apply --backup-confirmed` 前停所有写入并备份。对 14 张业务表、6 张身份与 OpenIddict 表、权限表和迁移历史共 22 张表申请 ACCESS EXCLUSIVE NOWAIT，冲突立即退出。锁持有至提交，期间这些表的读写均阻塞。根据 [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html) 用 SET SCHEMA 移动表与索引。主事务不扫描用量详情，耗时主要取决于身份、API Key 和账号数量。
 - 指定新的 Encryption__Key。旧密钥可由 Encryption__PreviousKey 或 ENCRYPTION_KEY 传入。只有一个变量时用作目标密钥。仅在已确认存在旧回退密钥数据时显式提供 Encryption__IncludeFallbackKey=true。按原算法解密并校验每条记录及软删除行，轮换只改两列，随后从数据库重新验证。任何一条失败则整体回滚。
-- 上游账号按模板共享 [Data Protection 密钥环](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/implementation/key-management) 和应用名。按 [EF Core 模型缓存说明](https://learn.microsoft.com/en-us/ef/core/modeling/dynamic-model) 将密钥环实例纳入模型缓存键。换密钥时使用 `--rotate-accounts`，确认备份后追加 `--apply --backup-confirmed`。旧密钥必须保留，历史备份和其他受保护数据仍依赖它。
+- 上游账号沿用部署托管的 Encryption__Key，使用 .NET [HKDF](https://learn.microsoft.com/dotnet/api/system.security.cryptography.hkdf) 按用途派生独立密钥，用 [AES-GCM](https://learn.microsoft.com/dotnet/api/system.security.cryptography.aesgcm) 为每次写入生成随机 nonce 并认证字段名。单独的 EF 迁移将两列扩容为 text，保证原最大长度内容也可加密保存。按 [EF Core 模型缓存说明](https://learn.microsoft.com/en-us/ef/core/modeling/dynamic-model) 将配置实例纳入模型缓存键。换密钥时使用 `--rotate-api-keys`，确认备份后追加 `--apply --backup-confirmed`，订阅与账号在一个事务内轮换。两步验证等模板功能继续使用 Data Protection。旧密钥与密钥环均需随备份保管。
 - 升级提交后运行 `--clean-usage-headers --apply --backup-confirmed`。新写入与接口返回始终过滤敏感头。历史详情按主键每批最多 500 条独立提交，仅更新有变化的字段，允许在线重跑。预演省略两个写入开关，报告待处理数量。扫描时间随非空详情数量增长，写入量随受影响行增长，独立于升级停机时间。
+
+## 部署和发版
+
+- 按原 Compose 服务名、PostgreSQL 主版本和数据目录沿用原卷，升级时指定现有的外部卷名。单独覆盖文件给新安装选择 PostgreSQL 18。步骤与配置映射见[安装与停机升级](../operations/runbooks/relay-v2.md)。
+- API 和 DbMigrator 共用非 root 镜像，写入集中在持久卷和临时目录。数据库分别用运行账号与迁移账号。升级后主动重新授权，旧会话、授权及令牌记录保留在原库，旧刷新令牌返回 `invalid_grant`。
+- 发版只允许 main 手动启动。先校验 VERSION 是尚未发布的稳定版本，完整验证和镜像冒烟均成功后才使用已验证的同一镜像发布。分支验证只构建运行器本地镜像。
+

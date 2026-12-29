@@ -42,3 +42,13 @@ jobs:
       - name: Upgrade, rollback and restore 1.13.2
         if: ${{ !cancelled() && steps.fresh.outcome != 'skipped' }}
         run: python3 scripts/relay-smoke.py v1.13.2
+      - name: Preserve the verified image for release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        run: docker save relay-smoke:local | gzip -1 > "$RUNNER_TEMP/relay.tar.gz"
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        with:
+          name: verified-image
+          path: ${{ runner.temp }}/relay.tar.gz
+          retention-days: 1
+          if-no-files-found: error
