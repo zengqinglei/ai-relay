@@ -149,7 +149,7 @@ public class ProviderGroupAppService(
     {
         var providerGroups = await providerGroupRepository.GetVisibleGroupsAsync(currentUser.Id!.Value, cancellationToken);
         var result = objectMapper.Map<List<ProviderGroup>, List<ProviderGroupOutputDto>>(providerGroups);
-        await FillOutputAsync(providerGroups, result, cancellationToken);
+        await FillOutputAsync(providerGroups, result, cancellationToken, includeAssignees: false);
         return result;
     }
 
@@ -163,7 +163,8 @@ public class ProviderGroupAppService(
     private async Task FillOutputAsync(
         IReadOnlyCollection<ProviderGroup> groups,
         IReadOnlyCollection<ProviderGroupOutputDto> outputs,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeAssignees = true)
     {
         if (groups.Count == 0 || outputs.Count == 0)
         {
@@ -171,7 +172,7 @@ public class ProviderGroupAppService(
         }
 
         var summaryByGroupId = await GetGroupSummaryByIdsAsync(groups.Select(g => g.Id).ToList(), cancellationToken);
-        var assignedUserIds = groups
+        var assignedUserIds = !includeAssignees ? [] : groups
             .SelectMany(x => x.AssignedUsers)
             .Select(x => x.UserId)
             .Distinct()
@@ -192,6 +193,13 @@ public class ProviderGroupAppService(
             {
                 output.AccountCount = 0;
                 output.SupportedRouteProfiles = [];
+            }
+
+            if (!includeAssignees)
+            {
+                output.AssignedUserIds.Clear();
+                output.AssignedUsernames.Clear();
+                continue;
             }
 
             output.AssignedUsernames = groups

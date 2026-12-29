@@ -2,6 +2,9 @@ using System.Text.RegularExpressions;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AiRelay.Domain.ProviderAccounts.ValueObjects;
+using AiRelay.Domain.UsageRecords.Entities;
+using AiRelay.Domain.UsageRecords.ValueObjects;
 using AiRelay.Api.Auth.Authorization;
 using AiRelay.Api.Auth.Proxy;
 using AiRelay.Api.Hosting;
@@ -119,6 +122,73 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
             if (response.StatusCode != expected)
                 failures.Add($"{method} {path} returned {response.StatusCode}, expected {expected}");
         }
+    }
+
+    [Fact]
+    public async Task Workspace_reports_count_provider_cache_once_and_hide_other_users_details()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var user = await CreateUserAsync(admin.Client);
+        using var member = await Factory.LoginAsync(user.Username, TestPassword);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        foreach (var provider in new[] { Provider.Claude, Provider.OpenAI, Provider.Gemini })
+        {
+            var id = Guid.NewGuid();
+            var usage = new UsageRecord(id, user.Id, UsageSource.ApiProxy, id.ToString("N"), null,
+                null, "test", true, "POST", "/v1/messages", "sample", null, null, null, null);
+            usage.Complete(1, 1, UsageStatus.Success, null, null, 10, 2, 4, 0, 0, 1, 200);
+            db.UsageRecords.Add(usage);
+            db.UsageRecordAttempts.Add(new UsageRecordAttempt(id, 1, Guid.NewGuid(), "sample", provider,
+                AuthMethod.ApiKey, null, null, 1, "sample", null, null, null, null));
+        }
+        await db.SaveChangesAsync();
+
+        const string root = "/api/v1/workspace";
+        var records = await member.Client.GetFromJsonAsync<JsonElement>($"{root}/usage-records");
+        var items = records.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(new[] { 12, 12, 16 }, items.Select(x => x.GetProperty("totalTokens").GetInt32()).Order().ToArray());
+        var detail = $"{root}/usage-records/{items[0].GetProperty("id").GetGuid()}/detail";
+        using var hidden = await admin.Client.GetAsync(detail);
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        using var visible = await member.Client.GetAsync(detail);
+        visible.EnsureSuccessStatusCode();
+
+        var range = $"?startTime={DateTime.UtcNow.AddHours(-1):O}&endTime={DateTime.UtcNow.AddMinutes(1):O}";
+        var metrics = await member.Client.GetFromJsonAsync<JsonElement>($"{root}/usage/query/metrics{range}");
+        Assert.Equal(40, metrics.GetProperty("totalTokens").GetInt32());
+        foreach (var chart in new[] { "trend", "model-distribution", "top-api-keys" })
+        {
+            using var response = await member.Client.GetAsync($"{root}/usage/query/{chart}{range}");
+            response.EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
+    public async Task Account_updates_keep_blank_credentials_private_and_reusable()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var credential = Guid.NewGuid().ToString("N");
+        const string accounts = "/api/v1/account-tokens";
+        using var created = await admin.Client.PostAsJsonAsync(accounts, new
+        {
+            name = Guid.NewGuid().ToString("N"),
+            provider = "OpenAICompatible",
+            authMethod = "ApiKey",
+            baseUrl = "https://example.com",
+            credential
+        });
+        created.EnsureSuccessStatusCode();
+        var dto = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = dto.GetProperty("id").GetGuid();
+        Assert.False(dto.ToString().Contains(credential, StringComparison.Ordinal));
+        using var updated = await admin.Client.PutAsJsonAsync($"{accounts}/{id}", new { credential = "", description = "changed" });
+        updated.EnsureSuccessStatusCode();
+        Assert.False((await updated.Content.ReadAsStringAsync()).Contains(credential, StringComparison.Ordinal));
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        var account = await db.AccountTokens.SingleAsync(x => x.Id == id);
+        Assert.True(string.Equals(account.AccessToken, credential, StringComparison.Ordinal));
     }
 
     // 仅比较行版本，无需读取列值。被拒操作会留下审计记录，认证也会更新会话最后活动时间。
