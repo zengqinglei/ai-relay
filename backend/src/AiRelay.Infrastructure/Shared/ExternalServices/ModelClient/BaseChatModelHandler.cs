@@ -137,7 +137,7 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
         {
             // 网络传输层异常（SSL 握手失败、DNS 失败、连接重置等）→ 转译为 502，触发中间件重试/切号
             var errorMsg = $"Transport error ({ex.GetType().Name}): {ex.Message}";
-            Logger.LogWarning(ex, errorMsg);
+            Logger.LogWarning("Upstream transport error {ErrorType}", ex.GetType().Name);
             return new ProxyResponse(false, 502, [], errorMsg, null);
         }
 

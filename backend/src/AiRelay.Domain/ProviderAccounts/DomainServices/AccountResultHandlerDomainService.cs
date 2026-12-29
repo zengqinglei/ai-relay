@@ -67,14 +67,14 @@ public class AccountResultHandlerDomainService(
                     : $"{downModelId} -> {upModelId}";
                 var errorMsg = $"Circuit open for model {displayName} for {(int)lockDuration.TotalSeconds}s, status: {statusCode}";
                 account.MarkAsModelRateLimited(upModelId!, displayName, lockDuration, errorMsg);
-                logger.LogWarning(errorMsg);
+                logger.LogWarning("{CircuitReason}", errorMsg);
                 return;
             }
 
             await rateLimitDomainService.LockAsync(account.Id, lockDuration, cancellationToken);
             var accountErrorMsg = $"Circuit open for account {account.Name} for {(int)lockDuration.TotalSeconds}s, status: {statusCode}";
             account.MarkAsRateLimited(lockDuration, accountErrorMsg);
-            logger.LogWarning(accountErrorMsg);
+            logger.LogWarning("{CircuitReason}", accountErrorMsg);
             return;
         }
 
@@ -117,7 +117,7 @@ public class AccountResultHandlerDomainService(
             {
                 var permanentMsg = $"Disabled account {account.Name} after repeated failures, status: {statusCode}";
                 account.MarkAsError(permanentMsg);
-                logger.LogError(permanentMsg);
+                logger.LogError("{DisableReason}", permanentMsg);
                 return TimeSpan.Zero;
             }
         }

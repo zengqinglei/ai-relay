@@ -319,7 +319,7 @@ public class ModelRouteAppService(
                         null,
                         null);
 
-                    logger.LogWarning(ex, prepareFailureDesc);
+                    logger.LogWarning("Account preparation failed with {ErrorType}", ex.GetType().Name);
 
                     await HandleFailureAsync(new HandleFailureInputDto(
                         selectedAccount.AccountToken.Id,
@@ -384,7 +384,7 @@ public class ModelRouteAppService(
                             null,
                             null,
                             null);
-                        logger.LogWarning(schedulingFailureDesc);
+                        logger.LogWarning("{SchedulingFailure}", schedulingFailureDesc);
                         shouldSwitchAccount = true;
                         break;
                     }
@@ -544,7 +544,7 @@ public class ModelRouteAppService(
                                     return false;
                             }
 
-                            if (!string.IsNullOrEmpty(attemptStatusDesc)) logger.LogWarning(attemptStatusDesc);
+                            if (!string.IsNullOrEmpty(attemptStatusDesc)) logger.LogWarning("Retrying after upstream status {StatusCode}", httpStatusCode);
                         }
                     }
                     finally
@@ -584,7 +584,7 @@ public class ModelRouteAppService(
             {
                 finalStatusDescription = ex is IOException ? $"Upstream stream interrupted: {ex.Message}" : $"Proxy forwarding failed: {ex.Message}";
                 finalDownStatusCode ??= 200;
-                logger.LogWarning(ex, finalStatusDescription);
+                logger.LogWarning("Relay request failed with {ErrorType}", ex.GetType().Name);
                 responseHandler.AbortConnection();
                 return false;
             }
@@ -592,7 +592,7 @@ public class ModelRouteAppService(
             {
                 finalStatusDescription = $"Relay error: {ex.Message}";
                 finalDownStatusCode = ResolveInternalExceptionStatusCode(ex);
-                logger.LogWarning(ex, finalStatusDescription);
+                logger.LogWarning("Relay request failed with {ErrorType}", ex.GetType().Name);
             }
 
             downResponseBody = LoggingSubBody(await responseHandler.OnTerminalErrorAsync(
@@ -832,7 +832,7 @@ public class ModelRouteAppService(
 
             if (isStreamCrash)
             {
-                logger.LogWarning(statusDesc);
+                logger.LogWarning("Upstream stream failed before delivery");
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -849,7 +849,7 @@ public class ModelRouteAppService(
                 isIoException: ex is IOException,
                 detail: ex.Message);
             statusDesc = errorAnalysis.Description;
-            logger.LogWarning(ex, statusDesc);
+            logger.LogWarning("Stream failed with {ErrorType}", ex.GetType().Name);
         }
 
         return (isStreamCrash, isTerminalFailure, statusDesc, usage, errorAnalysis);
