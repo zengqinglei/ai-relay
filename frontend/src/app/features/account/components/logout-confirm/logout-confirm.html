@@ -1,0 +1,68 @@
+<ng-container *transloco="let t">
+  <app-auth-shell>
+    <div class="flex flex-col gap-2" data-testid="logout-confirm">
+      <h1 class="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+        <ng-icon name="lucideLogOut" class="text-primary" />
+        {{ t('account.logoutConfirm.title') }}
+      </h1>
+      @if (confirmation(); as info) {
+        <p class="text-muted-foreground text-sm" data-testid="logout-confirm-description">
+          {{
+            info.applicationName
+              ? t('account.logoutConfirm.description', { application: info.applicationName })
+              : t('account.logoutConfirm.descriptionUnknown')
+          }}
+        </p>
+      } @else if (loadError(); as error) {
+        <div class="flex flex-col gap-1 text-sm" data-testid="logout-confirm-failed">
+          <p class="text-destructive">{{ t('account.logoutConfirm.failed') }}</p>
+          <p class="text-muted-foreground">{{ error }}</p>
+        </div>
+      } @else {
+        <!-- 首次加载：骨架占住说明文字的位置 -->
+        <div class="flex flex-col gap-2" data-testid="logout-confirm-loading">
+          <span class="sr-only" role="status">{{ t('account.logoutConfirm.loading') }}</span>
+          <div hlmSkeleton class="h-4 w-full max-w-sm" aria-hidden="true"></div>
+          <div hlmSkeleton class="h-4 w-2/3" aria-hidden="true"></div>
+        </div>
+      }
+    </div>
+
+    @if (loadError()) {
+      <div class="flex flex-col gap-2 sm:flex-row-reverse">
+        <button hlmBtn type="button" data-testid="logout-confirm-retry" (click)="load()">
+          {{ t('account.logoutConfirm.retry') }}
+        </button>
+        <button hlmBtn variant="outline" type="button" (click)="cancel()">
+          {{ t('account.logoutConfirm.backHome') }}
+        </button>
+      </div>
+    }
+    @if (confirmation()) {
+      <div class="flex flex-col gap-2 sm:flex-row-reverse">
+        <button
+          hlmBtn
+          type="button"
+          data-testid="logout-confirm-submit"
+          [disabled]="submitting()"
+          (click)="confirm()"
+        >
+          @if (submitting()) {
+            <hlm-spinner class="text-base" data-icon="inline-start" />
+          }
+          {{ t('account.logoutConfirm.confirm') }}
+        </button>
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          data-testid="logout-confirm-cancel"
+          [disabled]="submitting()"
+          (click)="cancel()"
+        >
+          {{ t('account.logoutConfirm.cancel') }}
+        </button>
+      </div>
+    }
+  </app-auth-shell>
+</ng-container>

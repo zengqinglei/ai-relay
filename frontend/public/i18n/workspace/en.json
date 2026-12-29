@@ -1,0 +1,58 @@
+{
+  "dashboard": {
+    "title": "Workbench",
+    "greeting": {
+      "morning": "Good morning, {{name}}",
+      "afternoon": "Good afternoon, {{name}}",
+      "evening": "Good evening, {{name}}"
+    },
+    "search": "Search pages…",
+    "actions": {
+      "enableTwoFactor": "Turn on two-factor",
+      "devices": "Signed-in devices"
+    },
+    "continue": {
+      "title": "Continue where you left off",
+      "note": "Examples. Replace them with your own business modules.",
+      "example": "Example",
+      "item1": "Example module",
+      "item1Hint": "Turn this page into your business entry",
+      "item2": "Monthly report",
+      "item2Hint": "A document you were working on",
+      "item3": "Customer follow-ups",
+      "item3Hint": "A board you visit often"
+    },
+    "shortcuts": {
+      "title": "Shortcuts",
+      "profile": "Profile",
+      "security": "Account & security",
+      "preferences": "Preferences",
+      "notifications": "Notifications"
+    },
+    "notifications": {
+      "title": "Recent notifications",
+      "empty": "No notifications"
+    },
+    "security": {
+      "title": "Account security",
+      "passed": "All set",
+      "suggested": "Could be stronger",
+      "progress": "{{done}} of {{total}} checks passed",
+      "emailVerified": "Email verified",
+      "emailUnverified": "Email not verified",
+      "twoFactorOn": "Two-factor on",
+      "twoFactorOff": "Two-factor off",
+      "fix": "Set up"
+    },
+    "devices": {
+      "title": "Signed-in devices",
+      "manage": "Manage",
+      "current": "This device",
+      "unknown": "Unknown device"
+    }
+  },
+  "placeholder": {
+    "title": "Example module",
+    "comingSoon": "A placeholder for your own business modules — replace this page and its menu entry under \"Business\"."
+  }
+}

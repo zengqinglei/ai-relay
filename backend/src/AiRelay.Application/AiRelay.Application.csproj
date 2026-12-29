@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Linq.Dynamic.Core" />
+    <PackageReference Include="OpenIddict.Abstractions" />
+    <PackageReference Include="Leistd.ServiceClient.Core" />
+    <!-- 权限定义的显示名按请求 culture 在响应阶段翻译，需要本地化抽象。 -->
+    <PackageReference Include="Microsoft.Extensions.Localization.Abstractions" />
+  </ItemGroup>
+
+  <!-- Leistd 框架引用 -->
+  <ItemGroup>
+    <PackageReference Include="Leistd.ObjectMapping.Mapster" />
+    <PackageReference Include="Leistd.Security.Core" />
+    <PackageReference Include="Leistd.Authorization.Core" />
+    <PackageReference Include="Leistd.Settings.Core" />
+    <PackageReference Include="Leistd.OperationRecords.Core" />
+    <PackageReference Include="Leistd.MultiTenancy.Core" />
+    <PackageReference Include="Leistd.Lock.Core" />
+    <PackageReference Include="Leistd.BackgroundJobs.Core" />
+    <PackageReference Include="Leistd.Email.Core" />
+    <PackageReference Include="Leistd.Ddd.Domain" />
+    <PackageReference Include="Leistd.Ddd.Application" />
+    <PackageReference Include="Leistd.Ddd.Application.Contracts" />
+    <PackageReference Include="Leistd.UnitOfWork.Core" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- IReauthenticationGuard 是应用层的内部件（宿主不该直接调它），但它的正确性有一条
+         从外部看不出来的性质：计数写在独立工作单元里，不随调用方的事务回滚。
+         要钉住这一条只能自己开一个工作单元再释放，端点做不到，所以按生产注册装配后直接测。 -->
+    <InternalsVisibleTo Include="AiRelay.IntegrationTests" />
+    <!-- 清理任务的逐库失败汇总是纯编排，不建宿主或数据库也应能验证。 -->
+    <InternalsVisibleTo Include="AiRelay.UnitTests" />
+  </ItemGroup>
+
+  <!-- 业务项目内部引用 -->
+  <ItemGroup>
+    <ProjectReference Include="..\AiRelay.Domain\AiRelay.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

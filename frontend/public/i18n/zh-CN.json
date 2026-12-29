@@ -1,0 +1,288 @@
+{
+  "common": {
+    "unsavedChangesTitle": "未保存的修改",
+    "unsavedChanges": "放弃尚未保存的修改？",
+    "discardChanges": "放弃修改",
+    "continueEditing": "继续编辑",
+    "signIn": "登录",
+    "continueToSignIn": "继续登录",
+    "workspace": "工作区",
+    "appError": "应用错误",
+    "unexpectedError": "应用发生了未知错误，请刷新页面重试。",
+    "networkError": "无法连接到服务器，请检查网络后重试。",
+    "requestError": "请求错误",
+    "requestFailed": "请求未能完成。",
+    "invalidResponse": "无法处理服务器的响应，请刷新页面后重试。",
+    "uncertainResult": "操作可能已经完成，请先核实结果再决定是否重试。",
+    "traceId": "追踪 ID",
+    "authFailedReLogin": "身份验证失败，请重新登录。",
+    "retry": "重试",
+    "loadFailed": "列表加载失败",
+    "contentUnavailable": "部分内容未能加载",
+    "contentOutdated": "页面可能已更新，或网络中断。请刷新页面后再试。",
+    "refreshPage": "刷新页面",
+    "cancel": "取消",
+    "save": "保存",
+    "success": "成功",
+    "notice": "提示",
+    "error": "错误",
+    "refresh": "刷新",
+    "confirm": "确认",
+    "ok": "确定",
+    "create": "创建",
+    "edit": "编辑",
+    "delete": "删除",
+    "details": "查看详情",
+    "showFullText": "展开全文",
+    "showLess": "收起",
+    "close": "关闭",
+    "copy": "复制",
+    "add": "添加",
+    "remove": "移除",
+    "uploadAvatar": "上传头像",
+    "actions": "操作",
+    "rowsPerPage": "每页条数",
+    "pageOf": "第 {{page}} / {{total}} 页",
+    "pagination": {
+      "first": "首页",
+      "previous": "上一页",
+      "next": "下一页",
+      "last": "末页"
+    },
+    "toggleSidebar": "切换侧栏",
+    "all": "全部",
+    "more": "更多",
+    "pickDate": "选择日期",
+    "clockTime": "时间",
+    "clearDateTime": "清除日期和时间",
+    "done": "完成",
+    "resetFiltersHint": "重置搜索和筛选条件，并返回第一页。",
+    "resetFilters": "重置",
+    "filters": "筛选",
+    "clearFilter": "清除筛选",
+    "dateRangePlaceholder": "开始日期 ~ 结束日期",
+    "noResults": "无匹配结果",
+    "noResultsHint": "换个关键词，或清除筛选。",
+    "noData": "暂无数据",
+    "paginator": {
+      "report": "第 {{from}}-{{to}} 条，共 {{total}} 条",
+      "rowsPerPage": "每页条数",
+      "page": "页",
+      "first": "首页",
+      "previous": "上一页",
+      "next": "下一页",
+      "last": "末页"
+    },
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "time": {
+      "justNow": "刚刚",
+      "yesterdayAt": "昨天 {{time}}"
+    },
+    "calendar": {
+      "previousMonth": "上个月",
+      "nextMonth": "下个月",
+      "previousYear": "上一年",
+      "nextYear": "下一年",
+      "previousYears": "上一页年份",
+      "nextYears": "下一页年份"
+    },
+    "twoFactorCodeReuseHint": "如果刚用过这个验证码，请等待新的验证码。",
+    "twoFactorMethods": {
+      "other": "换一种验证方式",
+      "label": "其他验证方式",
+      "passkey": {
+        "name": "通行密钥",
+        "hint": "使用指纹、面容或屏幕锁"
+      },
+      "authenticator": {
+        "name": "身份验证器应用",
+        "hint": "输入应用上的 6 位验证码"
+      },
+      "email": {
+        "name": "邮箱验证码",
+        "hint": "发送验证码到 {{email}}"
+      },
+      "recoveryCode": {
+        "name": "恢复码",
+        "hint": "使用你保存的恢复码之一"
+      }
+    },
+    "reauthenticate": {
+      "header": "确认是你本人",
+      "description": "这是一项敏感操作，需要再次验证身份。",
+      "passwordLabel": "你的当前密码",
+      "codeLabel": "验证码",
+      "codeHint": "输入身份验证器应用上的 6 位验证码。",
+      "emailLabel": "邮箱验证码",
+      "emailHint": "验证码已发送到 {{email}}，请输入邮件里的 6 位数字。",
+      "emailPending": "验证码将发送到 {{email}}。",
+      "emailSending": "正在把验证码发送到 {{email}}…",
+      "resend": "重新发送",
+      "resendIn": "{{seconds}} 秒后可重新发送",
+      "recoveryLabel": "恢复码",
+      "recoveryHint": "输入你保存的恢复码之一。",
+      "use": {
+        "authenticator": "改用身份验证器验证码",
+        "passkey": "改用通行密钥",
+        "email": "改用邮箱验证码",
+        "recoveryCode": "改用恢复码",
+        "password": "改用密码"
+      },
+      "passkeyHint": "使用保存在这台设备、手机或安全密钥上的通行密钥。",
+      "usePasskey": "使用通行密钥",
+      "passkeyCancelled": "已取消通行密钥验证，准备好后可以再试一次。",
+      "passkeyFailed": "无法使用这把通行密钥。请再试一次，或改用其他方式。",
+      "cannotVerify": "都用不了？重新登录",
+      "signInAgainHint": "你的账号没有可用于确认的密码、通行密钥或身份验证器，请重新登录后再继续。",
+      "signInAgain": "重新登录",
+      "confirm": "确认"
+    },
+    "passwordLength": {
+      "progress": "至少 {{min}} 个字符，还差 {{remaining}} 个",
+      "met": "长度符合要求"
+    }
+  },
+  "validation": {
+    "nonexistentTime": "所选时区不存在这个时间。",
+    "server": "服务端拒绝了此值。",
+    "uri": "请输入不含片段或空白的绝对 URI。",
+    "otpCode": "请输入完整的 6 位验证码。",
+    "required": "此字段为必填项",
+    "email": "请输入有效的邮箱地址",
+    "parse": "请输入有效数字",
+    "min": "不能小于 {{min}}",
+    "max": "不能大于 {{max}}",
+    "minLength": "至少需要 {{minLength}} 个字符",
+    "maxLength": "不能超过 {{maxLength}} 个字符",
+    "usernamePattern": "只能为 3~64 位字母、数字或下划线",
+    "roleNamePattern": "只能为 2~64 位字母、数字或下划线",
+    "phonePattern": "只能包含数字、空格及 + - ( ) 符号",
+    "passwordMismatch": "两次输入的密码不一致",
+    "passwordSameAsCurrent": "新密码不能与当前密码相同",
+    "tenantNamePattern": "只能使用字母、数字与连字符，不能以连字符开头或结尾，最多 63 位。",
+    "connectionNamePattern": "连接名只能是小写字母、数字与连字符，长度 1 到 64 位。",
+    "connectionNameTaken": "该连接名已登记，要换连接串请用「改连接串」。",
+    "pkceRequired": "Native/Public 客户端必须启用 PKCE。",
+    "credentialRejected": "未通过验证，请检查后重试。",
+    "clientIdPattern": "使用 2–100 位小写字母、数字、点、下划线或连字符，以字母或数字开头。",
+    "clientIdReserved": "-service 后缀保留给内部服务。",
+    "slashNotAllowed": "不能包含斜杠（/）。",
+    "tenantDomainPattern": "请输入域名，如 example.com，不含端口、路径或通配符。",
+    "tenantChoiceRequired": "请选择要登录的租户。"
+  },
+  "menu": {
+    "platformManagement": "平台管理",
+    "workspace": "工作空间",
+    "platform": "管理后台",
+    "logout": "退出登录",
+    "personalSettings": "个人设置"
+  },
+  "language": {
+    "label": "语言",
+    "saveFailed": "语言未保存，已保持原样"
+  },
+  "layout": {
+    "systemSwitcher": { "title": "切换系统" },
+    "sidebar": {
+      "platformHome": "平台首页",
+      "platformUsers": "平台账号",
+      "platformRoles": "平台角色",
+      "platformOperationRecords": "平台操作记录",
+      "platformSettings": "平台设置",
+      "navigation": "导航",
+      "navigationDescription": "浏览本区域的各项功能。",
+      "appTitle": "模板项目",
+      "switchArea": "切换区域",
+      "groupWork": "工作",
+      "dashboard": "仪表盘",
+      "workbench": "工作台",
+      "groupBusiness": "业务",
+      "exampleModule": "示例模块",
+      "groupSystem": "系统",
+      "users": "用户",
+      "roles": "角色",
+      "tenants": "租户",
+      "groupIntegrations": "集成",
+      "openApplications": "开放应用",
+      "systemSettings": "系统设置",
+      "operationRecords": "操作记录",
+      "groupIdentity": "身份与访问",
+      "groupAudit": "审计",
+      "toggle": "折叠/展开侧边栏"
+    },
+    "commandPalette": {
+      "search": "搜索",
+      "title": "命令面板",
+      "description": "搜索要打开的页面。",
+      "placeholder": "搜索页面…",
+      "empty": "没有匹配的页面。"
+    },
+    "realtime": {
+      "reconnecting": "实时更新中断，正在重新连接…",
+      "waiting": "实时更新已中断，{{seconds}} 秒后重试",
+      "waitingShort": "{{seconds}} 秒后重试",
+      "retrying": "实时更新已中断，正在重试…",
+      "retryingShort": "正在重试…",
+      "restored": "实时更新已恢复",
+      "retryNow": "立即重试",
+      "interrupted": "实时更新已中断，正在自动重试。"
+    },
+    "breadcrumb": {
+      "label": "面包屑",
+      "more": "更多上级页面"
+    },
+    "topbar": {
+      "openNavigation": "打开导航",
+      "navigationDescription": "选择要前往的页面",
+      "more": "更多"
+    },
+    "notifications": {
+      "title": "通知",
+      "markAllRead": "全部标为已读",
+      "clearAll": "清空全部",
+      "empty": "暂无通知",
+      "loading": "正在加载通知…",
+      "historyStale": "更早的通知未能刷新。",
+      "clearAllConfirm": "清空全部通知？此操作不可撤销。",
+      "unreadAria": "通知（{{count}} 条未读）"
+    }
+  },
+  "preferences": {
+    "saveUnconfirmed": "未能确认是否已保存"
+  },
+  "theme": {
+    "toggle": "切换主题",
+    "current": "主题：{{mode}}",
+    "saveFailed": "外观未保存，已保持原样",
+    "mode": {
+      "light": "浅色",
+      "system": "跟随系统",
+      "dark": "深色"
+    }
+  },
+  "app": {
+    "name": "模板项目",
+    "navigation": {
+      "loading": "正在加载..."
+    },
+    "startup": {
+      "loading": "正在加载...",
+      "failed": "应用加载失败",
+      "clientError": "客户端错误: {{message}}",
+      "requestFailed": "请求失败: {{message}} (代码: {{code}})",
+      "serverError": "未知服务端错误: {{status}} - {{statusText}}",
+      "unknownErrorDetail": "发生未知错误: {{message}}",
+      "unknownError": "发生未知错误，请稍后重试。"
+    }
+  },
+  "impersonation": {
+    "banner": "正以租户 {{tenant}} 的身份操作 · 由 {{impersonator}} 发起",
+    "exit": "退出模拟",
+    "exited": "已回到你自己的账号。",
+    "exitFailed": "无法结束模拟。",
+    "badge": "模拟中 · {{tenant}}",
+    "title": "正在模拟租户",
+    "note": "此期间的所有操作都会记在该租户账号上。"
+  }
+}

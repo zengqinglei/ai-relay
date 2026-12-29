@@ -1,0 +1,48 @@
+<ng-container *transloco="let t">
+  <ng-template #text>
+    @let time = relative();
+    @switch (time.kind) {
+      @case ('justNow') {
+        {{ t('common.time.justNow') }}
+      }
+      @case ('yesterday') {
+        {{ t('common.time.yesterdayAt', { time: time.kind === 'yesterday' ? time.time : '' }) }}
+      }
+      @default {
+        {{ time.kind === 'text' ? time.text : '' }}
+      }
+    }
+  </ng-template>
+
+  @if (coarsePointer()) {
+    <hlm-popover align="start" [sideOffset]="4" [autoFocus]="false">
+      <button
+        type="button"
+        hlmPopoverTrigger
+        class="focus-visible:ring-ring/50 min-h-11 min-w-11 cursor-pointer rounded-sm text-start outline-none focus-visible:ring-[3px]"
+        data-testid="relative-time-full"
+        [attr.aria-describedby]="fullId"
+        (click)="$event.stopPropagation()"
+      >
+        <time [attr.datetime]="instant()"><ng-container [ngTemplateOutlet]="text" /></time>
+      </button>
+      <hlm-popover-content
+        *hlmPopoverPortal
+        class="w-fit px-3 py-2 text-xs"
+        data-testid="relative-time-full-popover"
+        [appPopoverAria]="full()"
+        >{{ full() }}</hlm-popover-content
+      >
+    </hlm-popover>
+    <span class="sr-only" [id]="fullId">{{ full() }}</span>
+  } @else {
+    <time
+      tabindex="0"
+      class="focus-visible:ring-ring/50 rounded-sm outline-none focus-visible:ring-[3px]"
+      [attr.datetime]="instant()"
+      [hlmTooltip]="full()"
+    >
+      <ng-container [ngTemplateOutlet]="text" />
+    </time>
+  }
+</ng-container>

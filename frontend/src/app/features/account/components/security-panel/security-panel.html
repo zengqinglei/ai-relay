@@ -1,0 +1,314 @@
+<ng-container *transloco="let t">
+  <div class="flex w-full flex-col gap-10">
+    <!-- 每一节不套卡片：标题说"这是什么"，描述说"为什么要管它"，标题下一条实线。 -->
+    @if (hasPassword()) {
+      <section class="flex flex-col gap-5" data-testid="security-password">
+        <header class="flex flex-col gap-1 border-b pb-3">
+          <h4 class="text-sm leading-none font-semibold">
+            {{ t('account.changePassword.header') }}
+          </h4>
+          <p class="text-muted-foreground text-sm">
+            {{ t('account.changePassword.subtitle') }}
+          </p>
+        </header>
+        <form
+          #changeFormRoot
+          novalidate
+          class="flex flex-col gap-5"
+          data-testid="change-password-form"
+          (submit)="$event.preventDefault(); onSubmit()"
+        >
+          <!-- 与设置行同一写法：标签在左、输入在右（宽时 256px 右对齐，窄时落到标签下方）；规则说明在标签下，错误在输入下 -->
+          <div hlmFieldGroup class="gap-5">
+            <div hlmField orientation="responsive">
+              <div hlmFieldContent class="min-w-0 wrap-anywhere">
+                <div
+                  class="flex items-center @md/field-group:min-h-9 @md/field-group:pointer-coarse:min-h-11"
+                >
+                  <label hlmFieldLabel for="current-password">{{
+                    t('account.changePassword.currentPassword')
+                  }}</label>
+                </div>
+              </div>
+              <div
+                class="flex min-w-0 flex-col gap-2 @md/field-group:shrink-0 @md/field-group:basis-64"
+              >
+                <hlm-input-group>
+                  <input
+                    hlmInputGroupInput
+                    id="current-password"
+                    autocomplete="current-password"
+                    [type]="showCurrentPassword() ? 'text' : 'password'"
+                    [formField]="changeForm.currentPassword"
+                  />
+                  <button
+                    hlmInputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    align="inline-end"
+                    [attr.aria-label]="
+                      showCurrentPassword() ? t('common.hidePassword') : t('common.showPassword')
+                    "
+                    (click)="showCurrentPassword.set(!showCurrentPassword())"
+                  >
+                    <ng-icon [name]="showCurrentPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+                  </button>
+                </hlm-input-group>
+                @for (error of changeForm.currentPassword().errors(); track error.kind) {
+                  <hlm-field-error [validator]="error.kind">{{
+                    error.message ?? t('validation.' + error.kind, error)
+                  }}</hlm-field-error>
+                }
+              </div>
+            </div>
+
+            <div hlmField orientation="responsive">
+              <div hlmFieldContent class="min-w-0 wrap-anywhere">
+                <div
+                  class="flex items-center @md/field-group:min-h-9 @md/field-group:pointer-coarse:min-h-11"
+                >
+                  <label hlmFieldLabel for="new-password">{{
+                    t('account.changePassword.newPassword')
+                  }}</label>
+                </div>
+              </div>
+              <div
+                class="flex min-w-0 flex-col gap-2 @md/field-group:shrink-0 @md/field-group:basis-64"
+              >
+                <hlm-input-group>
+                  <input
+                    hlmInputGroupInput
+                    id="new-password"
+                    autocomplete="new-password"
+                    [type]="showNewPassword() ? 'text' : 'password'"
+                    [formField]="changeForm.newPassword"
+                  />
+                  <button
+                    hlmInputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    align="inline-end"
+                    [attr.aria-label]="
+                      showNewPassword() ? t('common.hidePassword') : t('common.showPassword')
+                    "
+                    (click)="showNewPassword.set(!showNewPassword())"
+                  >
+                    <ng-icon [name]="showNewPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+                  </button>
+                </hlm-input-group>
+                <!-- 规则不另写说明：长度进度条在输入框下方，不满足时由校验错误说明 -->
+                <app-password-length-meter [password]="changeForm.newPassword().value()" />
+                @for (error of changeForm.newPassword().errors(); track error.kind) {
+                  <hlm-field-error [validator]="error.kind">{{
+                    error.message ?? t('validation.' + error.kind, error)
+                  }}</hlm-field-error>
+                }
+              </div>
+            </div>
+
+            <div hlmField orientation="responsive">
+              <div hlmFieldContent class="min-w-0 wrap-anywhere">
+                <div
+                  class="flex items-center @md/field-group:min-h-9 @md/field-group:pointer-coarse:min-h-11"
+                >
+                  <label hlmFieldLabel for="confirm-password">{{
+                    t('account.changePassword.confirmPassword')
+                  }}</label>
+                </div>
+              </div>
+              <div
+                class="flex min-w-0 flex-col gap-2 @md/field-group:shrink-0 @md/field-group:basis-64"
+              >
+                <hlm-input-group>
+                  <input
+                    hlmInputGroupInput
+                    id="confirm-password"
+                    autocomplete="new-password"
+                    [type]="showConfirmPassword() ? 'text' : 'password'"
+                    [formField]="changeForm.confirmPassword"
+                  />
+                  <button
+                    hlmInputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    align="inline-end"
+                    [attr.aria-label]="
+                      showConfirmPassword() ? t('common.hidePassword') : t('common.showPassword')
+                    "
+                    (click)="showConfirmPassword.set(!showConfirmPassword())"
+                  >
+                    <ng-icon [name]="showConfirmPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+                  </button>
+                </hlm-input-group>
+                @for (error of changeForm.confirmPassword().errors(); track error.kind) {
+                  <hlm-field-error [validator]="error.kind">{{
+                    error.message ?? t('validation.' + error.kind, error)
+                  }}</hlm-field-error>
+                }
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button hlmBtn type="submit" [disabled]="saving()">
+              @if (saving()) {
+                <hlm-spinner class="text-base" data-icon="inline-start" />
+              } @else {
+                <ng-icon name="lucideLock" data-icon="inline-start" />
+              }
+              {{ t('account.changePassword.submit') }}
+            </button>
+          </div>
+        </form>
+      </section>
+    } @else {
+      <!-- 只经外部登录建立的账号：没有当前密码可出示，会话不够新时由服务端要求再确认身份 -->
+      <section class="flex flex-col gap-5" data-testid="security-set-password">
+        <header class="flex flex-col gap-1 border-b pb-3">
+          <h4 class="text-sm leading-none font-semibold">
+            {{ t('account.setPassword.header') }}
+          </h4>
+          <p class="text-muted-foreground text-sm">
+            {{ t('account.setPassword.subtitle') }}
+          </p>
+        </header>
+        <form
+          #setFormRoot
+          novalidate
+          class="flex flex-col gap-5"
+          data-testid="set-password-form"
+          (submit)="$event.preventDefault(); onSetPasswordSubmit()"
+        >
+          <div hlmFieldGroup class="gap-5">
+            <div hlmField orientation="responsive">
+              <div hlmFieldContent class="min-w-0 wrap-anywhere">
+                <div
+                  class="flex items-center @md/field-group:min-h-9 @md/field-group:pointer-coarse:min-h-11"
+                >
+                  <label hlmFieldLabel for="set-new-password">{{
+                    t('account.changePassword.newPassword')
+                  }}</label>
+                </div>
+              </div>
+              <div
+                class="flex min-w-0 flex-col gap-2 @md/field-group:shrink-0 @md/field-group:basis-64"
+              >
+                <hlm-input-group>
+                  <input
+                    hlmInputGroupInput
+                    id="set-new-password"
+                    autocomplete="new-password"
+                    [type]="showNewPassword() ? 'text' : 'password'"
+                    [formField]="setForm.newPassword"
+                  />
+                  <button
+                    hlmInputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    align="inline-end"
+                    [attr.aria-label]="
+                      showNewPassword() ? t('common.hidePassword') : t('common.showPassword')
+                    "
+                    (click)="showNewPassword.set(!showNewPassword())"
+                  >
+                    <ng-icon [name]="showNewPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+                  </button>
+                </hlm-input-group>
+                <!-- 规则不另写说明：长度进度条在输入框下方，不满足时由校验错误说明 -->
+                <app-password-length-meter [password]="setForm.newPassword().value()" />
+                @for (error of setForm.newPassword().errors(); track error.kind) {
+                  <hlm-field-error [validator]="error.kind">{{
+                    error.message ?? t('validation.' + error.kind, error)
+                  }}</hlm-field-error>
+                }
+              </div>
+            </div>
+
+            <div hlmField orientation="responsive">
+              <div hlmFieldContent class="min-w-0 wrap-anywhere">
+                <div
+                  class="flex items-center @md/field-group:min-h-9 @md/field-group:pointer-coarse:min-h-11"
+                >
+                  <label hlmFieldLabel for="set-confirm-password">{{
+                    t('account.changePassword.confirmPassword')
+                  }}</label>
+                </div>
+              </div>
+              <div
+                class="flex min-w-0 flex-col gap-2 @md/field-group:shrink-0 @md/field-group:basis-64"
+              >
+                <hlm-input-group>
+                  <input
+                    hlmInputGroupInput
+                    id="set-confirm-password"
+                    autocomplete="new-password"
+                    [type]="showConfirmPassword() ? 'text' : 'password'"
+                    [formField]="setForm.confirmPassword"
+                  />
+                  <button
+                    hlmInputGroupButton
+                    type="button"
+                    size="icon-sm"
+                    align="inline-end"
+                    [attr.aria-label]="
+                      showConfirmPassword() ? t('common.hidePassword') : t('common.showPassword')
+                    "
+                    (click)="showConfirmPassword.set(!showConfirmPassword())"
+                  >
+                    <ng-icon [name]="showConfirmPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+                  </button>
+                </hlm-input-group>
+                @for (error of setForm.confirmPassword().errors(); track error.kind) {
+                  <hlm-field-error [validator]="error.kind">{{
+                    error.message ?? t('validation.' + error.kind, error)
+                  }}</hlm-field-error>
+                }
+              </div>
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button hlmBtn type="submit" [disabled]="saving()">
+              @if (saving()) {
+                <hlm-spinner class="text-base" data-icon="inline-start" />
+              } @else {
+                <ng-icon name="lucideKeyRound" data-icon="inline-start" />
+              }
+              {{ t('account.setPassword.submit') }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    <!--
+    通行密钥、身份验证器与邮箱验证码各一节：任一节增减方式或改了默认，其余各节的"默认/设为默认"、
+    恢复码的归属（只有通行密钥时在通行密钥一节）与组织要求下能否去掉跟着刷新
+  -->
+    <app-two-factor-passkey-settings
+      (sessionsChanged)="loginDevices()?.reload()"
+      (defaultChanged)="twoFactor()?.reload(); emailTwoFactor()?.reload()"
+    />
+
+    <app-two-factor-settings
+      (sessionsChanged)="loginDevices()?.reload()"
+      (defaultChanged)="passkeys()?.reload(); emailTwoFactor()?.reload()"
+    />
+
+    <app-two-factor-email-settings
+      (sessionsChanged)="loginDevices()?.reload(); twoFactor()?.reload(); passkeys()?.reload()"
+      (defaultChanged)="twoFactor()?.reload(); passkeys()?.reload()"
+    />
+
+    <app-external-logins />
+
+    <app-login-devices />
+  </div>
+
+  <app-reauthenticate-dialog
+    [reauth]="reauth"
+    [description]="
+      hasPassword()
+        ? t('account.changePassword.reauthDescription')
+        : t('account.setPassword.reauthDescription')
+    "
+  />
+</ng-container>

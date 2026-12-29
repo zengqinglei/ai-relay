@@ -1,0 +1,51 @@
+<ng-container *transloco="let t">
+  <div class="flex flex-col gap-4" data-testid="recovery-codes">
+    <div hlmAlert [attr.role]="'status'">
+      <div hlmAlertDescription>
+        <div class="flex items-center gap-3">
+          <span class="flex shrink-0 items-center"
+            ><ng-icon name="lucideTriangleAlert" class="text-warning"
+          /></span>
+          <span class="min-w-0 flex-1">{{ t('account.twoFactor.recoveryCodesWarning') }}</span>
+        </div>
+      </div>
+    </div>
+    <ol class="grid grid-cols-1 gap-2 font-mono text-sm sm:grid-cols-2">
+      @for (code of codes(); track code) {
+        <li class="bg-muted rounded-md px-3 py-1.5 text-center select-all">{{ code }}</li>
+      }
+    </ol>
+    <div hlmField orientation="horizontal">
+      <hlm-checkbox
+        inputId="recovery-codes-acknowledged"
+        data-testid="recovery-codes-acknowledged"
+        [checked]="acknowledged()"
+        (checkedChange)="acknowledged.set($event)"
+      />
+      <label hlmFieldLabel for="recovery-codes-acknowledged">{{
+        t('account.twoFactor.savedCodesConfirm')
+      }}</label>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="copy()">
+        <ng-icon [name]="copied() ? 'lucideCheck' : 'lucideCopy'" data-icon="inline-start" />
+        {{ copied() ? t('account.twoFactor.copied') : t('account.twoFactor.copyCodes') }}
+      </button>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="download()">
+        <ng-icon name="lucideDownload" data-icon="inline-start" />
+        {{ t('account.twoFactor.downloadCodes') }}
+      </button>
+      <button
+        hlmBtn
+        size="sm"
+        type="button"
+        class="sm:ms-auto"
+        data-testid="recovery-codes-done"
+        [disabled]="!acknowledged()"
+        (click)="done.emit()"
+      >
+        {{ t('account.twoFactor.savedCodes') }}
+      </button>
+    </div>
+  </div>
+</ng-container>

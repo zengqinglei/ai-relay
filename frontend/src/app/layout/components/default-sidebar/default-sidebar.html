@@ -1,0 +1,42 @@
+<ng-container *transloco="let t">
+  <hlm-sidebar
+    variant="inset"
+    collapsible="icon"
+    [srOnlySheetTitle]="t('layout.sidebar.navigation')"
+    [srOnlySheetDescription]="t('layout.sidebar.navigationDescription')"
+  >
+    <div hlmSidebarHeader class="gap-4">
+      <app-system-switcher />
+    </div>
+
+    <!-- 折叠后菜单仍可能超过一屏，照样纵向滚动 -->
+    <div
+      hlmSidebarContent
+      class="group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto"
+    >
+      @for (group of menuGroups(); track $index) {
+        <div hlmSidebarGroup>
+          <div hlmSidebarGroupLabel>{{ group.label }}</div>
+          <div hlmSidebarGroupContent>
+            <ul hlmSidebarMenu>
+              @for (item of group.items; track item.route) {
+                <li hlmSidebarMenuItem>
+                  <a
+                    hlmSidebarMenuButton
+                    [routerLink]="item.route"
+                    [isActive]="isItemActive(item)"
+                    [tooltip]="item.label"
+                    [appTruncatedTooltip]="label"
+                  >
+                    <ng-icon [name]="item.icon" />
+                    <span #label>{{ item.label }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      }
+    </div>
+  </hlm-sidebar>
+</ng-container>

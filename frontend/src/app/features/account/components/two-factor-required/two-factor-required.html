@@ -1,0 +1,107 @@
+<ng-container *transloco="let t">
+  <app-auth-shell width="wide" [showLanguageSwitcher]="false">
+    <div class="flex flex-col gap-2" data-testid="two-factor-required">
+      <h1 class="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+        <ng-icon name="lucideShieldCheck" class="text-primary" />
+        {{ t('account.twoFactorRequired.title') }}
+      </h1>
+      <!-- 组织强制的受限会话说明组织要求；授权请求要求多因素而送来登记的，只说明这次操作需要 -->
+      <p class="text-muted-foreground text-sm" data-testid="two-factor-required-description">
+        @if (restricted()) {
+          {{ t('account.twoFactorRequired.description') }}
+        } @else {
+          {{ t('account.twoFactorRequired.actionDescription') }}
+        }
+      </p>
+    </div>
+
+    @if (codes(); as recoveryCodes) {
+      <app-recovery-codes [codes]="recoveryCodes" (done)="continue()" />
+    } @else if (method() === 'passkey') {
+      <!-- 首选通行密钥：点了才调起浏览器；确认身份之后要本人再点一次 -->
+      <div class="flex flex-col gap-4" data-testid="two-factor-required-passkey">
+        @if (registration.awaitingGesture()) {
+          <div hlmAlert [attr.role]="'status'" data-testid="two-factor-required-passkey-continue">
+            <ng-icon name="lucideFingerprint" />
+            <p hlmAlertDescription>{{ t('account.twoFactorRequired.continueHint') }}</p>
+          </div>
+        } @else {
+          <p class="text-muted-foreground text-sm">
+            {{ t('account.twoFactorRequired.passkeyHint') }}
+          </p>
+        }
+        <button
+          hlmBtn
+          type="button"
+          class="w-full"
+          id="two-factor-required-passkey"
+          data-testid="two-factor-required-create-passkey"
+          [disabled]="registration.adding()"
+          (click)="createPasskey()"
+        >
+          @if (registration.adding()) {
+            <hlm-spinner class="text-base" data-icon="inline-start" />
+          } @else {
+            <ng-icon name="lucideFingerprint" data-icon="inline-start" />
+          }
+          {{ t('account.twoFactorRequired.createPasskey') }}
+        </button>
+      </div>
+    } @else {
+      <app-two-factor-setup
+        [cancellable]="false"
+        [signInAgainReturnUrl]="signInAgainReturnUrl"
+        (enabled)="codes.set($event)"
+      />
+    }
+
+    <!-- 与登录第二步同一排法：左边退出（淡色），右边换一种方式（主色）；保存恢复码时只剩退出 -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+      <button
+        hlmBtn
+        variant="link"
+        size="sm"
+        class="text-muted-foreground px-0"
+        type="button"
+        data-testid="two-factor-required-sign-out"
+        (click)="logout()"
+      >
+        {{ t('account.twoFactorRequired.signOut') }}
+      </button>
+      @if (!codes()) {
+        @if (method() === 'passkey') {
+          <button
+            hlmBtn
+            variant="link"
+            size="sm"
+            class="ms-auto px-0"
+            type="button"
+            data-testid="two-factor-required-use-authenticator"
+            [disabled]="registration.adding()"
+            (click)="switchMethod(true)"
+          >
+            {{ t('account.twoFactorRequired.useAuthenticator') }}
+          </button>
+        } @else if (passkeyOffered()) {
+          <button
+            hlmBtn
+            variant="link"
+            size="sm"
+            class="ms-auto px-0"
+            type="button"
+            data-testid="two-factor-required-use-passkey"
+            (click)="switchMethod(false)"
+          >
+            {{ t('account.twoFactorRequired.usePasskey') }}
+          </button>
+        }
+      }
+    </div>
+  </app-auth-shell>
+
+  <app-reauthenticate-dialog
+    [reauth]="registration.reauth"
+    [description]="t('account.twoFactorRequired.reauthDescription')"
+    [signInAgainReturnUrl]="signInAgainReturnUrl"
+  />
+</ng-container>

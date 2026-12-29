@@ -1,0 +1,276 @@
+<ng-container *transloco="let t">
+  <div class="flex flex-col gap-6" data-testid="two-factor-challenge" [attr.data-method]="method()">
+    <div class="flex flex-col gap-2">
+      <h1 class="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+        <ng-icon name="lucideShieldCheck" class="text-primary" />
+        {{ t('account.twoFactorLogin.title') }}
+      </h1>
+      <!-- 发码状态（正在发送、已发送、未发出）会就地变化：读屏随之播报 -->
+      <p class="text-muted-foreground text-sm" role="status" data-testid="two-factor-hint">
+        @switch (method()) {
+          @case ('passkey') {
+            {{ t('account.twoFactorLogin.passkeyHint') }}
+          }
+          @case ('recoveryCode') {
+            {{ t('account.twoFactorLogin.recoveryHint') }}
+          }
+          @case ('email') {
+            @if (sendingEmail()) {
+              {{ t('account.twoFactorLogin.emailSending', { email: prompt().maskedEmail }) }}
+            } @else if (emailSent()) {
+              {{ t('account.twoFactorLogin.emailHint', { email: prompt().maskedEmail }) }}
+            } @else {
+              <!-- 还没发出（发信失败）：不说"正在发送"，下方的"重新发送"可再试 -->
+              {{ t('account.twoFactorLogin.emailPending', { email: prompt().maskedEmail }) }}
+            }
+          }
+          @default {
+            {{ t('account.twoFactorLogin.codeHint') }}
+          }
+        }
+      </p>
+    </div>
+
+    @if (rememberDeviceDays(); as days) {
+      <div hlmField orientation="horizontal">
+        <hlm-checkbox
+          inputId="two-factor-remember-device"
+          [checked]="rememberDevice()"
+          [disabled]="busy()"
+          (checkedChange)="rememberDevice.set($event)"
+        />
+        <label hlmFieldLabel for="two-factor-remember-device">{{
+          t('account.twoFactorLogin.rememberDevice', { days })
+        }}</label>
+      </div>
+    }
+
+    @if (method() === 'passkey') {
+      <!-- 只有一个按钮：本人点了才调起浏览器，不自动弹出 -->
+      <div class="flex flex-col gap-3" data-testid="two-factor-passkey">
+        <button
+          hlmBtn
+          type="button"
+          class="w-full"
+          data-testid="two-factor-passkey-submit"
+          [id]="inputIds.passkey"
+          [attr.aria-describedby]="error() || passkeyFailure() ? errorId : null"
+          [disabled]="busy() || passkeySupport !== 'supported'"
+          (click)="verifyWithPasskey()"
+        >
+          @if (busy()) {
+            <hlm-spinner class="text-base" data-icon="inline-start" />
+          } @else {
+            <ng-icon name="lucideFingerprint" data-icon="inline-start" />
+          }
+          {{ t('account.twoFactorLogin.passkeySubmit') }}
+        </button>
+        @if (passkeySupport !== 'supported') {
+          <p class="text-muted-foreground text-sm" data-testid="two-factor-passkey-unsupported">
+            {{ t('account.twoFactorLogin.passkeyUnsupported') }}
+          </p>
+        } @else if (error(); as message) {
+          <hlm-field-error forceShow data-testid="two-factor-error" [id]="errorId">{{
+            message
+          }}</hlm-field-error>
+        } @else if (passkeyFailure() === 'cancelled') {
+          <!-- 本人取消不是错误：中性说明，再点一次即可 -->
+          <p
+            class="text-muted-foreground text-sm"
+            role="status"
+            data-testid="two-factor-passkey-cancelled"
+            [id]="errorId"
+          >
+            {{ t('account.twoFactorLogin.passkeyCancelled') }}
+          </p>
+        } @else if (passkeyFailure()) {
+          <hlm-field-error forceShow data-testid="two-factor-error" [id]="errorId">{{
+            t('account.twoFactorLogin.passkeyFailed')
+          }}</hlm-field-error>
+        }
+      </div>
+    } @else {
+      <form
+        #verificationRoot
+        class="flex flex-col gap-4"
+        novalidate
+        (submit)="$event.preventDefault(); submit()"
+      >
+        @if (method() === 'recoveryCode') {
+          <div hlmField>
+            <label hlmFieldLabel [for]="inputIds.recoveryCode">{{
+              t('account.twoFactorLogin.recoveryLabel')
+            }}</label>
+            <input
+              hlmInput
+              class="font-mono"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              data-testid="two-factor-recovery-input"
+              [id]="inputIds.recoveryCode"
+              [aria-invalid]="error() ? true : undefined"
+              [formField]="verificationForm.value"
+              (input)="onValueChange($any($event.target).value)"
+            />
+            @if (!error()) {
+              @for (error of verificationForm.value().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            }
+            @if (error(); as message) {
+              <hlm-field-error forceShow data-testid="two-factor-error" [id]="errorId">{{
+                message
+              }}</hlm-field-error>
+            }
+          </div>
+        } @else {
+          <div hlmField>
+            <!-- 身份验证器与邮箱验证码都是 6 位：同一个输入组件，换方式时清空并换标签 -->
+            <app-otp-code-input
+              data-testid="two-factor-code-input"
+              [inputId]="inputIds[method()]"
+              [label]="
+                method() === 'email'
+                  ? t('account.twoFactorLogin.emailLabel')
+                  : t('account.twoFactorLogin.codeLabel')
+              "
+              [autofocus]="true"
+              [describedBy]="codeDescribedBy()"
+              [formField]="verificationForm.value"
+              (valueChange)="onValueChange($event)"
+              (completed)="submit()"
+            />
+            @if (!error()) {
+              @for (error of verificationForm.value().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            }
+            @if (error(); as message) {
+              <hlm-field-error forceShow data-testid="two-factor-error" [id]="errorId">{{
+                message
+              }}</hlm-field-error>
+              @if (showReuseHint()) {
+                <!-- 同一个码只能用一次：刚用过的码（如刚在别处确认身份）会被拒 -->
+                <hlm-field-description
+                  data-testid="two-factor-code-reuse-hint"
+                  [id]="reuseHintId"
+                  >{{ t('common.twoFactorCodeReuseHint') }}</hlm-field-description
+                >
+              }
+            }
+            @if (method() === 'email') {
+              <!-- 套一层：字段里的直接子元素会被拉满整行，按钮文字随之居中 -->
+              <div>
+                <button
+                  hlmBtn
+                  variant="link"
+                  size="sm"
+                  class="px-0"
+                  type="button"
+                  data-testid="two-factor-email-resend"
+                  [disabled]="sendingEmail() || resend.remaining() > 0"
+                  (click)="sendEmailCode()"
+                >
+                  @if (sendingEmail()) {
+                    <!-- 不标 inline-start：链接按钮没有左内边距，标了会在发送期间右移。 -->
+                    <hlm-spinner class="text-base" />
+                  }
+                  {{
+                    resend.remaining() > 0
+                      ? t('account.twoFactorLogin.resendIn', { seconds: resend.remaining() })
+                      : t('account.twoFactorLogin.resend')
+                  }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+        <button
+          hlmBtn
+          type="submit"
+          class="w-full"
+          data-testid="two-factor-submit"
+          [disabled]="busy()"
+        >
+          @if (busy()) {
+            <hlm-spinner class="text-base" data-icon="inline-start" />
+          }
+          {{ t('account.twoFactorLogin.submit') }}
+        </button>
+      </form>
+    }
+
+    @if (alternatives().length > 1 && showAlternatives()) {
+      <!-- 两种以上备选：展开后列出其余方式，恢复码在最后 -->
+      <app-two-factor-method-list
+        [methods]="alternatives()"
+        [maskedEmail]="prompt().maskedEmail"
+        (selected)="selectMethod($event)"
+      />
+    }
+
+    <!--
+    主按钮下一行左右分置：左边退回上一步（淡色），右边换一种方式（主色）。
+    放不下时右边整体换到下一行，仍靠右
+  -->
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+      <button
+        hlmBtn
+        variant="link"
+        size="sm"
+        class="text-muted-foreground px-0"
+        type="button"
+        data-testid="two-factor-back"
+        (click)="cancelled.emit({ reason: 'back' })"
+      >
+        {{ t('account.twoFactorLogin.back') }}
+      </button>
+      @if (alternatives().length === 1) {
+        <!-- 只有一种备选：直接写明换成什么 -->
+        @let alternative = alternatives()[0];
+        <button
+          hlmBtn
+          variant="link"
+          size="sm"
+          class="ms-auto px-0"
+          type="button"
+          data-testid="two-factor-toggle-mode"
+          [attr.data-method]="alternative"
+          (click)="selectMethod(alternative)"
+        >
+          @switch (alternative) {
+            @case ('recoveryCode') {
+              {{ t('account.twoFactorLogin.useRecovery') }}
+            }
+            @case ('passkey') {
+              {{ t('account.twoFactorLogin.usePasskey') }}
+            }
+            @case ('email') {
+              {{ t('account.twoFactorLogin.useEmail') }}
+            }
+            @default {
+              {{ t('account.twoFactorLogin.useCode') }}
+            }
+          }
+        </button>
+      } @else if (alternatives().length > 1 && !showAlternatives()) {
+        <button
+          hlmBtn
+          variant="link"
+          size="sm"
+          class="ms-auto px-0"
+          type="button"
+          data-testid="two-factor-other-methods"
+          (click)="showAlternatives.set(true)"
+        >
+          {{ t('common.twoFactorMethods.other') }}
+        </button>
+      }
+    </div>
+  </div>
+</ng-container>

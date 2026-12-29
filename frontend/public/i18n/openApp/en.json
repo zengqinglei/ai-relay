@@ -1,0 +1,301 @@
+{
+  "page": {
+    "title": "Open applications"
+  },
+  "action": {
+    "create": "New open application",
+    "resetSecret": "Reset secret"
+  },
+  "filter": {
+    "allAppTypes": "All application types",
+    "allClientTypes": "All client types",
+    "appTypeLabel": "Application type",
+    "clientTypeLabel": "Client type",
+    "searchPlaceholder": "Search by name / Client ID..."
+  },
+  "toast": {
+    "created": "Open application created successfully",
+    "updated": "Open application updated successfully",
+    "deleted": "Open application deleted",
+    "secretCopied": "Secret copied",
+    "clientIdCopied": "Client ID copied"
+  },
+  "confirm": {
+    "deleteHeader": "Confirm deletion",
+    "deleteMessage": "Are you sure you want to delete this open application? Clients using this Client ID will no longer be able to sign in.",
+    "resetSecretHeader": "Confirm secret reset",
+    "resetSecretMessage": "Are you sure you want to reset this open application's client secret? The old secret will be invalidated immediately."
+  },
+  "secret": {
+    "resetHeader": "Client secret reset",
+    "createdHeader": "Client credentials created",
+    "applicationLabel": "Application:",
+    "clientSecret": "Client secret",
+    "copyClientId": "Copy Client ID",
+    "copySecret": "Copy client secret",
+    "warning": "Please copy and store it securely now; the secret will not be shown in plain text again.",
+    "copyAndClose": "Copy and close"
+  },
+  "appType": {
+    "web": "Web",
+    "native": "Desktop/Native"
+  },
+  "dialog": {
+    "editHeader": "Edit open application",
+    "createHeader": "New open application",
+    "description": "Configure the client's identity, type, and OAuth capabilities.",
+    "loading": "Loading open application..."
+  },
+  "field": {
+    "template": "Application template",
+    "templatePlaceholder": "Select a template to quickly fill in",
+    "displayName": "Application name",
+    "displayNamePlaceholder": "e.g. My Desktop App",
+    "clientIdPlaceholder": "e.g. my-desktop-app",
+    "applicationType": "Application type",
+    "clientType": "Client type",
+    "clientId": "Client ID",
+    "redirectUris": "Redirect URIs",
+    "postLogoutRedirectUris": "Post Logout Redirect URIs",
+    "permissions": "Permissions",
+    "requirements": "Requirements",
+    "homeUrl": "Home URL",
+    "showInSwitcher": "Show in system switcher"
+  },
+  "template": {
+    "web": "Web PKCE client",
+    "desktop": "Desktop PKCE client",
+    "desktopDisplayName": "My Desktop App"
+  },
+  "clientType": {
+    "publicLabel": "Public",
+    "confidentialLabel": "Confidential"
+  },
+  "permission": {
+    "authorizationEndpoint": "Authorization endpoint",
+    "tokenEndpoint": "Token endpoint",
+    "endSessionEndpoint": "End session endpoint",
+    "authorizationCode": "Authorization code",
+    "authorizationCodeFlow": "Authorization code flow",
+    "refreshToken": "Refresh token",
+    "codeResponse": "Code response",
+    "scopeOpenid": "Identity",
+    "scopeProfile": "Profile",
+    "scopeEmail": "Email",
+    "scopeRoles": "Roles",
+    "scopeOfflineAccess": "Offline access",
+    "notConfigured": "Not configured"
+  },
+  "requirement": {
+    "forcePkce": "Force PKCE"
+  },
+  "section": {
+    "callback": "Callback URIs",
+    "authorization": "Authorization capabilities"
+  },
+  "redirectUri": {
+    "hint": "Callback URI after sign-in completes",
+    "placeholder": "https://example.com/callback or my-desktop-app://oauth/callback",
+    "invalid": "Please enter a valid absolute URI without a fragment.",
+    "empty": "No Redirect URI configured yet"
+  },
+  "postLogoutUri": {
+    "hint": "Redirect URI after logout",
+    "empty": "No Post Logout Redirect URI configured yet"
+  },
+  "permissions": {
+    "placeholder": "Select authorization capabilities"
+  },
+  "requirements": {
+    "placeholder": "Select security requirements",
+    "offlineAccessHint": "refresh_token is allowed; consider also granting the offline_access scope."
+  },
+  "sessionBound": {
+    "title": "Bound to the sign-in session",
+    "hint": "Authorization codes and refresh tokens stop working once the user signs out, the device is revoked, or the session goes idle. Turn on for browser (BFF) clients; turn off for offline clients that must keep refreshing.",
+    "unset": "This application was registered before session binding existed. Choose explicitly before saving."
+  },
+  "table": {
+    "currentPageReport": "{{total}} total",
+    "colApp": "Application",
+    "colType": "Type",
+    "colPermissions": "Capabilities",
+    "colSecurity": "Security",
+    "colRedirectUris": "Redirect URIs",
+    "colPostLogoutRedirectUris": "Post logout redirect URIs",
+    "colCreatedAt": "Created at",
+    "noPkce": "No PKCE",
+    "secretSet": "Secret set",
+    "noSecret": "No secret",
+    "emptyTitle": "No open applications yet",
+    "emptyHint": "Create a new open application"
+  },
+  "popover": {
+    "empty": "Nothing configured",
+    "permissionsTrigger": "View all authorization capabilities of {{name}} ({{count}})",
+    "redirectUrisTrigger": "View all redirect URIs of {{name}} ({{count}})",
+    "filterPermissions": "Filter capabilities",
+    "filterRedirectUris": "Filter redirect URIs",
+    "noMatches": "No matching entries"
+  },
+  "homeUrl": {
+    "hint": "Absolute HTTPS URL. Development allows HTTP loopback addresses. Empty callback lists are prefilled as suggestions.",
+    "invalid": "Enter an absolute HTTPS URL (HTTP loopback is allowed in development)."
+  },
+  "tabs": {
+    "label": "Open application views",
+    "apps": "Applications",
+    "clients": "Machine clients",
+    "apis": "Service APIs"
+  },
+  "serviceClient": {
+    "searchPlaceholder": "Search by name / Client ID...",
+    "kindLabel": "Kind",
+    "kind": {
+      "internal": "Internal service",
+      "partner": "External partner"
+    },
+    "create": "New machine client",
+    "col": {
+      "client": "Client",
+      "kind": "Kind",
+      "scopes": "Callable APIs",
+      "exchange": "Token exchange",
+      "createdAt": "Created at"
+    },
+    "exchangeOn": "On ({{count}})",
+    "exchangeOff": "Off",
+    "noScopes": "None",
+    "scopesTitle": "Callable APIs",
+    "scopesTrigger": "View all callable APIs of {{name}} ({{count}})",
+    "filterScopes": "Filter APIs",
+    "emptyTitle": "No machine clients yet",
+    "emptyHint": "Create an internal service or an external partner client",
+    "dialog": {
+      "createInternalHeader": "New internal service",
+      "createPartnerHeader": "New external partner",
+      "editHeader": "Edit machine client",
+      "description": "Choose which service APIs this client may call. The client secret is shown only once."
+    },
+    "section": {
+      "basic": "Basic information",
+      "apis": "Callable APIs",
+      "exchange": "Token exchange"
+    },
+    "field": {
+      "displayName": "Name",
+      "displayNamePlaceholder": "e.g. Order sync service",
+      "clientIdPlaceholder": "e.g. order-sync-service",
+      "partnerName": "Partner",
+      "partnerContact": "Contact",
+      "partnerNote": "Note",
+      "clientCredentials": "Allow direct calls (client_credentials)",
+      "clientCredentialsHint": "The client gets tokens for the APIs above with its own credentials.",
+      "tokenExchange": "Allow token exchange",
+      "tokenExchangeHint": "The client exchanges a user's token for one addressed to a target below. Picking a target also grants it as a callable API.",
+      "targets": "Exchange targets"
+    },
+    "partnerHint": "External partners can only call APIs that are open to external partners.",
+    "noApis": "No service APIs are available",
+    "noTargets": "No API can be used as an exchange target",
+    "apiDisabled": "Disabled",
+    "toast": {
+      "created": "Machine client created",
+      "updated": "Machine client updated",
+      "deleted": "Machine client deleted"
+    },
+    "confirm": {
+      "deleteMessage": "Delete machine client {{name}}? Services using this Client ID will no longer get tokens.",
+      "resetSecretMessage": "Reset the secret of {{name}}? The old secret stops working immediately."
+    }
+  },
+  "serviceApi": {
+    "create": "New service API",
+    "builtIn": "Built-in",
+    "col": {
+      "name": "API",
+      "audience": "Audience",
+      "owner": "Owner client",
+      "external": "External",
+      "exchangeTarget": "Exchange target",
+      "status": "Status"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "status": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "emptyTitle": "No service APIs yet",
+    "emptyHint": "Register the APIs that machine clients may call",
+    "dialog": {
+      "createHeader": "New service API",
+      "editHeader": "Edit service API",
+      "description": "The name is the OAuth scope and the audience is written to the token. Neither can change after creation."
+    },
+    "field": {
+      "name": "Name (scope)",
+      "namePlaceholder": "e.g. orders.read",
+      "audience": "Audience",
+      "audiencePlaceholder": "e.g. https://orders.internal",
+      "displayName": "Display name",
+      "owner": "Owner client",
+      "ownerPlaceholder": "Select an internal service",
+      "ownerHint": "Only the owner client may exchange user tokens issued for this API.",
+      "exchangeTarget": "Can be an exchange target",
+      "external": "Open to external partners",
+      "disabled": "Disabled",
+      "disabledHint": "No new tokens are issued for this API. Existing grants are kept."
+    },
+    "noOwners": "Create an internal service client first",
+    "toast": {
+      "created": "Service API created",
+      "updated": "Service API updated"
+    }
+  },
+  "serviceAccess": {
+    "export": "Export",
+    "import": "Import",
+    "dialog": {
+      "header": "Import service access manifest",
+      "description": "Creates and aligns the service APIs and internal service clients declared in the manifest. Items that exist only in this environment are kept.",
+      "file": "Manifest file",
+      "fileHint": "A JSON file exported from another environment or written by hand.",
+      "fileInvalid": "The file is not valid JSON.",
+      "previewing": "Comparing with this environment...",
+      "noChanges": "This environment already matches the manifest.",
+      "back": "Choose another file",
+      "apply": "Apply"
+    },
+    "section": {
+      "created": "To create ({{count}})",
+      "aligned": "To align ({{count}})",
+      "extra": "Extra in this environment, kept ({{count}})",
+      "none": "None"
+    },
+    "kind": {
+      "serviceApi": "Service API",
+      "serviceClient": "Internal service"
+    },
+    "field": {
+      "displayName": "Display name",
+      "ownerClientId": "Owner client",
+      "exchangeTarget": "Can be an exchange target",
+      "external": "Open to external partners",
+      "disabled": "Disabled",
+      "scopes": "Callable APIs",
+      "clientCredentials": "Direct calls (client_credentials)",
+      "tokenExchange": "Token exchange",
+      "exchangeTargets": "Exchange targets"
+    },
+    "emptyValue": "(empty)",
+    "toast": {
+      "imported": "Service access manifest imported"
+    }
+  },
+  "reauth": {
+    "serviceClient": "Changing machine clients changes which services can call each other.",
+    "serviceApi": "Changing a service API affects which clients can call it.",
+    "serviceAccess": "Importing the service access manifest changes service access in bulk."
+  }
+}

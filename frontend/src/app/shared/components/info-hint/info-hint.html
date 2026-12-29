@@ -1,0 +1,39 @@
+<!-- 一个按钮两种打开方式：悬停与键盘聚焦走 Tooltip，点按走 Popover（触屏只有这一种）。Popover 打开期间禁用 Tooltip。
+   说明里的换行（如设置行末尾的“默认：回落值”）在两处都分行显示 -->
+<hlm-popover
+  class="contents"
+  align="start"
+  [sideOffset]="4"
+  [autoFocus]="false"
+  (stateChanged)="onStateChanged($event)"
+>
+  <button
+    #trigger
+    type="button"
+    hlmBtn
+    hlmPopoverTrigger
+    variant="ghost"
+    size="icon-sm"
+    class="text-muted-foreground -my-2"
+    data-testid="info-hint"
+    [attr.aria-label]="label() ?? text()"
+    [hlmTooltip]="tip"
+    [tooltipDisabled]="open()"
+  >
+    <ng-icon name="lucideInfo" />
+  </button>
+  <hlm-popover-content
+    *hlmPopoverPortal
+    class="w-fit max-w-72 px-3 py-2 text-start text-xs whitespace-pre-line wrap-anywhere"
+    data-testid="info-hint-popover"
+    [appPopoverAria]="label() ?? text()"
+  >
+    {{ text() }}
+  </hlm-popover-content>
+</hlm-popover>
+<!-- 连续长值（地址、客户端标识）在窄视口里也要看全：限宽并允许任意处折行 -->
+<ng-template #tip>
+  <span class="block max-w-[min(18rem,calc(100vw-3.5rem))] whitespace-pre-line wrap-anywhere">{{
+    text()
+  }}</span>
+</ng-template>

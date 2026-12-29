@@ -1,0 +1,84 @@
+<ng-container *transloco="let t">
+  <header
+    class="h-14 shrink-0 bg-background/95 backdrop-blur border-b border-border z-30 sticky top-0"
+  >
+    <!-- 页面的 h1 由两种布局共用的页头按页面标题输出，页面内标题从 h2 起；未设标题的页不输出 -->
+    @if (layoutService.title(); as pageTitle) {
+      <h1 class="sr-only" data-testid="page-heading">{{ pageTitle }}</h1>
+    }
+    <!-- 顶栏布局的内容与正文同宽（max-w-7xl、同样的左右内边距），左右边缘与页面内容对齐。
+         页头内容层是尺寸容器：侧栏展开时页头比视口窄，右侧控件按 @…/header 断点（页头内容宽度）切换，不按视口 -->
+    <div
+      class="@container/header mx-auto flex h-full w-full items-center justify-between gap-2"
+      [class]="layout() === 'topbar' ? 'max-w-7xl px-4 sm:px-6' : 'px-4 md:px-6'"
+    >
+      <div class="flex items-center gap-2 flex-1 min-w-0">
+        @if (layout() === 'topbar') {
+          <app-workspace-nav />
+        } @else {
+          <button
+            hlmSidebarTrigger
+            position="bottom"
+            [attr.aria-label]="t('common.toggleSidebar')"
+            [hlmTooltip]="sidebarTip"
+          ></button>
+          <ng-template #sidebarTip>
+            <span class="flex items-center gap-2">
+              {{ t('common.toggleSidebar') }}
+              <kbd hlmKbdGroup
+                ><kbd hlmKbd>{{ sidebarShortcut }}</kbd></kbd
+              >
+            </span>
+          </ng-template>
+
+          <!-- 手机屏宽不放面包屑：操作区占去大半后只剩一两个字，起不到定位作用；返回上级走侧栏抽屉 -->
+          <hlm-separator orientation="vertical" class="!h-6 !self-center max-sm:!hidden" />
+
+          <app-page-breadcrumb class="flex-1 max-sm:hidden" />
+        }
+      </div>
+
+      <div class="flex shrink-0 items-center gap-3">
+        <!-- 搜索入口：打开命令面板（⌘K / Ctrl+K）。放在操作区最前，不居中：居中要左右等宽，宽页头里面包屑反而被截断。
+             页头窄时收成图标按钮；页面自带搜索入口时不重复显示。 -->
+        @if (!layoutService.pageHasSearch()) {
+          <button
+            type="button"
+            hlmBtn
+            variant="outline"
+            size="sm"
+            class="text-muted-foreground hidden w-56 justify-start font-normal @4xl/header:inline-flex"
+            data-testid="header-search"
+            (click)="commandPalette.open()"
+          >
+            <ng-icon name="lucideSearch" />
+            {{ t('layout.commandPalette.search') }}
+            <kbd hlmKbd class="ms-auto">{{ searchShortcut }}</kbd>
+          </button>
+          <button
+            type="button"
+            hlmBtn
+            variant="ghost"
+            size="icon-sm"
+            class="@4xl/header:hidden"
+            [attr.aria-label]="t('layout.commandPalette.search')"
+            [hlmTooltip]="t('layout.commandPalette.search')"
+            data-testid="header-search-icon"
+            (click)="commandPalette.open()"
+          >
+            <ng-icon name="lucideSearch" />
+          </button>
+        }
+        @if (layout() === 'topbar') {
+          <app-workspace-nav placement="end" />
+        }
+        <!-- 窄页头只留通知与模拟状态，主题与语言在个人设置的偏好里改，给面包屑上级留出触屏目标 -->
+        <div class="hidden items-center gap-3 @3xl/header:flex">
+          <app-theme-mode-toggle />
+          <app-language-switcher />
+        </div>
+        <app-user-menu variant="topbar" />
+      </div>
+    </div>
+  </header>
+</ng-container>

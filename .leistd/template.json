@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "package": {
+    "id": "Leistd.Templates",
+    "version": "2.1.0-beta.284",
+    "sourceSha": "f7672150855eaa896c8cc5bb826c1e3c22727e7b"
+  },
+  "sdkVersion": "10.0.405",
+  "name": "AiRelay",
+  "parameters": {
+    "ServiceRole": "Identity",
+    "TenantStaffAccess": "Impersonation",
+    "IncludeFrontend": true,
+    "IncludeMultiTenancy": false,
+    "IncludeRealTime": false,
+    "IncludeEmail": true,
+    "IncludeOperationRecords": true,
+    "IncludeNotifications": false,
+    "IncludeWebhooks": false,
+    "IncludeDistributedEvents": false,
+    "IncludeExternalLogin": true,
+    "IncludeLocalization": true,
+    "Ci": "github"
+  },
+  "userSecretsIds": {
+    "backend/src/AiRelay.Api/AiRelay.Api.csproj": "1830730e-3a2f-4c9a-9c8d-9bbef3f6d2f7",
+    "backend/src/AiRelay.DbMigrator/AiRelay.DbMigrator.csproj": "1830730e-3a2f-4c9a-9c8d-9bbef3f6d2f7"
+  }
+}

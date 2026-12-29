@@ -1,0 +1,31 @@
+{
+  "searchPlaceholder": "Search roles",
+  "create": "New role",
+  "colName": "Role",
+  "colUsers": "Users",
+  "colPermissions": "Permissions",
+  "static": "Built-in",
+  "default": "Default",
+  "staticRoleHint": "Built-in roles cannot be deleted",
+  "createTitle": "New role",
+  "editTitle": "Edit role",
+  "editDescription": "Name is the stable identifier and cannot be changed after creation.",
+  "fieldName": "Name",
+  "fieldDisplayName": "Display name",
+  "fieldDescription": "Description",
+  "fieldIsDefault": "Assign to new users by default",
+  "saved": "Role saved",
+  "deleted": "Role deleted",
+  "reauth": "Changing roles and their permissions changes what members can do.",
+  "deleteTitle": "Delete role",
+  "deleteDescription": "Delete \"{{name}}\"? Its permission grants will be removed as well.",
+  "configurePermissions": "Configure permissions",
+  "title": "Roles",
+  "colSort": "Sort",
+  "colCreatedAt": "Created at",
+  "table": {
+    "currentPageReport": "{{total}} in total",
+    "emptyTitle": "No roles yet",
+    "emptyHint": "Create a new role"
+  }
+}

@@ -1,0 +1,586 @@
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css';
+
+@import '@spartan-ng/brain/hlm-tailwind-preset.css';
+
+/* 正文字体 Geist、等宽字体 Geist Mono；业务项目可替换为品牌字体或系统字体栈。 */
+@import '@fontsource/geist/400.css';
+@import '@fontsource/geist/500.css';
+@import '@fontsource/geist/600.css';
+@import '@fontsource/geist-mono/400.css';
+@import '@fontsource/geist-mono/500.css';
+
+/*
+ * 不要给 html/body 加 scrollbar-gutter: stable：常规滚动条（Windows 默认）下它让 CDK 浮层容器比
+ * documentElement.clientWidth 窄一个槽位，而 CDK 按 clientWidth 摆放右对齐的浮层，下拉菜单会整体偏移。
+ * 主布局在内部容器里滚动，文档本身不滚动，这条样式也没有要防的跳动。
+ */
+html,
+body {
+  height: 100%;
+}
+
+/* 全局细滚动条：用 CSS 标准属性 + Spartan 语义色变量（现代浏览器原生支持，无需 webkit 伪元素）。 */
+* {
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+/*
+ * 语义色使用规范（保持克制、避免花哨）：
+ * - primary            : 主操作 / 最高强调（主按钮、当前项、最高权限分类）
+ * - destructive（红）  : 仅危险 / 删除 / 错误（删除、错误提示、校验失败、无 PKCE 等安全风险），不用于普通分类
+ * - warning（amber）   : 需注意但非错误（一次性密钥提示、重置告警）
+ * - success（绿）      : 正态 / 成功（启用、已验证、成功 toast）
+ * - secondary / muted  : 次要 / 中性（普通分类、禁用态、辅助文字）
+ * 用法见 docs/standards/frontend-ui.md §2.3 与 §2.6。
+ */
+
+/*
+ * Spartan UI 主题变量，按品牌改这些变量即可换整套配色。
+ *
+ * - 品牌色相 250 跨主题恒定，亮暗只调明度与彩度（亮色 L=0.52 保证白字可读，暗色 L=0.72）；
+ *   --primary / --ring / --sidebar-primary / --sidebar-ring 必须始终同色。
+ * - 中性色带少量跟随品牌色相的彩度（C≈0.004–0.01），纯灰与品牌色并置显脏。
+ * - destructive / warning / success 既作文字色又作淡色底（bg-*\/10~25），判据是文字压在自身
+ *   淡色底上 ≥ 4.5:1，亮暗分开定值；淡色底 alpha 上限 0.25。改这些值后重新核算。
+ * - 表面分层：亮色画布（sidebar）最暗，主面板（background）与卡片同为白色，靠描边与阴影分层；
+ *   暗色不用纯黑，分五层逐级提亮（sidebar < background < card < popover < muted）。
+ * - 中性色彩度统一取 0.004–0.006；accent 用于悬停，不带品牌色调。当前导航项用 sidebar-accent
+ *   （亮色白底，与画布拉开）加细描边。
+ * - input 是控件边界，比装饰分隔线 border 深一档，二者分开定值。
+ * - info 是中性提示色（toast 的 info 图标），不借用 primary。
+ * - chart-1…5 是图表序列色，色相彼此间隔 ≥ 60°，亮色在卡片上 ≥ 3:1；暗色整体提亮。
+ * - hero-* 是营销面板（认证页品牌面板）的固定深色表面，亮暗主题同值，不跟随主题切换；
+ *   强调色取品牌色相的浅色档，文字在 hero 上 ≥ 4.5:1。
+ */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.18 0.01 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.01 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.01 255);
+  --primary: oklch(0.52 0.16 250);
+  --primary-foreground: oklch(0.99 0.002 250);
+  --secondary: oklch(0.966 0.004 250);
+  --secondary-foreground: oklch(0.24 0.02 255);
+  --muted: oklch(0.966 0.004 250);
+  --muted-foreground: oklch(0.505 0.015 255);
+  --accent: oklch(0.955 0.005 250);
+  --accent-foreground: oklch(0.24 0.02 255);
+  --destructive: oklch(0.457 0.245 27.325);
+  --warning: oklch(0.47 0.12 70);
+  --warning-foreground: oklch(0.99 0.01 80);
+  --success: oklch(0.51 0.13 155);
+  --success-foreground: oklch(0.99 0.01 155);
+  --info: oklch(0.52 0.12 230);
+  --border: oklch(0.925 0.005 250);
+
+  /*
+   * 交互控件的边界（输入框、复选框、描边按钮）比装饰分隔线深一档、带品牌色相的冷灰，
+   * 在白底与 muted 底上都看得出轮廓又不压过内容；聚焦时由 --ring 给出强指示。
+   */
+  --input: oklch(0.86 0.02 250);
+  --ring: oklch(0.52 0.16 250);
+  --chart-1: oklch(0.52 0.16 250);
+  --chart-2: oklch(0.6 0.11 195);
+  --chart-3: oklch(0.66 0.15 70);
+  --chart-4: oklch(0.55 0.17 300);
+  --chart-5: oklch(0.6 0.02 255);
+  --sidebar: oklch(0.966 0.004 250);
+  --sidebar-foreground: oklch(0.18 0.01 255);
+  --sidebar-primary: oklch(0.52 0.16 250);
+  --sidebar-primary-foreground: oklch(0.99 0.002 250);
+  --sidebar-accent: oklch(1 0 0);
+  --sidebar-accent-foreground: oklch(0.18 0.01 255);
+  --sidebar-border: oklch(0.925 0.005 250);
+  --sidebar-ring: oklch(0.52 0.16 250);
+  --hero: oklch(0.23 0.015 250);
+  --hero-foreground: oklch(0.97 0.004 250);
+  --hero-muted: oklch(0.78 0.015 250);
+  --hero-accent: oklch(0.78 0.11 250);
+  --hero-border: oklch(1 0 0 / 12%);
+  --hero-surface: oklch(1 0 0 / 5%);
+
+  color-scheme: light;
+}
+
+:root.dark {
+  --background: oklch(0.2 0.006 255);
+  --foreground: oklch(0.94 0.003 255);
+  --card: oklch(0.225 0.006 255);
+  --card-foreground: oklch(0.94 0.003 255);
+  --popover: oklch(0.25 0.006 255);
+  --popover-foreground: oklch(0.94 0.003 255);
+  --primary: oklch(0.72 0.14 250);
+  --primary-foreground: oklch(0.18 0.02 255);
+  --secondary: oklch(0.27 0.006 255);
+  --secondary-foreground: oklch(0.94 0.003 255);
+  --muted: oklch(0.27 0.006 255);
+  --muted-foreground: oklch(0.72 0.012 250);
+  --accent: oklch(0.28 0.006 255);
+  --accent-foreground: oklch(0.94 0.003 255);
+  --destructive: oklch(0.759 0.191 22.216);
+  --warning: oklch(0.8 0.14 75);
+  --warning-foreground: oklch(0.2 0.03 70);
+  --success: oklch(0.76 0.15 155);
+  --success-foreground: oklch(0.2 0.03 155);
+  --info: oklch(0.75 0.11 230);
+  --border: oklch(1 0 0 / 10%);
+
+  /* 交互控件的边界单独提亮：装饰分隔线可以淡，输入框与描边按钮的边界必须看得清 */
+  --input: oklch(1 0 0 / 22%);
+  --ring: oklch(0.72 0.14 250);
+  --chart-1: oklch(0.72 0.14 250);
+  --chart-2: oklch(0.72 0.11 195);
+  --chart-3: oklch(0.8 0.14 75);
+  --chart-4: oklch(0.68 0.16 300);
+  --chart-5: oklch(0.7 0.02 255);
+  --sidebar: oklch(0.165 0.005 250);
+  --sidebar-foreground: oklch(0.94 0.003 255);
+  --sidebar-primary: oklch(0.72 0.14 250);
+  --sidebar-primary-foreground: oklch(0.18 0.02 255);
+  --sidebar-accent: oklch(0.255 0.006 255);
+  --sidebar-accent-foreground: oklch(0.94 0.003 255);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.72 0.14 250);
+
+  color-scheme: dark;
+}
+
+/*
+ * 字体与语义色接入 Tailwind：body 用 font-sans；success、warning、info 与 hero-* 暴露为语义工具类。
+ * --font-mono 必须在这里定义：Spartan 预设写的是 var(--font-mono) 自引用，不定义时 font-mono 落回正文字体。
+ */
+@theme {
+  --font-sans: 'Geist', system-ui, sans-serif;
+  --font-mono:
+    'Geist Mono', ui-monospace, 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono',
+    'Courier New', monospace;
+}
+
+@theme inline {
+  --animate-indeterminate: indeterminate 4s ease-in-out infinite;
+
+  @keyframes indeterminate {
+    0% {
+      transform: translateX(-100%) scaleX(0.5);
+    }
+
+    100% {
+      transform: translateX(100%) scaleX(0.5);
+    }
+  }
+
+  /* 导航等待条：官方 indeterminate 从视口外起步、4s 一程，短于 1s 的等待看不到滑块；这里从左缘半露起步、1.5s 一程 */
+  --animate-navigation-progress: navigation-progress 1.5s cubic-bezier(0.65, 0.05, 0.36, 1) infinite;
+
+  @keyframes navigation-progress {
+    0% {
+      transform: translateX(-50%) scaleX(0.5);
+    }
+
+    100% {
+      transform: translateX(75%) scaleX(0.5);
+    }
+  }
+
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-info: var(--info);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-accent: var(--hero-accent);
+  --color-hero-border: var(--hero-border);
+  --color-hero-surface: var(--hero-surface);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+
+  /*
+   * 校验不通过时只标红输入框与错误提示，标签保持正文色。spartan 的 Field 会把整个字段容器染成
+   * destructive，标签自身不设颜色、随之继承变红；这里直接给标签定色，不改按上游维护的 libs/ui。
+   */
+  [data-slot='field'][data-matches-spartan-invalid='true']
+    :is([data-slot='label'], [data-slot='field-label']) {
+    color: var(--color-foreground);
+  }
+
+  /* Tailwind v4 preflight 不再给 button 默认手型光标，这里补回。 */
+  button:not([disabled]),
+  [role='button']:not([disabled]) {
+    cursor: pointer;
+  }
+}
+
+/*
+ * 以下规则调整 Spartan 组件在本项目的表现。样式表能区分的调整写在这里而不是改 libs/ui，这些组件
+ * 升级时可直接同步上游；确需改组件的已登记在 docs/standards/frontend-spartan.md，升级时逐个手工合入。
+ * 规则不放进 @layer，才能盖过组件上的 Tailwind 工具类。
+ */
+
+/*
+ * 减少动效：系统开启"减少动效"时，浮层不播放缩放、淡入淡出，侧栏、抽屉、导航菜单与开关滑块不播放位移过渡。
+ * 动画挂在浮层的开合状态（data-state 或 data-open / data-closed）上，按属性匹配即可覆盖对话框、抽屉、弹出层、下拉、提示等全部浮层；
+ * Brain 关闭浮层时只等待正在播放的动画，没有动画就立即关闭。
+ */
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-state='open'],
+    [data-state='closed'],
+    [data-state='delayed-open'],
+    [data-open],
+    [data-closed],
+    [data-motion]
+  ) {
+    animation: none;
+  }
+
+  [data-slot^='sidebar'],
+  [data-slot='sheet-content'],
+  [data-slot='switch-thumb'],
+  [data-slot^='navigation-menu'],
+  [data-slot^='navigation-menu'] * {
+    transition: none;
+  }
+}
+
+/* 提示的宽度不超出视口（hlm-tooltip），长地址、标识没有空格时也在内部折行。 */
+[role='tooltip'] {
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 对话框与抽屉的关闭按钮绝对定位在右上角，页头让出它的宽度，长标题与说明换行而不钻到按钮下面。
+ * Dialog 页头位于 content 的 24px 内边距内：32 + 16 - 24 = 24px，触屏 44 + 16 - 24 = 36px。
+ * Sheet content 无内边距，header 自带 p-4；末端 padding 须覆盖整段：32 + 16 = 48px，触屏 44 + 16 = 60px。
+ */
+[data-slot='dialog-header'] {
+  padding-inline-end: calc(var(--spacing) * 6);
+}
+
+[data-slot='sheet-header'] {
+  padding-inline-end: calc(var(--spacing) * 12);
+}
+
+@media (pointer: coarse) {
+  [data-slot='dialog-header'] {
+    padding-inline-end: calc(var(--spacing) * 9);
+  }
+
+  [data-slot='sheet-header'] {
+    padding-inline-end: calc(var(--spacing) * 15);
+  }
+}
+
+/*
+ * 下拉与组合框触发器里的选中值、占位只是一段文字（Brain 直接写 textContent）：放不下时单行截断并带省略号，
+ * 箭头留在控件内。上游把选择框的值区写成 flex + line-clamp，省略号只对块容器生效，这里改回块级文字盒；
+ * 组合框的值区没有任何收缩约束，长文字会把箭头挤出边框。隐藏状态（无值且无占位）不覆盖。
+ */
+:is([data-slot='select-value'], [data-slot='combobox-value']):not([data-hidden]) {
+  overflow: hidden;
+  display: block;
+
+  min-width: 0;
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * 触屏点按目标不小于 44px（frontend-ui.md「可访问性」）。按钮、输入框等在 helm 里按尺寸档位加了 pointer-coarse；
+ * 菜单项、选项、导航链接、侧栏菜单按钮、分段控件项、标签页项与验证码格的最小目标尺寸不随档位变化，在这里统一补足，内容多行时照常撑高。
+ * 标签列表上游定高 h-9，项加高后放开为随内容撑高。
+ * 折叠为图标的侧栏加宽到能放下 44px 的按钮（按钮本身的尺寸见 helm sidebar-menu-button）。
+ */
+@media (pointer: coarse) {
+  :is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='select-item'],
+    [data-slot='combobox-item'],
+    [data-slot='command-item'],
+    [data-slot='sidebar-menu-button']
+  ) {
+    min-height: calc(var(--spacing) * 11);
+  }
+
+  /* 横排的项还要补宽：标签短（如两个汉字）时内容宽度不到 44px；菜单项、选项与侧栏按钮占满整行，只需补高 */
+  :is(
+    [data-slot='navigation-menu-link'],
+    [data-slot='toggle-group-item'],
+    [data-slot='tabs-trigger'],
+    [data-slot='input-otp-slot']
+  ) {
+    min-width: calc(var(--spacing) * 11);
+    min-height: calc(var(--spacing) * 11);
+  }
+
+  [data-slot='tabs-list'] {
+    height: auto;
+  }
+
+  /*
+   * 页签默认 flex-1（从 0 宽平分），靠 min-width: auto 保证不窄于文字；上面的最小宽度取代了它，标签长时会压到
+   * 邻项上。改为从内容宽度起排、不收缩。
+   */
+  [data-slot='tabs-trigger'] {
+    flex: 1 0 auto;
+  }
+
+  [data-slot='sidebar'] {
+    --sidebar-width-icon: calc(var(--spacing) * 15);
+  }
+
+  /* 折叠时分组标题透明并上移一行盖住上一组的底部，按钮加高后会挡住末项的下沿，不让它接收点按 */
+  [data-collapsible='icon'] [data-slot='sidebar-group-label'] {
+    pointer-events: none;
+  }
+}
+
+/*
+ * 复选框、开关、单选的视觉尺寸不变，粗指针下用透明伪元素把命中区以控件中心铺成 44×44；伪元素的点按归属于
+ * 宿主元素：复选框与开关是 Brain 内部带点击处理的 button，单选是指示器（点按冒泡到 Brain 的指示器容器）。
+ * 伪元素只扩控件本身，容器要按各轴的伸出量为它留出空间（16px 复选框每侧 14px），否则被裁掉或与邻近目标
+ * 互相覆盖：表格里含复选框的单元格在这里补末端内边距、表头补高，起始侧靠选择列已有的内边距；
+ * 列表行由使用方留足内边距与行高。
+ */
+@media (pointer: coarse) {
+  :is(
+    [data-slot='checkbox'] [role='checkbox'],
+    [data-slot='switch'] [role='switch'],
+    [data-slot='radio-group-indicator']
+  ) {
+    position: relative;
+  }
+
+  :is(
+    [data-slot='checkbox'] [role='checkbox'],
+    [data-slot='switch'] [role='switch'],
+    [data-slot='radio-group-indicator']
+  )::after {
+    content: '';
+
+    position: absolute;
+
+    /* 定宽定高再居中：用 inset 百分比反推会因布局取整差出零点几像素 */
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+
+    width: calc(var(--spacing) * 11);
+    height: calc(var(--spacing) * 11);
+  }
+
+  :is([data-slot='table-head'], [data-slot='table-cell']):has([role='checkbox']) {
+    padding-inline-end: calc(var(--spacing) * 3.5);
+  }
+
+  [data-slot='table-head']:has([role='checkbox']) {
+    height: calc(var(--spacing) * 11);
+  }
+
+  /* 排序按钮抵消了 10px padding 与 1px 边框；相邻选择列的 44px 命中区不能被它的盒子覆盖。
+   * 表头与正文都从 11px 起排，既保留文字对齐，也让按钮的起始边恰好落在本列内。 */
+  [data-slot='table-head']:has([role='checkbox']) + [data-slot='table-head']:has([hlmBtn]),
+  [data-slot='table-cell']:has([role='checkbox']) + [data-slot='table-cell'] {
+    padding-inline-start: calc(var(--spacing) * 2.5 + 1px);
+  }
+}
+
+/*
+ * 侧栏当前项：Vega 已给 sidebar-accent 底色与 500 字重；再加一圈细描边，亮色下白底当前项才能与
+ * 同为浅色的悬停态区分开。
+ */
+[data-slot='sidebar-menu-button'][data-active='true'] {
+  box-shadow: 0 0 0 1px var(--sidebar-border);
+}
+
+/* Vega 的对话框与抽屉标题不设字号，会继承正文的 14px；恢复到卡片标题同档的 16px，与说明文字拉开层级。 */
+[data-slot='dialog-title'],
+[data-slot='sheet-title'] {
+  @apply text-base;
+}
+
+/* 可操作徽章由内部文字自行截断；外壳不裁掉子按钮外扩的焦点环。 */
+[data-slot='badge']:has(> button) {
+  overflow: visible;
+}
+
+/* 弹窗正文独立滚动，避免短视口裁掉操作区；CDK 的 block 策略负责锁住背景。 */
+[data-slot='dialog-content'] {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 2rem);
+}
+
+[data-slot='dialog-content'] > form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--dialog-padding);
+
+  min-width: 0;
+  min-height: 0;
+}
+
+/* 正文向内边距区延伸，再补回同量留白：控件仍与标题对齐，外扩焦点环不会贴着滚动裁剪边界。
+ * 横纵两轴都用等量负外边距抵消留白，视觉 gap 仍取 Helm 同源变量；表单不在正文外再裁一次。
+ */
+[data-slot='dialog-content'] [data-dialog-body] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+
+  min-width: 0;
+  min-height: 0;
+  margin-block: calc(-1 * max(var(--spacing), 3px));
+  margin-inline: calc(-1 * var(--dialog-padding));
+  padding-block: max(var(--spacing), 3px);
+  padding-inline: var(--dialog-padding);
+}
+
+[data-slot='dialog-content'] > :is(hlm-dialog-header, hlm-dialog-footer, app-dialog-close) {
+  flex-shrink: 0;
+}
+
+/*
+ * 字段面板：抽屉里同一组只读事实（摘要）放进一层浅底面板，与下方带边框的列表、代码块分出层次，
+ * 一个区块只一层框（frontend-lists.md §4）。亮暗主题都取 muted 七成；放在 components 层，使用处的
+ * 工具类仍可覆盖。
+ */
+@layer components {
+  .field-panel {
+    @apply bg-muted/70 rounded-lg p-4;
+  }
+}
+
+/*
+ * 表格列宽与对齐（列类型见 shared/utils/table-column-meta.ts 的 COLUMN_PRESETS）。th/td[appColumn] 写入
+ * data-column-type 等属性与宽度变量，TableFit 写各列分到的宽度与表格下限。固定表格布局：声明宽度是下限，
+ * TableFit 按类型权重分余量；未挂 TableFit 的子表定宽列按声明宽度，弹性列由浏览器均分。不放进 @layer，才能盖过
+ * Spartan 单元格上的 text-start、whitespace-nowrap 等工具类。宽度变量注册为不继承，展开行里的子表不会拿到外层表的值。
+ */
+@property --table-min-width {
+  inherits: false;
+  syntax: '*';
+}
+
+@property --column-flex-width {
+  inherits: false;
+  syntax: '*';
+}
+
+@property --column-size {
+  inherits: false;
+  syntax: '*';
+}
+
+@property --column-slots {
+  inherits: false;
+  syntax: '*';
+}
+
+table:has(> thead > tr > th[data-column-type]) {
+  table-layout: fixed;
+  min-width: var(--table-min-width, 0);
+}
+
+th[data-column-type] {
+  width: var(--column-flex-width, var(--column-size, auto));
+}
+
+/* 操作列：内边距 + 左分隔线 + 每槽一个 icon-sm 按钮（粗指针 44px），按钮间距 2px；<sm 全部收进菜单，只剩一槽。 */
+th[data-column-type='actions'] {
+  --action-slot: calc(var(--spacing) * 8);
+
+  width: calc(
+    var(--spacing) * 4 + 1px + var(--action-slots, var(--column-slots, 1)) *
+      (var(--action-slot) + 2px) - 2px
+  );
+}
+
+@media (pointer: coarse) {
+  th[data-column-type='actions'] {
+    --action-slot: calc(var(--spacing) * 11);
+  }
+}
+
+@media (width < 40rem) {
+  /* 槽数由指令写在行内样式上，媒体查询盖不过，另用一个变量覆盖 */
+  th[data-column-type='actions'] {
+    --action-slots: 1;
+  }
+}
+
+:is(th, td)[data-column-type]:not(
+    [data-column-type='actions'],
+    [data-column-type='control'],
+    [data-column-type='wrap']
+  ) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 允许折行的列：不截断，长串（地址、标识）也在格内折行。 */
+:is(th, td)[data-column-type='wrap'] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* 排序按钮不超出列宽，标签在按钮内截断 */
+th[data-column-type] > button {
+  max-width: 100%;
+}
+
+/* 对齐来自列类型：表头与数据同向；金额、比率、计数右对齐，统计指标居中，数字等宽。 */
+:is(th, td)[data-align='end'] {
+  text-align: end;
+}
+
+:is(th, td)[data-align='center'] {
+  text-align: center;
+}
+
+:is(th, td)[data-numeric] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 表头排序按钮默认用起始侧负外边距对齐文字；右对齐列改为贴结束侧，居中列不偏移。 */
+th[data-align='end'] > button {
+  margin-inline: 0 calc(var(--spacing) * -2.5 - 1px);
+}
+
+th[data-align='center'] > button {
+  margin-inline: 0;
+}
+
+/* 右对齐列后紧接左对齐列：两边内容各贴一侧，只隔单元格内边距，后一列左侧多留一段 */
+:is(th, td)[data-align='end'] + :is(th, td)[data-align='start'] {
+  padding-inline-start: calc(var(--spacing) * 8);
+}
+
+/* 行内操作按钮靠右：包裹容器整组靠结束侧；直放的按钮由列的 data-align='end' 靠右，不改它自身的居中 */
+td[data-column-type='actions'] > :not(button, a) {
+  justify-content: flex-end;
+}

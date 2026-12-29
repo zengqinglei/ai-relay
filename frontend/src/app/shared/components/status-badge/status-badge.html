@@ -1,0 +1,83 @@
+@if (reason(); as description) {
+  <ng-template #badge>
+    <span
+      hlmBadge
+      appStatusDot
+      class="whitespace-nowrap"
+      [class.max-w-full]="truncated()"
+      [class.min-w-0]="truncated()"
+      [class.shrink]="truncated()"
+      [variant]="variant()"
+    >
+      <span [class.truncate]="truncated()">{{ label() }}</span>
+      <ng-icon name="lucideInfo" data-icon="inline-end" aria-hidden="true" />
+    </span>
+  </ng-template>
+
+  @if (coarsePointer()) {
+    <hlm-popover
+      align="start"
+      [sideOffset]="4"
+      [autoFocus]="false"
+      [class.min-w-0]="truncated()"
+      [class.max-w-full]="truncated()"
+    >
+      <button
+        type="button"
+        hlmPopoverTrigger
+        class="focus-visible:ring-ring/50 inline-flex max-w-full min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-4xl outline-none focus-visible:ring-[3px]"
+        data-testid="status-badge-reason"
+        [attr.aria-describedby]="reasonId"
+        (click)="$event.stopPropagation()"
+      >
+        <ng-container [ngTemplateOutlet]="badge" />
+      </button>
+      <hlm-popover-content
+        *hlmPopoverPortal
+        class="w-fit max-w-64 px-3 py-2 text-start wrap-anywhere whitespace-pre-line"
+        [appPopoverAria]="label()"
+      >
+        <ng-container [ngTemplateOutlet]="fullLabel" />{{ description }}
+      </hlm-popover-content>
+    </hlm-popover>
+    <span class="sr-only" [id]="reasonId">{{ description }}</span>
+  } @else {
+    <button
+      type="button"
+      class="focus-visible:ring-ring/50 inline-flex max-w-full min-w-0 cursor-help items-center rounded-4xl outline-none focus-visible:ring-[3px]"
+      data-testid="status-badge-reason"
+      [hlmTooltip]="tooltip"
+      (click)="$event.stopPropagation()"
+    >
+      <ng-container [ngTemplateOutlet]="badge" />
+      <!-- 原因并进可访问名称：弹出提示的元素不挂自己的 aria-describedby（Brain Tooltip 收起时会删掉它） -->
+      <span class="sr-only"> {{ description }}</span>
+    </button>
+    <ng-template #tooltip>
+      <span class="block max-w-64 text-start wrap-anywhere whitespace-pre-line"
+        ><ng-container [ngTemplateOutlet]="fullLabel" />{{ description }}</span
+      >
+    </ng-template>
+  }
+  <!-- 截断时原因提示先给全文状态 -->
+  <ng-template #fullLabel>
+    @if (truncated()) {
+      <span class="block font-medium">{{ label() }}</span>
+    }
+  </ng-template>
+} @else if (truncated()) {
+  <span
+    #badgeTip="appTruncatedTooltip"
+    hlmBadge
+    appStatusDot
+    class="max-w-full min-w-0 shrink"
+    [variant]="variant()"
+    [hlmTooltip]="label()"
+    [appTruncatedTooltip]="text"
+    [attr.tabindex]="badgeTip.truncated() ? 0 : null"
+  >
+    <span #text class="truncate">{{ label() }}</span>
+  </span>
+} @else {
+  <span hlmBadge appStatusDot class="whitespace-nowrap" [variant]="variant()">{{ label() }}</span>
+}

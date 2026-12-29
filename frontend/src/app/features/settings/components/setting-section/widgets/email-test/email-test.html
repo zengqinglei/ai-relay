@@ -1,0 +1,45 @@
+<ng-container *transloco="let t">
+  <hlm-dialog-header>
+    <h2 hlmDialogTitle id="email-test-title">{{ t('settings.emailTest.title') }}</h2>
+    <p hlmDialogDescription id="email-test-description">
+      {{ t('settings.emailTest.description') }}
+    </p>
+  </hlm-dialog-header>
+  <!-- 回车即发送 -->
+  <form
+    #emailTestRoot
+    novalidate
+    class="flex flex-col gap-(--dialog-padding)"
+    data-testid="email-test"
+    (submit)="$event.preventDefault(); send()"
+  >
+    <div data-dialog-body class="flex flex-col gap-4">
+      <hlm-field>
+        <label hlmFieldLabel for="email-test-to">{{ t('settings.emailTest.recipient') }}</label>
+        <input
+          hlmInput
+          id="email-test-to"
+          type="email"
+          autocomplete="off"
+          spellcheck="false"
+          autocapitalize="off"
+          data-testid="email-test-to"
+          [formField]="emailForm.to"
+        />
+        @for (error of emailForm.to().errors(); track error.kind) {
+          <hlm-field-error [validator]="error.kind">{{
+            error.message ?? t('validation.' + error.kind, error)
+          }}</hlm-field-error>
+        }
+      </hlm-field>
+    </div>
+    <hlm-dialog-footer>
+      <button hlmBtn type="button" variant="outline" (click)="cancel()">
+        {{ t('common.cancel') }}
+      </button>
+      <button hlmBtn type="submit" data-testid="email-test-send">
+        {{ t('settings.emailTest.send') }}
+      </button>
+    </hlm-dialog-footer>
+  </form>
+</ng-container>

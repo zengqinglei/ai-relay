@@ -1,0 +1,178 @@
+<ng-container *transloco="let t">
+  <hlm-dialog
+    appKeepOpenOnHistory
+    autoFocus="first-tabbable"
+    disableClose
+    [closeOnOutsidePointerEvents]="false"
+    [state]="visible() ? 'open' : 'closed'"
+    (stateChanged)="onDialogStateChange($event)"
+  >
+    <hlm-dialog-content
+      appImeGuard
+      *hlmDialogPortal
+      [appDialogFocus]="false"
+      [showCloseButton]="false"
+      class="min-w-[min(40rem,calc(100vw_-_2rem))]"
+    >
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle tabindex="-1">
+          {{
+            isEditMode()
+              ? t('openApp.serviceApi.dialog.editHeader')
+              : t('openApp.serviceApi.dialog.createHeader')
+          }}
+        </h2>
+        <p hlmDialogDescription>{{ t('openApp.serviceApi.dialog.description') }}</p>
+      </hlm-dialog-header>
+
+      <form (submit)="$event.preventDefault(); save()" #formRoot novalidate>
+        <div data-dialog-body class="flex flex-col gap-4 py-1">
+          <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div hlmField>
+              <label hlmFieldLabel for="service-api-name">{{
+                t('openApp.serviceApi.field.name')
+              }}</label>
+              <input
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                hlmInput
+                id="service-api-name"
+                class="w-full font-mono"
+                [formField]="apiForm.name"
+                [placeholder]="t('openApp.serviceApi.field.namePlaceholder')"
+              />
+              @for (error of apiForm.name().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            </div>
+            <div hlmField>
+              <label hlmFieldLabel for="service-api-audience">{{
+                t('openApp.serviceApi.field.audience')
+              }}</label>
+              <input
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                hlmInput
+                id="service-api-audience"
+                class="w-full font-mono"
+                [formField]="apiForm.audience"
+                [placeholder]="t('openApp.serviceApi.field.audiencePlaceholder')"
+              />
+              @for (error of apiForm.audience().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            </div>
+          </section>
+
+          <div hlmField>
+            <label hlmFieldLabel for="service-api-display-name">{{
+              t('openApp.serviceApi.field.displayName')
+            }}</label>
+            <input
+              autocomplete="off"
+              hlmInput
+              id="service-api-display-name"
+              class="w-full"
+              [formField]="apiForm.displayName"
+            />
+          </div>
+
+          <div hlmField>
+            <label hlmFieldLabel for="service-api-owner">{{
+              t('openApp.serviceApi.field.owner')
+            }}</label>
+            <hlm-select class="w-full" [formField]="apiForm.ownerClientId">
+              <hlm-select-trigger buttonId="service-api-owner" class="w-full font-mono">
+                <hlm-select-value [placeholder]="t('openApp.serviceApi.field.ownerPlaceholder')" />
+              </hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal>
+                @for (owner of ownerOptions(); track owner) {
+                  <hlm-select-item [value]="owner" class="font-mono">{{ owner }}</hlm-select-item>
+                }
+              </hlm-select-content>
+            </hlm-select>
+            @if (ownerOptions().length === 0) {
+              <p hlmFieldDescription>{{ t('openApp.serviceApi.noOwners') }}</p>
+            } @else {
+              <p hlmFieldDescription>{{ t('openApp.serviceApi.field.ownerHint') }}</p>
+            }
+            @for (error of apiForm.ownerClientId().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </div>
+
+          <div hlmField orientation="horizontal">
+            <label hlmFieldLabel for="service-api-exchange-target">{{
+              t('openApp.serviceApi.field.exchangeTarget')
+            }}</label>
+            <hlm-switch
+              inputId="service-api-exchange-target"
+              [checked]="formModel().exchangeTarget"
+              (checkedChange)="setSwitch('exchangeTarget', $event)"
+            />
+          </div>
+          <div hlmField orientation="horizontal">
+            <label hlmFieldLabel for="service-api-external">{{
+              t('openApp.serviceApi.field.external')
+            }}</label>
+            <hlm-switch
+              inputId="service-api-external"
+              [checked]="formModel().external"
+              (checkedChange)="setSwitch('external', $event)"
+            />
+          </div>
+          @if (isEditMode()) {
+            <div hlmField orientation="horizontal">
+              <div hlmFieldContent>
+                <label hlmFieldLabel for="service-api-disabled">{{
+                  t('openApp.serviceApi.field.disabled')
+                }}</label>
+                <p hlmFieldDescription>{{ t('openApp.serviceApi.field.disabledHint') }}</p>
+              </div>
+              <hlm-switch
+                inputId="service-api-disabled"
+                [checked]="formModel().disabled"
+                (checkedChange)="setSwitch('disabled', $event)"
+              />
+            </div>
+          }
+        </div>
+        <hlm-dialog-footer>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            [disabled]="saving()"
+            (click)="closeGuard.requestClose()"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          <button hlmBtn type="submit" [disabled]="saving()">
+            @if (saving()) {
+              <hlm-spinner
+                [aria-label]="t('app.startup.loading')"
+                class="text-base"
+                data-icon="inline-start"
+              />
+            }
+            {{ t('common.save') }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+      <app-dialog-close
+        #closeGuard="appDialogClose"
+        [dirty]="apiForm().dirty()"
+        [busy]="saving()"
+        (dismissed)="visible.set(false)"
+      />
+    </hlm-dialog-content>
+  </hlm-dialog>
+</ng-container>

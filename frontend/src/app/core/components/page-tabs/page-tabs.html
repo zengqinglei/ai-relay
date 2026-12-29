@@ -1,0 +1,106 @@
+<ng-container *transloco="let t">
+  <div
+    class="relative flex min-w-0 items-center gap-1 border-b"
+    [appOverflowFit]="selected()"
+    #fit="appOverflowFit"
+  >
+    <ng-template #badge let-count>
+      @if (count !== undefined) {
+        <span
+          hlmBadge
+          variant="secondary"
+          class="min-w-5 px-1 tabular-nums in-[[role=menuitem]]:ms-auto"
+          data-testid="page-tab-count"
+        >
+          @if (count === 'loading') {
+            <!-- 徽章随页签放在按钮里 -->
+            <!-- eslint-disable-next-line local/spinner-placement -->
+            <hlm-spinner class="text-[length:--spacing(2.5)]" aria-hidden="true" />
+          } @else if (count === 'failed') {
+            —
+          } @else {
+            {{ count | appNumber: 'integer' : locale() }}
+          }
+        </span>
+      }
+    </ng-template>
+
+    <!-- 量尺：内边距、间距、字号与 hlmTabsList / hlmTabsTrigger 的下划线样式一致 -->
+    <div
+      data-overflow-ruler
+      inert
+      aria-hidden="true"
+      class="invisible absolute inset-x-0 top-0 flex h-0 gap-1 overflow-hidden px-[3px] text-sm font-medium whitespace-nowrap *:shrink-0"
+    >
+      @for (tab of tabs(); track tab.value) {
+        <span
+          data-overflow-item
+          class="inline-flex gap-1.5 border border-transparent px-2 pointer-coarse:min-w-11"
+        >
+          {{ tab.label }}
+          <ng-container *ngTemplateOutlet="badge; context: { $implicit: tab.count }" />
+        </span>
+      }
+      <button hlmBtn data-overflow-more variant="ghost" size="sm" type="button" class="px-2">
+        {{ t('common.more') }}
+        <ng-container *ngTemplateOutlet="badge; context: { $implicit: total(tabs()) }" />
+        <ng-icon name="lucideChevronDown" data-icon="inline-end" />
+      </button>
+    </div>
+
+    <div hlmTabs class="min-w-0" [tab]="value()" (tabActivated)="change($event)">
+      <div hlmTabsList variant="line" [attr.aria-label]="label()">
+        @for (tab of tabs(); track tab.value; let index = $index) {
+          @if (fit.isVisible(index)) {
+            <button
+              [hlmTabsTrigger]="tab.value"
+              [hlmTooltip]="tab.hint ?? ''"
+              [attr.aria-description]="tab.hint"
+              [attr.data-page-tab]="tab.value"
+            >
+              {{ tab.label }}
+              <ng-container *ngTemplateOutlet="badge; context: { $implicit: tab.count }" />
+            </button>
+          }
+        }
+      </div>
+    </div>
+    @let hidden = hiddenTabs(fit);
+    @if (hidden.length) {
+      <button
+        hlmBtn
+        variant="ghost"
+        size="sm"
+        type="button"
+        class="text-foreground/60 shrink-0 px-2"
+        data-testid="page-tabs-more"
+        align="end"
+        [hlmDropdownMenuTrigger]="menu"
+      >
+        {{ t('common.more') }}
+        <ng-container *ngTemplateOutlet="badge; context: { $implicit: total(hidden) }" />
+        <ng-icon name="lucideChevronDown" data-icon="inline-end" />
+      </button>
+    }
+    <ng-template #menu>
+      <hlm-dropdown-menu class="min-w-44">
+        @for (tab of hidden; track tab.value) {
+          <button
+            hlmDropdownMenuItem
+            type="button"
+            [attr.data-page-tab]="tab.value"
+            (triggered)="change(tab.value)"
+          >
+            <span class="flex flex-col text-start">
+              {{ tab.label }}
+              @if (tab.hint) {
+                <span class="text-muted-foreground text-xs">{{ tab.hint }}</span>
+              }
+            </span>
+            <ng-container *ngTemplateOutlet="badge; context: { $implicit: tab.count }" />
+          </button>
+        }
+      </hlm-dropdown-menu>
+    </ng-template>
+  </div>
+</ng-container>

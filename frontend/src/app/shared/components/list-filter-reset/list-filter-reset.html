@@ -1,0 +1,59 @@
+<ng-container *transloco="let t">
+  <span
+    class="hidden"
+    data-toolbar-action
+    [attr.aria-label]="t('common.resetFilters')"
+    aria-hidden="true"
+  ></span>
+  @if (range()) {
+    <!-- 日期区间定宽的样本，由工具栏量尺按输入框字号实测（见 ToolbarFit） -->
+    <span class="hidden" data-toolbar-range>
+      @for (text of rangeTexts(); track $index) {
+        <span>{{ text }}</span>
+      }
+    </span>
+  }
+  <ng-template #filters>
+    <ng-container [ngTemplateOutlet]="range() ?? null" />
+    <button
+      type="button"
+      hlmBtn
+      variant="secondary"
+      data-testid="reset-filters"
+      [size]="iconOnly() ? 'icon' : 'default'"
+      [attr.aria-label]="t('common.resetFilters')"
+      [hlmTooltip]="t('common.resetFilters')"
+      [tooltipDisabled]="!iconOnly()"
+      [disabled]="!active()"
+      (click)="resetFilters.emit()"
+    >
+      <ng-icon name="lucideRotateCcw" data-icon="inline-start" />
+      <span [class.sr-only]="iconOnly()">{{ t('common.resetFilters') }}</span>
+    </button>
+  </ng-template>
+  @if (fit.collapsed() && range()) {
+    <hlm-sheet side="bottom">
+      <button hlmBtn hlmSheetTrigger type="button" variant="outline" data-testid="open-filters">
+        <ng-icon name="lucideListFilter" data-icon="inline-start" />
+        {{ t('common.filters') }}
+        @if (rangeSelected()) {
+          <span hlmBadge variant="secondary">1</span>
+        }
+      </button>
+      <hlm-sheet-content *hlmSheetPortal [closeLabel]="t('common.close')">
+        <div hlmSheetHeader>
+          <h2 hlmSheetTitle>{{ t('common.filters') }}</h2>
+          <p hlmSheetDescription>{{ t('common.resetFiltersHint') }}</p>
+        </div>
+        <div data-dialog-body class="flex min-h-0 flex-col gap-3 overflow-auto px-4 py-1">
+          <ng-container [ngTemplateOutlet]="filters" />
+        </div>
+        <div hlmSheetFooter class="border-t">
+          <button type="button" hlmBtn hlmSheetClose>{{ t('common.done') }}</button>
+        </div>
+      </hlm-sheet-content>
+    </hlm-sheet>
+  } @else {
+    <ng-container [ngTemplateOutlet]="filters" />
+  }
+</ng-container>

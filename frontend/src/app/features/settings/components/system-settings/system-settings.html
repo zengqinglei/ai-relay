@@ -1,0 +1,35 @@
+<ng-container *transloco="let t">
+  <app-settings-shell
+    icon="lucideSettings"
+    [heading]="heading()"
+    [description]="t('settings.system.description')"
+    [panels]="panels()"
+    [navLabel]="t('settings.navigation')"
+    [openNavLabel]="t('settings.openNavigation')"
+  >
+    <!-- 面板清单来自设置快照：首次加载失败时没有面板可进，错误态与重试只能由这里给出。
+         已进入某个面板时由面板自己显示，不重复。 -->
+    @if (loadError(); as error) {
+      <div hlmEmpty data-testid="settings-load-error">
+        <div hlmEmptyHeader>
+          <p hlmEmptyTitle role="alert">{{ t('settings.loadFailed') }}</p>
+          <p hlmEmptyDescription>{{ error }}</p>
+        </div>
+        <div hlmEmptyContent>
+          <button hlmBtn variant="outline" [disabled]="loading()" (click)="reload()">
+            {{ t('common.retry') }}
+          </button>
+        </div>
+      </div>
+    } @else if (noPanels()) {
+      <!-- 只有入口权限、没有任何分组的管理子权限：页面进得来，但没有可管理的设置 -->
+      <div hlmEmpty data-testid="settings-empty">
+        <div hlmEmptyHeader>
+          <p hlmEmptyTitle>{{ t('settings.system.empty') }}</p>
+          <p hlmEmptyDescription>{{ t('settings.system.emptyHint') }}</p>
+        </div>
+      </div>
+    }
+  </app-settings-shell>
+  <app-reauthenticate-dialog [reauth]="reauth" />
+</ng-container>

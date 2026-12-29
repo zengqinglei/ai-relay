@@ -1,0 +1,201 @@
+<ng-container *transloco="let t">
+  <button
+    *appPageHeaderSlot="'action'"
+    hlmBtn
+    class="shrink-0 max-sm:px-3"
+    align="end"
+    data-testid="service-client-create"
+    [disabled]="!!loadError()"
+    [hlmDropdownMenuTrigger]="createMenu"
+  >
+    <ng-icon name="lucidePlus" />
+    <span class="max-sm:sr-only">{{ t('openApp.serviceClient.create') }}</span>
+    <ng-icon name="lucideChevronDown" />
+  </button>
+  <ng-template #createMenu>
+    <hlm-dropdown-menu>
+      <button hlmDropdownMenuItem (click)="openCreateDialog('internal')">
+        <ng-icon name="lucideServer" />
+        {{ t('openApp.serviceClient.kind.internal') }}
+      </button>
+      <button hlmDropdownMenuItem (click)="openCreateDialog('partner')">
+        <ng-icon name="lucideHandshake" />
+        {{ t('openApp.serviceClient.kind.partner') }}
+      </button>
+    </hlm-dropdown-menu>
+  </ng-template>
+  <div
+    appToolbarFit
+    #fit="appToolbarFit"
+    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
+  >
+    <div data-toolbar-left class="flex min-w-0 flex-auto flex-wrap items-center gap-3">
+      <hlm-input-group class="w-full min-w-0 sm:w-56 sm:max-w-xs sm:min-w-56 sm:flex-1">
+        <hlm-input-group-addon>
+          <ng-icon name="lucideSearch" />
+        </hlm-input-group-addon>
+        <input
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          [attr.aria-label]="t('openApp.serviceClient.searchPlaceholder')"
+          hlmInputGroupInput
+          type="text"
+          [placeholder]="t('openApp.serviceClient.searchPlaceholder')"
+          [value]="searchQuery()"
+          (input)="onSearchQueryChange($any($event.target).value)"
+        />
+      </hlm-input-group>
+
+      <app-faceted-filter
+        [label]="t('openApp.serviceClient.kindLabel')"
+        [options]="[
+          {
+            label: t('openApp.serviceClient.kind.internal'),
+            value: 'internal',
+            icon: 'lucideServer',
+          },
+          {
+            label: t('openApp.serviceClient.kind.partner'),
+            value: 'partner',
+            icon: 'lucideHandshake',
+          },
+        ]"
+        [value]="selectedKind()"
+        [searchPlaceholder]="t('openApp.serviceClient.kindLabel')"
+        [clearLabel]="t('common.clearFilter')"
+        [emptyLabel]="t('common.noResults')"
+        (valueChange)="onKindChange($any($event))"
+      />
+    </div>
+
+    <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
+      <app-list-filter-reset [active]="hasActiveFilters()" (resetFilters)="clearFilters()" />
+      <button
+        hlmBtn
+        data-toolbar-action
+        [size]="fit.collapsed() ? 'icon' : 'default'"
+        [attr.aria-label]="t('common.refresh')"
+        [hlmTooltip]="t('common.refresh')"
+        [tooltipDisabled]="!fit.collapsed()"
+        variant="secondary"
+        (click)="reloadList()"
+      >
+        @if (loading()) {
+          <hlm-spinner data-icon="inline-start" />
+        } @else {
+          <ng-icon name="lucideRefreshCw" data-icon="inline-start" />
+        }
+        <span [class.sr-only]="fit.collapsed()">{{ t('common.refresh') }}</span>
+      </button>
+      <button
+        hlmBtn
+        variant="secondary"
+        data-toolbar-action
+        [attr.aria-label]="t('openApp.serviceAccess.export')"
+        [class.hidden]="fit.collapsed()"
+        data-testid="service-access-export"
+        [disabled]="exporting()"
+        (click)="exportManifest()"
+      >
+        @if (exporting()) {
+          <hlm-spinner data-icon="inline-start" />
+        } @else {
+          <ng-icon name="lucideDownload" data-icon="inline-start" />
+        }
+        {{ t('openApp.serviceAccess.export') }}
+      </button>
+      <button
+        hlmBtn
+        variant="secondary"
+        data-toolbar-action
+        [attr.aria-label]="t('openApp.serviceAccess.import')"
+        [class.hidden]="fit.collapsed()"
+        data-testid="service-access-import"
+        (click)="openImportDialog()"
+      >
+        <ng-icon name="lucideUpload" data-icon="inline-start" />
+        {{ t('openApp.serviceAccess.import') }}
+      </button>
+      <button
+        hlmBtn
+        variant="secondary"
+        size="icon"
+        align="end"
+        [class.hidden]="!fit.collapsed()"
+        data-testid="service-access-more"
+        [attr.aria-label]="t('common.actions')"
+        [hlmTooltip]="t('common.actions')"
+        [hlmDropdownMenuTrigger]="moreMenu"
+      >
+        @if (exporting()) {
+          <hlm-spinner />
+        } @else {
+          <ng-icon name="lucideEllipsis" />
+        }
+      </button>
+      <ng-template #moreMenu>
+        <hlm-dropdown-menu>
+          <button
+            hlmDropdownMenuItem
+            data-testid="service-access-more-export"
+            [disabled]="exporting()"
+            (click)="exportManifest()"
+          >
+            <ng-icon name="lucideDownload" />
+            {{ t('openApp.serviceAccess.export') }}
+          </button>
+          <button
+            hlmDropdownMenuItem
+            data-testid="service-access-more-import"
+            (click)="openImportDialog()"
+          >
+            <ng-icon name="lucideUpload" />
+            {{ t('openApp.serviceAccess.import') }}
+          </button>
+        </hlm-dropdown-menu>
+      </ng-template>
+    </div>
+  </div>
+
+  <app-service-client-table
+    [clients]="rows()"
+    [loading]="loading()"
+    [filtered]="hasActiveFilters()"
+    [loadError]="loadError()"
+    (retry)="reloadList()"
+    (clearFilters)="clearFilters()"
+    (edit)="openEditDialog($event)"
+    (resetSecret)="handleResetSecret($event)"
+    (delete)="handleDelete($event)"
+  />
+
+  <app-service-client-edit-dialog
+    [(visible)]="editDialogVisible"
+    [client]="editingClient()"
+    [kind]="createKind()"
+    [apis]="apis()"
+    [saveAction]="handleSave"
+  />
+
+  <app-service-access-import-dialog
+    [(visible)]="importDialogVisible"
+    [previewAction]="previewManifest"
+    [importAction]="handleImport"
+  />
+
+  <app-secret-reveal-dialog
+    [visible]="secretDialogVisible()"
+    (visibleChange)="onSecretDialogVisibleChange($event)"
+    [secret]="secretValue()"
+    [kind]="secretKind()"
+    [application]="secretClient()"
+  />
+
+  <app-reauthenticate-dialog
+    [reauth]="reauth"
+    [description]="
+      importDialogVisible() ? t('openApp.reauth.serviceAccess') : t('openApp.reauth.serviceClient')
+    "
+  />
+</ng-container>

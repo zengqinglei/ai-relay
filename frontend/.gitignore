@@ -1,0 +1,50 @@
+# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# Compiled output
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+/node_modules
+npm-debug.log
+yarn-error.log
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/*
+
+# Miscellaneous
+/.cache/lint/
+/.angular/cache
+.sass-cache/
+/connect.lock
+/coverage
+# Vitest 浏览器模式在用例失败时截的图（Vitest 5 起写到 .vitest/attachments）与附件
+__screenshots__/
+/.vitest/
+# Playwright 端到端测试的结果、报告与经接口登录保存的会话
+/test-results/
+/playwright-report/
+/playwright/.auth/
+/libpeerconnection.log
+testem.log
+/typings
+
+# System files
+.DS_Store
+Thumbs.db

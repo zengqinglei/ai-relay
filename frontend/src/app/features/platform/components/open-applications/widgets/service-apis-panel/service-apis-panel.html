@@ -1,0 +1,52 @@
+<ng-container *transloco="let t">
+  <button
+    *appPageHeaderSlot="'action'"
+    hlmBtn
+    class="shrink-0 max-sm:px-3"
+    [disabled]="!!loadError()"
+    (click)="openCreateDialog()"
+  >
+    <ng-icon name="lucidePlus" />
+    <span class="max-sm:sr-only">{{ t('openApp.serviceApi.create') }}</span>
+  </button>
+  <div
+    appToolbarFit
+    #fit="appToolbarFit"
+    class="flex w-full flex-wrap items-center justify-end gap-2"
+  >
+    <button
+      hlmBtn
+      data-toolbar-action
+      [size]="fit.collapsed() ? 'icon' : 'default'"
+      [attr.aria-label]="t('common.refresh')"
+      [hlmTooltip]="t('common.refresh')"
+      [tooltipDisabled]="!fit.collapsed()"
+      variant="secondary"
+      (click)="reloadList()"
+    >
+      @if (loading()) {
+        <hlm-spinner data-icon="inline-start" />
+      } @else {
+        <ng-icon name="lucideRefreshCw" data-icon="inline-start" />
+      }
+      <span [class.sr-only]="fit.collapsed()">{{ t('common.refresh') }}</span>
+    </button>
+  </div>
+
+  <app-service-api-table
+    [apis]="apis()"
+    [loading]="loading()"
+    [loadError]="loadError()"
+    (retry)="reloadList()"
+    (edit)="openEditDialog($event)"
+  />
+
+  <app-service-api-edit-dialog
+    [(visible)]="editDialogVisible"
+    [api]="editingApi()"
+    [clients]="clients()"
+    [saveAction]="handleSave"
+  />
+
+  <app-reauthenticate-dialog [reauth]="reauth" [description]="t('openApp.reauth.serviceApi')" />
+</ng-container>

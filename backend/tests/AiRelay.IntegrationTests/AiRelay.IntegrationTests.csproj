@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsPublishable>false</IsPublishable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WebApplicationFactory<> 需要 ASP.NET Core 共享框架的编译引用；Mvc.Testing 包本身只带 tasks，不含 compile lib -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="System.Linq.Dynamic.Core" />
+    <PackageReference Include="Leistd.Data" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <!-- 两步验证、清理任务、实时订阅、结构化操作日志与二次验证策略缓存用官方时间替身 -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="JunitXml.TestLogger" PrivateAssets="all" />
+    <!-- 集成测试跑在真实 PostgreSQL 上：每次测试运行一个容器，需要本机 Docker -->
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AiRelay.Api\AiRelay.Api.csproj" />
+    <!-- 管理员引导、恢复与两步验证重置命令经真实 CLI 测试：别名避开迁移作业与 Api 同名的顶级 Program -->
+    <ProjectReference Include="..\..\src\AiRelay.DbMigrator\AiRelay.DbMigrator.csproj" Aliases="Migrator" />
+    <!-- 服务间调用闭环测试经真实 Client 包发起调用（签发与资源两种形态） -->
+    <ProjectReference Include="..\..\src\AiRelay.Client\AiRelay.Client.csproj" />
+    <ProjectReference Include="..\..\src\AiRelay.Application\AiRelay.Application.csproj" />
+    <ProjectReference Include="..\..\src\AiRelay.Domain\AiRelay.Domain.csproj" />
+    <ProjectReference Include="..\..\src\AiRelay.Infrastructure\AiRelay.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

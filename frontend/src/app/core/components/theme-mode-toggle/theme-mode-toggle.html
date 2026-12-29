@@ -1,0 +1,12 @@
+<ng-container *transloco="let t">
+  <button
+    hlmBtn
+    variant="outline"
+    size="icon-sm"
+    [attr.aria-label]="t('theme.current', { mode: t('theme.mode.' + themeService.mode()) })"
+    [hlmTooltip]="t('theme.current', { mode: t('theme.mode.' + themeService.mode()) })"
+    (click)="toggle()"
+  >
+    <ng-icon [name]="themeService.modeIcon()" />
+  </button>
+</ng-container>

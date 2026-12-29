@@ -1,0 +1,91 @@
+<ng-container *transloco="let t">
+  <div class="flex flex-col h-full overflow-hidden">
+    <!-- 滚动列负责滚动、不分配高度：直接子项不收缩，带 overflow-hidden 的子项否则会被压扁、内容被裁 -->
+    <div class="relative flex flex-1 flex-col gap-6 overflow-y-auto p-4 sm:p-6 *:shrink-0">
+      <app-page-header icon="lucideShieldCheck">
+        @if (canCreate()) {
+          <button hlmBtn class="shrink-0 max-sm:px-3" (click)="openCreate()">
+            <ng-icon name="lucidePlus" />
+            <span class="max-sm:sr-only">{{ t('roles.create') }}</span>
+          </button>
+        }
+      </app-page-header>
+      <div
+        appToolbarFit
+        #fit="appToolbarFit"
+        class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
+      >
+        <div data-toolbar-left class="flex min-w-0 flex-auto flex-wrap items-center gap-3">
+          <hlm-input-group class="w-full min-w-0 sm:w-56 sm:max-w-xs sm:min-w-56 sm:flex-1">
+            <hlm-input-group-addon>
+              <ng-icon name="lucideSearch" />
+            </hlm-input-group-addon>
+            <input
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              [attr.aria-label]="t('roles.searchPlaceholder')"
+              hlmInputGroupInput
+              type="text"
+              [placeholder]="t('roles.searchPlaceholder')"
+              [value]="searchQuery()"
+              (input)="onSearchQueryChange($any($event.target).value)"
+            />
+          </hlm-input-group>
+        </div>
+
+        <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
+          <app-list-filter-reset [active]="hasActiveFilters()" (resetFilters)="clearFilters()" />
+          <button
+            hlmBtn
+            data-toolbar-action
+            [size]="fit.collapsed() ? 'icon' : 'default'"
+            [attr.aria-label]="t('common.refresh')"
+            [hlmTooltip]="t('common.refresh')"
+            [tooltipDisabled]="!fit.collapsed()"
+            variant="secondary"
+            (click)="reload()"
+          >
+            @if (loading()) {
+              <hlm-spinner data-icon="inline-start" />
+            } @else {
+              <ng-icon name="lucideRefreshCw" data-icon="inline-start" />
+            }
+            <span [class.sr-only]="fit.collapsed()">{{ t('common.refresh') }}</span>
+          </button>
+        </div>
+      </div>
+
+      <app-role-table
+        [roles]="roles()"
+        [totalCount]="totalCount()"
+        [pagination]="pagination()"
+        [sorting]="sorting()"
+        [loading]="loading()"
+        [filtered]="hasActiveFilters()"
+        [loadError]="loadError()"
+        (retry)="reload()"
+        (clearFilters)="clearFilters()"
+        [canUpdate]="canUpdate()"
+        [canDelete]="canDelete()"
+        [canManagePermissions]="canManagePermissions()"
+        (paginationChange)="onPaginationChange($event)"
+        (sortingChange)="onSortingChange($event)"
+        (edit)="openEdit($event)"
+        (delete)="onDelete($event)"
+        (managePermissions)="openPermissions($event)"
+      />
+    </div>
+  </div>
+
+  <app-role-edit-dialog [(open)]="editDialogOpen" [role]="editingRole()" [saveAction]="onSave" />
+
+  <app-permission-grant-dialog
+    [(open)]="permissionDialogOpen"
+    [roleId]="permissionRole()?.id ?? null"
+    [roleName]="permissionRole()?.displayName ?? ''"
+    [guard]="guarded"
+    (saved)="onPermissionsSaved()"
+  />
+  <app-reauthenticate-dialog [reauth]="reauth" [description]="t('roles.reauth')" />
+</ng-container>

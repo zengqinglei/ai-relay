@@ -1,0 +1,100 @@
+<div *transloco="let t" [appOverflowFit]="selected()" #fit="appOverflowFit">
+  <ng-template #segment let-option>
+    {{ option.value === 'all' ? t('common.all') : option.label }}
+  </ng-template>
+  <ng-template #moreLabel>
+    {{ picked()?.label ?? t('common.more') }}
+    <ng-icon name="lucideChevronDown" data-icon="inline-end" />
+  </ng-template>
+
+  <!-- 量尺：占位不占高，全部可排在行内的分段（有固定收起的再加末格）就是控件想要的宽度，与当前收起了几项无关 -->
+  <div inert aria-hidden="true" class="invisible flex h-0 overflow-hidden">
+    <div data-overflow-ruler class="relative flex min-w-0 grow overflow-hidden">
+      <hlm-toggle-group type="single" variant="outline" class="shrink-0">
+        @for (option of segments(); track option.value) {
+          <button
+            hlmToggleGroupItem
+            data-overflow-item
+            class="whitespace-nowrap"
+            [value]="option.value"
+          >
+            <ng-container *ngTemplateOutlet="segment; context: { $implicit: option }" />
+          </button>
+        }
+      </hlm-toggle-group>
+      @if (!folded().length) {
+        <button
+          hlmBtn
+          data-overflow-more
+          variant="ghost"
+          type="button"
+          class="absolute border-s-0 px-2"
+        >
+          <ng-container [ngTemplateOutlet]="moreLabel" />
+        </button>
+      }
+    </div>
+    <!-- 有固定收起的分段时末格一直在，不参与「放不放得下」，宽度先扣掉 -->
+    @if (folded().length) {
+      <button hlmBtn variant="ghost" type="button" class="border-s-0 px-2">
+        <ng-container [ngTemplateOutlet]="moreLabel" />
+      </button>
+    }
+  </div>
+
+  @let hidden = hiddenSegments(fit);
+  <hlm-toggle-group
+    type="single"
+    variant="outline"
+    class="max-w-full min-w-0 max-sm:w-full"
+    [nullable]="false"
+    [value]="value() ?? 'all'"
+    [attr.aria-label]="label()"
+    (valueChange)="select($event)"
+  >
+    @for (option of segments(); track option.value; let index = $index) {
+      @if (fit.isVisible(index)) {
+        <button
+          hlmToggleGroupItem
+          class="whitespace-nowrap max-sm:grow"
+          [value]="option.value"
+          [attr.data-value]="option.value"
+        >
+          <ng-container *ngTemplateOutlet="segment; context: { $implicit: option }" />
+        </button>
+      }
+    }
+    @if (hidden.length) {
+      <!-- 与分段项同样的边框与选中底色，看起来是同一组的末格 -->
+      <button
+        hlmBtn
+        variant="ghost"
+        type="button"
+        data-testid="segments-more"
+        class="border-input data-[state=on]:bg-muted dark:hover:bg-muted rounded-s-none border-s-0 bg-clip-border px-2 focus-visible:z-10 max-sm:grow"
+        [attr.data-state]="picked() ? 'on' : 'off'"
+        [attr.aria-pressed]="picked() ? true : null"
+        [hlmDropdownMenuTrigger]="menu"
+      >
+        <ng-container [ngTemplateOutlet]="moreLabel" />
+      </button>
+    }
+  </hlm-toggle-group>
+  <ng-template #menu>
+    <hlm-dropdown-menu class="min-w-40">
+      @for (option of hidden; track option.value) {
+        <button
+          hlmDropdownMenuRadio
+          type="button"
+          [keepOpen]="false"
+          [checked]="option.value === value()"
+          [attr.data-value]="option.value"
+          (triggered)="select(option.value)"
+        >
+          <hlm-dropdown-menu-radio-indicator />
+          <ng-container *ngTemplateOutlet="segment; context: { $implicit: option }" />
+        </button>
+      }
+    </hlm-dropdown-menu>
+  </ng-template>
+</div>

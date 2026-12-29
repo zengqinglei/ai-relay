@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- 默认语言英语；运行时 LanguageService 会按 localStorage/切换更新 <html lang>。 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Template Project</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <!-- 在首帧前应用主题偏好，避免闪烁。页面不写内联脚本：内容安全策略只放行同源脚本文件。 -->
+    <script src="scripts/theme-init.js"></script>
+  </head>
+  <body>
+    <app-root></app-root>
+    <!-- 放在 Angular host 外部，避免根组件创建时被提前清空。 -->
+    <div
+      id="preloader"
+      class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-background transition-opacity duration-300 ease-in-out"
+    >
+      <div
+        class="w-10 h-10 border-4 border-border border-t-primary rounded-full animate-spin"
+      ></div>
+      <!-- Splash 早于 Angular/i18n，固定使用英文。 -->
+      <span class="text-sm font-medium text-muted-foreground">Loading...</span>
+    </div>
+  </body>
+</html>

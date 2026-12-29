@@ -1,0 +1,64 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# VS Code local settings
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Claude local settings
+**/.claude/settings.local.json
+**/.claude/scheduled_tasks.json
+
+# AI CLI local skill adapters（.claude/skills 是指向 .agents/skills 的链接，随仓库提交）
+/skills-lock.json
+
+# .NET
+**/bin/
+**/obj/
+TestResults/
+/test-reports/
+*.trx
+*.coverage
+*.coveragexml
+
+# Node
+# GitLab CI 缓存目录（NuGet 包与 npm 缓存放在项目内）
+/.nuget/
+/.npm/
+**/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Logs
+*.log
+logs/
+Logs/
+
+# Temporary
+*.tmp
+*.temp
+*.bak
+
+# Python 闸门脚本运行时的字节码缓存
+__pycache__/

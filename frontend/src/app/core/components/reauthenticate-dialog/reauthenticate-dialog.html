@@ -1,0 +1,340 @@
+<ng-container *transloco="let t">
+  <hlm-dialog
+    disableClose
+    [closeOnOutsidePointerEvents]="false"
+    [state]="visible() ? 'open' : 'closed'"
+    (stateChanged)="onDialogStateChange($event)"
+  >
+    <!--
+      能换方式时桌面定高 h-96，容纳验证码、邮箱验证码与四种方式的展开态：切换方式、展开列表、出现错误时标题与按钮不动，
+      宽 max-w-lg 让英文说明与页脚三个按钮各占一行；超出时正文滚动；
+      窄屏页脚按钮竖排，只给最小高度，展开列表时随之增高。只有一种方式（含只给口令）时无从切换，高度随内容
+    -->
+    <hlm-dialog-content
+      appImeGuard
+      *hlmDialogPortal
+      [showCloseButton]="false"
+      [attr.data-switchable]="switchable() ? '' : null"
+      class="min-w-[min(32rem,calc(100vw_-_2rem))] data-switchable:min-h-96 sm:max-w-lg sm:data-switchable:h-96"
+    >
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle>{{ t('common.reauthenticate.header') }}</h2>
+        <p hlmDialogDescription>
+          {{ description() || t('common.reauthenticate.description') }}
+        </p>
+      </hlm-dialog-header>
+
+      <form
+        #reauthFormRoot
+        data-testid="reauthenticate-form"
+        [attr.data-method]="loading() ? 'loading' : method()"
+        (submit)="$event.preventDefault(); confirm()"
+        novalidate
+      >
+        <div data-dialog-body class="relative flex flex-col gap-4 py-1">
+          @if (loading()) {
+            <!-- 读取本人可用的方式：占住说明与输入框的位置，读到后原地换成默认方式 -->
+            <div class="flex flex-col gap-3" aria-busy="true" data-testid="reauthenticate-loading">
+              <hlm-skeleton class="h-4 w-2/3" />
+              <hlm-skeleton class="h-10 w-full" />
+            </div>
+          } @else {
+            <!-- 展开方式列表时由列表占住正文，不与当前方式的输入并列，弹窗高度不跳 -->
+            @if (!showAlternatives()) {
+              @switch (method()) {
+                @case ('password') {
+                  <div hlmField>
+                    <label hlmFieldLabel [for]="inputIds.password">{{
+                      t('common.reauthenticate.passwordLabel')
+                    }}</label>
+                    <input
+                      hlmInput
+                      type="password"
+                      autocomplete="current-password"
+                      [id]="inputIds.password"
+                      [formField]="reauthForm.password"
+                      (input)="clearError()"
+                    />
+                    <!-- 服务端拒绝的原因（口令不对、已锁定等）原样显示，其余按校验类型取词条 -->
+                    @for (error of reauthForm.password().errors(); track error.kind) {
+                      <hlm-field-error [validator]="error.kind">{{
+                        error.message ?? t('validation.' + error.kind, error)
+                      }}</hlm-field-error>
+                    }
+                  </div>
+                }
+                @case ('recoveryCode') {
+                  <div hlmField>
+                    <label hlmFieldLabel [for]="inputIds.recoveryCode">{{
+                      t('common.reauthenticate.recoveryLabel')
+                    }}</label>
+                    <hlm-field-description>{{
+                      t('common.reauthenticate.recoveryHint')
+                    }}</hlm-field-description>
+                    <input
+                      hlmInput
+                      class="font-mono"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      [id]="inputIds.recoveryCode"
+                      [aria-invalid]="error() ? true : undefined"
+                      [attr.aria-describedby]="error() ? errorId : null"
+                      [formField]="reauthForm.recoveryCode"
+                      (input)="clearError()"
+                    />
+                    @if (error(); as message) {
+                      <hlm-field-error forceShow [id]="errorId">{{ message }}</hlm-field-error>
+                    } @else {
+                      @for (error of reauthForm.recoveryCode().errors(); track error.kind) {
+                        <hlm-field-error [validator]="error.kind">{{
+                          error.message ?? t('validation.' + error.kind, error)
+                        }}</hlm-field-error>
+                      }
+                    }
+                  </div>
+                }
+                @case ('passkey') {
+                  <div class="flex flex-col gap-2" data-testid="reauthenticate-passkey-method">
+                    <p class="text-muted-foreground text-sm">
+                      {{ t('common.reauthenticate.passkeyHint') }}
+                    </p>
+                    @if (error(); as message) {
+                      <hlm-field-error forceShow [id]="errorId">{{ message }}</hlm-field-error>
+                    } @else if (passkeyFailure() === 'cancelled') {
+                      <!-- 本人取消不是错误：中性说明，再点一次即可 -->
+                      <p
+                        class="text-muted-foreground text-sm"
+                        role="status"
+                        data-testid="reauthenticate-passkey-cancelled"
+                        [id]="errorId"
+                      >
+                        {{ t('common.reauthenticate.passkeyCancelled') }}
+                      </p>
+                    } @else if (passkeyFailure()) {
+                      <hlm-field-error forceShow [id]="errorId">{{
+                        t('common.reauthenticate.passkeyFailed')
+                      }}</hlm-field-error>
+                    }
+                  </div>
+                }
+                @case ('signInAgain') {
+                  <!-- 读不到可用方式（如已锁定）时说明原因；账号本来就没有可出示的凭证时说明只能重新登录 -->
+                  @if (error(); as message) {
+                    <hlm-field-error forceShow data-testid="reauthenticate-sign-in-again">{{
+                      message
+                    }}</hlm-field-error>
+                  } @else {
+                    <p
+                      class="text-muted-foreground text-sm"
+                      data-testid="reauthenticate-sign-in-again"
+                    >
+                      {{ t('common.reauthenticate.signInAgainHint') }}
+                    </p>
+                  }
+                }
+                @default {
+                  <!-- 身份验证器与邮箱验证码都是 6 位：同一个输入组件，换方式时清空并换标签 -->
+                  <div hlmField #codeField="hlmField">
+                    <label
+                      hlmFieldLabel
+                      [for]="inputIds[method() === 'email' ? 'email' : 'authenticator']"
+                      >{{
+                        method() === 'email'
+                          ? t('common.reauthenticate.emailLabel')
+                          : t('common.reauthenticate.codeLabel')
+                      }}</label
+                    >
+                    @if (!error() && !codeField.spartanInvalid()) {
+                      <!-- 发码状态（正在发送、已发送、未发出）会就地变化：读屏随之播报 -->
+                      <hlm-field-description [id]="codeDescriptionId" role="status">
+                        @if (method() === 'email') {
+                          @if (reauth().sendingEmail()) {
+                            {{ t('common.reauthenticate.emailSending', { email: maskedEmail() }) }}
+                          } @else if (reauth().emailSent()) {
+                            {{ t('common.reauthenticate.emailHint', { email: maskedEmail() }) }}
+                          } @else {
+                            {{ t('common.reauthenticate.emailPending', { email: maskedEmail() }) }}
+                          }
+                        } @else {
+                          {{ t('common.reauthenticate.codeHint') }}
+                        }
+                      </hlm-field-description>
+                    }
+                    <!-- 邮箱的「重新发送」与验证码格同一行：确认身份框桌面定高 h-96，省出一行 -->
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <app-otp-code-input
+                        [inputId]="inputIds[method() === 'email' ? 'email' : 'authenticator']"
+                        [autofocus]="true"
+                        [describedBy]="codeDescribedBy()"
+                        [formField]="reauthForm.code"
+                        (valueChange)="onCodeChange($event)"
+                        (completed)="submitCode()"
+                      />
+                      @if (method() === 'email') {
+                        <button
+                          hlmBtn
+                          variant="link"
+                          size="sm"
+                          class="px-0"
+                          type="button"
+                          data-testid="reauthenticate-email-resend"
+                          [disabled]="reauth().sendingEmail() || reauth().resendRemaining() > 0"
+                          (click)="reauth().sendEmailCode()"
+                        >
+                          {{
+                            reauth().resendRemaining() > 0
+                              ? t('common.reauthenticate.resendIn', {
+                                  seconds: reauth().resendRemaining(),
+                                })
+                              : t('common.reauthenticate.resend')
+                          }}
+                        </button>
+                      }
+                    </div>
+                    @if (!error()) {
+                      @for (error of reauthForm.code().errors(); track error.kind) {
+                        <hlm-field-error [validator]="error.kind">{{
+                          error.message ?? t('validation.' + error.kind, error)
+                        }}</hlm-field-error>
+                      }
+                    }
+                    @if (error(); as message) {
+                      <hlm-field-error forceShow [id]="errorId">{{ message }}</hlm-field-error>
+                    }
+                    @if (showCodeReuseHint()) {
+                      <hlm-field-description
+                        data-testid="reauthenticate-code-reuse-hint"
+                        [id]="codeReuseHintId"
+                        >{{ t('common.twoFactorCodeReuseHint') }}</hlm-field-description
+                      >
+                    }
+                  </div>
+                }
+              }
+            }
+
+            @if (alternatives().length > 1 && showAlternatives()) {
+              <!-- 两种以上备选：展开后列出其余方式，与登录第二步同一列表 -->
+              <app-two-factor-method-list
+                [methods]="listedMethods()"
+                [maskedEmail]="maskedEmail()"
+                (selected)="selectMethod($event)"
+              />
+            }
+
+            @let single = alternatives().length === 1 ? alternatives()[0] : null;
+            @let folded = alternatives().length > 1 && !showAlternatives();
+            @if (single || folded) {
+              <!-- 贴在页脚上方：换一种方式（主色）靠右；重新登录在页脚左侧，展开列表时这里不占行 -->
+              <div class="mt-auto flex justify-end text-sm">
+                @if (single) {
+                  <!-- 只有一种备选：直接写明换成什么 -->
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    class="ms-auto px-0"
+                    data-testid="reauthenticate-switch"
+                    [attr.data-method]="single"
+                    [disabled]="saving()"
+                    (click)="selectMethod(single)"
+                  >
+                    {{ t('common.reauthenticate.use.' + single) }}
+                  </button>
+                } @else if (folded) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    class="ms-auto px-0"
+                    data-testid="reauthenticate-other-methods"
+                    [disabled]="saving()"
+                    (click)="showAlternatives.set(true)"
+                  >
+                    {{ t('common.twoFactorMethods.other') }}
+                  </button>
+                }
+              </div>
+            }
+          }
+        </div>
+        <hlm-dialog-footer>
+          @if (offerSignInAgain() && !loading()) {
+            <!-- 手上的方式都用不了：重新登录（登录第二步同样要第二因子）后再回来。放页脚左侧，正文少占一行；重读方式时不出现 -->
+            <button
+              hlmBtn
+              type="button"
+              variant="link"
+              size="sm"
+              class="text-muted-foreground self-center px-0 sm:me-auto"
+              data-testid="reauthenticate-sign-in-again-link"
+              [disabled]="saving()"
+              (click)="signInAgain()"
+            >
+              {{ t('common.reauthenticate.cannotVerify') }}
+            </button>
+          }
+          <button
+            [disabled]="closeGuard.busy()"
+            hlmBtn
+            type="button"
+            variant="outline"
+            data-testid="reauthenticate-cancel"
+            (click)="closeGuard.requestClose()"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          @if (loading()) {
+            <button hlmBtn type="button" data-testid="reauthenticate-submit" disabled>
+              {{ t('common.reauthenticate.confirm') }}
+            </button>
+          } @else if (method() === 'signInAgain') {
+            <button hlmBtn type="submit" data-testid="reauthenticate-sign-in-again-submit">
+              {{ t('common.reauthenticate.signInAgain') }}
+            </button>
+          } @else if (method() === 'passkey') {
+            <!-- 点击即调起浏览器（要用户手势）：不自动弹出 -->
+            <button
+              hlmBtn
+              type="submit"
+              data-testid="reauthenticate-submit"
+              [id]="inputIds.passkey"
+              [attr.aria-describedby]="error() || passkeyFailure() ? errorId : null"
+              [disabled]="saving() || showAlternatives()"
+            >
+              @if (saving()) {
+                <hlm-spinner class="text-base" data-icon="inline-start" />
+              } @else {
+                <ng-icon name="lucideFingerprint" data-icon="inline-start" />
+              }
+              {{ t('common.reauthenticate.usePasskey') }}
+            </button>
+          } @else {
+            <!-- 展开方式列表时先选方式：主按钮保留占位但暂不可用 -->
+            <button
+              hlmBtn
+              type="submit"
+              data-testid="reauthenticate-submit"
+              [disabled]="saving() || showAlternatives()"
+            >
+              @if (saving()) {
+                <hlm-spinner class="text-base" data-icon="inline-start" />
+              }
+              {{ t('common.reauthenticate.confirm') }}
+            </button>
+          }
+        </hlm-dialog-footer>
+      </form>
+      <app-dialog-close
+        #closeGuard="appDialogClose"
+        [dirty]="false"
+        [busy]="saving()"
+        [closeOnBackdrop]="false"
+        (dismissed)="dismiss()"
+      />
+    </hlm-dialog-content>
+  </hlm-dialog>
+</ng-container>

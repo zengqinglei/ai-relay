@@ -1,0 +1,36 @@
+<ng-container *transloco="let t">
+  <main class="flex min-h-screen items-center justify-center bg-background px-4">
+    <section class="text-center">
+      @if (!processing() && error(); as error) {
+        <div class="flex flex-col items-center gap-6">
+          <div class="flex flex-col gap-3">
+            <h1 class="text-destructive text-2xl font-semibold tracking-tight">
+              {{ t('account.login.loginFailed') }}
+            </h1>
+            <p class="text-muted-foreground">{{ 'key' in error ? t(error.key) : error.text }}</p>
+          </div>
+          <a hlmBtn routerLink="/auth/login">
+            {{ t('account.externalCallback.backToLogin') }}
+          </a>
+        </div>
+      } @else if (processing()) {
+        <div class="flex flex-col items-center gap-4">
+          <!-- eslint-disable-next-line local/spinner-placement -- 外部登录回调：整页处理，没有可预知的内容形状 -->
+          <hlm-spinner [attr.aria-label]="t('account.externalCallback.processingAria')" />
+          <p class="text-muted-foreground">{{ t('account.externalCallback.processing') }}</p>
+        </div>
+      } @else {
+        <a hlmBtn routerLink="/auth/login">
+          {{ t('account.externalCallback.backToLogin') }}
+        </a>
+      }
+    </section>
+  </main>
+
+  <app-reauthenticate-dialog
+    [reauth]="reauth"
+    [description]="t('account.externalLogins.linkReauthDescription')"
+    [signInAgainReturnUrl]="signInAgainReturnUrl"
+    (dismissed)="onReauthDismissed()"
+  />
+</ng-container>

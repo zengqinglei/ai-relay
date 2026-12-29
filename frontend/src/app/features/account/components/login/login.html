@@ -1,0 +1,184 @@
+<ng-container *transloco="let t">
+  <app-auth-shell>
+    <h1 class="text-2xl font-semibold tracking-tight">{{ t('account.login.title') }}</h1>
+    <form
+      #loginFormRoot
+      novalidate
+      class="flex flex-col gap-5"
+      (submit)="$event.preventDefault(); onSubmit()"
+      (input)="clearLoginError()"
+    >
+      <div hlmField>
+        <label hlmFieldLabel for="usernameOrEmail">{{ t('account.login.usernameOrEmail') }}</label>
+        <input
+          autocapitalize="off"
+          spellcheck="false"
+          hlmInput
+          id="usernameOrEmail"
+          autocomplete="username webauthn"
+          class="w-full"
+          [formField]="loginForm.usernameOrEmail"
+          [placeholder]="t('account.login.usernameOrEmailPlaceholder')"
+        />
+        @for (error of loginForm.usernameOrEmail().errors(); track error.kind) {
+          <hlm-field-error [validator]="error.kind">{{
+            error.message ?? t('validation.' + error.kind, error)
+          }}</hlm-field-error>
+        }
+      </div>
+
+      <div hlmField>
+        <label hlmFieldLabel for="password">{{ t('account.login.password') }}</label>
+        <hlm-input-group>
+          <input
+            hlmInputGroupInput
+            id="password"
+            autocomplete="current-password"
+            [type]="showPassword() ? 'text' : 'password'"
+            [formField]="loginForm.password"
+            [placeholder]="t('account.login.passwordPlaceholder')"
+          />
+          <!-- 读屏名随状态变："显示密码/隐藏密码"，而不是一个没有名字的按钮 -->
+          <button
+            hlmInputGroupButton
+            type="button"
+            size="icon-sm"
+            align="inline-end"
+            [attr.aria-label]="showPassword() ? t('common.hidePassword') : t('common.showPassword')"
+            (click)="showPassword.set(!showPassword())"
+          >
+            <ng-icon [name]="showPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+          </button>
+        </hlm-input-group>
+        @for (error of loginForm.password().errors(); track error.kind) {
+          <hlm-field-error [validator]="error.kind">{{
+            error.message ?? t('validation.' + error.kind, error)
+          }}</hlm-field-error>
+        }
+        <div class="flex items-center justify-end gap-3">
+          @if (allowKeepSignedIn()) {
+            <div hlmField orientation="horizontal" class="min-w-0 flex-1">
+              <hlm-checkbox
+                inputId="login-keep-signed-in"
+                [checked]="keepSignedIn()"
+                [disabled]="isLoading() || passkeyBusy() || authBlocked()"
+                (checkedChange)="keepSignedIn.set($event)"
+              />
+              <label hlmFieldLabel for="login-keep-signed-in">{{
+                t('account.login.keepSignedIn')
+              }}</label>
+            </div>
+          }
+          <a
+            [routerLink]="['/auth/forgot-password']"
+            [queryParams]="returnUrl ? { returnUrl: returnUrl } : null"
+            [state]="forgotPasswordState()"
+            class="text-primary shrink-0 text-sm font-medium hover:underline"
+            data-testid="forgot-password"
+            >{{ t('account.login.forgotPassword') }}</a
+          >
+        </div>
+      </div>
+
+      @if (loginError(); as message) {
+        <div hlmAlert variant="destructive" data-testid="login-error">
+          <ng-icon name="lucideCircleAlert" />
+          <p hlmAlertDescription>{{ message }}</p>
+        </div>
+      }
+
+      <button
+        hlmBtn
+        type="submit"
+        class="w-full"
+        [disabled]="isLoading() || passkeyBusy() || authBlocked()"
+      >
+        @if (isLoading()) {
+          <hlm-spinner class="text-base" data-icon="inline-start" />
+        }
+        {{ t('account.login.submit') }}
+      </button>
+      @if (showPasskey()) {
+        <!-- 免口令、免用户名：点了才调起浏览器；用户名框的自动填充里也会列出通行密钥 -->
+        <div class="flex flex-col gap-2">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            class="w-full"
+            data-testid="passkey-sign-in"
+            [attr.aria-describedby]="passkeyFailure() ? 'passkey-sign-in-failure' : null"
+            [disabled]="isLoading() || passkeyBusy() || authBlocked()"
+            (click)="signInWithPasskey()"
+          >
+            @if (passkeyBusy()) {
+              <hlm-spinner class="text-base" data-icon="inline-start" />
+            } @else {
+              <ng-icon name="lucideFingerprint" data-icon="inline-start" />
+            }
+            {{ t('account.login.passkey') }}
+          </button>
+          @if (passkeyFailure() === 'cancelled') {
+            <!-- 本人取消不是错误：中性说明 -->
+            <p
+              id="passkey-sign-in-failure"
+              class="text-muted-foreground text-center text-sm"
+              role="status"
+              data-testid="passkey-sign-in-cancelled"
+            >
+              {{ t('account.login.passkeyCancelled') }}
+            </p>
+          } @else if (passkeyFailure()) {
+            <p
+              id="passkey-sign-in-failure"
+              class="text-destructive text-center text-sm"
+              role="alert"
+              data-testid="passkey-sign-in-failed"
+            >
+              {{ t('account.login.passkeyFailed') }}
+            </p>
+          }
+        </div>
+      } @else if (passkeyPending()) {
+        <!-- 摘要回来前占住按钮的位置（与按钮同高），回来后换成按钮或收起 -->
+        <hlm-skeleton
+          class="h-9 w-full pointer-coarse:h-11"
+          data-testid="passkey-sign-in-placeholder"
+        />
+      }
+    </form>
+    <!-- 账号密码是主路径，外部登录作为替代放在表单之后 -->
+    <app-external-login-buttons
+      [returnUrl]="returnUrl"
+      [keepSignedIn]="wantsKeepSignedIn()"
+      [blocked]="isLoading() || authBlocked()"
+      [dividerLabel]="t('account.login.or')"
+    />
+    <!--
+    注册是次要入口，排在登录与外部登录之后，居中一行（与 Spartan 登录 block 一致）。
+    租户关闭自助注册时不给入口；外部登录首次登录仍可建号。
+    提示语与链接之间不留空白：中文全角问号后不加空格，英文的空格写在译文里
+    -->
+    @if (registrationOpen()) {
+      <p class="text-muted-foreground text-center text-sm" data-testid="register-prompt">
+        {{ t('account.login.noAccount')
+        }}<a [routerLink]="['/auth/register']" class="text-primary font-medium hover:underline">{{
+          t('account.login.registerNow')
+        }}</a>
+      </p>
+    }
+
+    <!-- 开发环境的测试账号：填账号口令时提示 -->
+    @if (isMockEnabled()) {
+      <p
+        authShellFooter
+        data-testid="login-test-account"
+        class="bg-muted text-muted-foreground flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-xs"
+      >
+        <ng-icon name="lucideInfo" />
+        {{ t('account.login.testAccount') }}
+        <span class="text-foreground ms-auto font-mono">admin / Admin&#64;123456</span>
+      </p>
+    }
+  </app-auth-shell>
+</ng-container>

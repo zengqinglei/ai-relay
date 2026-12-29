@@ -1,0 +1,341 @@
+<ng-container *transloco="let t">
+  <app-table-loading
+    class="@container rounded-xl border border-border overflow-hidden"
+    #loadingState="appTableLoading"
+    [loading]="loading()"
+    [hasRows]="clients().length > 0"
+    [columns]="table.getVisibleLeafColumns().length"
+    [rowHeight]="53"
+    [appTableFit]="tableViewport()"
+  >
+    @defer {
+      <div hlmTableContainer class="w-full overflow-x-auto" [attr.aria-busy]="loading()">
+        <table hlmTable class="w-full">
+          <thead hlmTHead class="bg-muted sticky top-0 z-10">
+            @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
+              <tr hlmTr class="text-sm font-medium">
+                @for (header of headerGroup.headers; track header.id) {
+                  <th
+                    hlmTh
+                    [appColumn]="header.column"
+                    [class]="header.column.columnDef.meta?.headClass ?? 'first:ps-4'"
+                  >
+                    @if (header.column.id === 'actions') {
+                      <span class="sr-only">{{ t('common.actions') }}</span>
+                    } @else {
+                      <span class="whitespace-nowrap">{{
+                        t(columnLabelKeys[header.column.id])
+                      }}</span>
+                    }
+                  </th>
+                }
+              </tr>
+            }
+          </thead>
+
+          <tbody hlmTBody appTableLoadingBody>
+            @if (loadingState.initialLoading()) {
+              <ng-container [ngTemplateOutlet]="loadingState.skeleton() ?? null" />
+            } @else {
+              @for (row of table.getRowModel().rows; track row.original.id) {
+                <tr hlmTr class="group text-sm hover:bg-muted/50 transition-colors">
+                  @for (cell of row.getVisibleCells(); track cell.id) {
+                    <td
+                      hlmTd
+                      [appColumn]="cell.column"
+                      [class]="cell.column.columnDef.meta?.cellClass ?? 'first:ps-4'"
+                    >
+                      @switch (cell.column.id) {
+                        @case ('client') {
+                          <div class="flex min-w-0 items-center gap-2 whitespace-nowrap">
+                            @if (hasCollapsedColumns()) {
+                              <button
+                                hlmBtn
+                                variant="ghost"
+                                size="icon-sm"
+                                class="-ms-2 shrink-0"
+                                [attr.aria-label]="t('common.details')"
+                                [attr.aria-expanded]="row.getIsExpanded()"
+                                (click)="row.toggleExpanded()"
+                              >
+                                <ng-icon
+                                  name="lucideChevronRight"
+                                  class="transition-transform duration-200"
+                                  [class.rotate-90]="row.getIsExpanded()"
+                                />
+                              </button>
+                            }
+                            <div class="flex min-w-0 flex-col">
+                              <span class="text-foreground max-w-full text-sm font-medium truncate">
+                                {{ row.original.displayName || row.original.clientId }}
+                              </span>
+                              @if (row.original.displayName) {
+                                <span
+                                  #clientIdText
+                                  #clientIdTip="appTruncatedTooltip"
+                                  class="max-w-full text-xs text-muted-foreground font-mono truncate rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                  [hlmTooltip]="row.original.clientId"
+                                  [appTruncatedTooltip]="clientIdText"
+                                  [attr.tabindex]="clientIdTip.truncated() ? 0 : null"
+                                >
+                                  {{ row.original.clientId }}
+                                </span>
+                              }
+                            </div>
+                          </div>
+                        }
+                        @case ('actions') {
+                          <!-- 编辑、重置密钥、删除平铺（后两者 destructive 样式，点开后二次确认）；<sm 全部收进 … 菜单，
+                           破坏性项在分隔线之后。规则见 docs/standards/frontend-lists.md §2。 -->
+                          <div class="flex items-center justify-end gap-0.5">
+                            <button
+                              hlmBtn
+                              variant="ghost"
+                              size="icon-sm"
+                              class="hidden sm:inline-flex"
+                              [hlmTooltip]="t('common.edit')"
+                              [attr.aria-label]="t('common.edit')"
+                              (click)="edit.emit(row.original)"
+                            >
+                              <ng-icon name="lucidePencil" />
+                            </button>
+                            <button
+                              hlmBtn
+                              variant="ghost"
+                              size="icon-sm"
+                              class="hidden text-destructive hover:text-destructive sm:inline-flex"
+                              [hlmTooltip]="t('openApp.action.resetSecret')"
+                              [attr.aria-label]="t('openApp.action.resetSecret')"
+                              (click)="resetSecret.emit(row.original)"
+                            >
+                              <ng-icon name="lucideRefreshCw" />
+                            </button>
+                            <button
+                              hlmBtn
+                              variant="ghost"
+                              size="icon-sm"
+                              class="hidden text-destructive hover:text-destructive sm:inline-flex"
+                              [hlmTooltip]="t('common.delete')"
+                              [attr.aria-label]="t('common.delete')"
+                              (click)="delete.emit(row.original)"
+                            >
+                              <ng-icon name="lucideTrash2" />
+                            </button>
+                            @if (!smViewport()) {
+                              <button
+                                hlmBtn
+                                variant="ghost"
+                                size="icon-sm"
+                                align="end"
+                                [attr.aria-label]="t('common.actions')"
+                                [hlmTooltip]="t('common.actions')"
+                                [hlmDropdownMenuTrigger]="rowMenu"
+                              >
+                                <ng-icon name="lucideEllipsis" />
+                              </button>
+                            }
+                            <ng-template #rowMenu>
+                              <hlm-dropdown-menu>
+                                <hlm-dropdown-menu-group>
+                                  <button hlmDropdownMenuItem (click)="edit.emit(row.original)">
+                                    <ng-icon name="lucidePencil" />
+                                    {{ t('common.edit') }}
+                                  </button>
+                                </hlm-dropdown-menu-group>
+                                <hlm-dropdown-menu-separator />
+                                <button
+                                  hlmDropdownMenuItem
+                                  variant="destructive"
+                                  (click)="resetSecret.emit(row.original)"
+                                >
+                                  <ng-icon name="lucideRefreshCw" />
+                                  {{ t('openApp.action.resetSecret') }}
+                                </button>
+                                <button
+                                  hlmDropdownMenuItem
+                                  variant="destructive"
+                                  (click)="delete.emit(row.original)"
+                                >
+                                  <ng-icon name="lucideTrash2" />
+                                  {{ t('common.delete') }}
+                                </button>
+                              </hlm-dropdown-menu>
+                            </ng-template>
+                          </div>
+                        }
+                        @default {
+                          <ng-container
+                            [ngTemplateOutlet]="columnValue"
+                            [ngTemplateOutletContext]="{
+                              $implicit: row.original,
+                              id: cell.column.id,
+                              mode: 'cell',
+                            }"
+                          />
+                        }
+                      }
+                    </td>
+                  }
+                </tr>
+                @if (hasCollapsedColumns() && row.getIsExpanded()) {
+                  <tr hlmTr class="bg-muted/30 hover:bg-muted/30">
+                    <td
+                      hlmTd
+                      [attr.colspan]="table.getVisibleLeafColumns().length"
+                      class="px-4 pb-3 pt-2"
+                    >
+                      <dl
+                        class="grid grid-cols-[minmax(5rem,auto)_1fr] items-start gap-x-4 gap-y-2 text-sm whitespace-normal"
+                        data-testid="service-client-detail"
+                      >
+                        @for (column of detailColumns(); track column.id) {
+                          <dt class="text-muted-foreground">
+                            {{ t(columnLabelKeys[column.id]) }}
+                          </dt>
+                          <dd class="min-w-0" [attr.data-detail-column]="column.id">
+                            <ng-container
+                              [ngTemplateOutlet]="columnValue"
+                              [ngTemplateOutletContext]="{
+                                $implicit: row.original,
+                                id: column.id,
+                                mode: 'detail',
+                              }"
+                            />
+                          </dd>
+                        }
+                        <dt class="text-muted-foreground">
+                          {{ t('openApp.serviceClient.col.client') }}
+                        </dt>
+                        <dd class="min-w-0">
+                          <span class="block font-medium wrap-anywhere">{{
+                            row.original.displayName || row.original.clientId
+                          }}</span>
+                          @if (row.original.displayName) {
+                            <span class="text-muted-foreground block font-mono text-xs break-all">{{
+                              row.original.clientId
+                            }}</span>
+                          }
+                        </dd>
+                      </dl>
+                    </td>
+                  </tr>
+                }
+              } @empty {
+                <tr hlmTr class="hover:bg-transparent">
+                  <td
+                    hlmTd
+                    [attr.colspan]="table.getVisibleLeafColumns().length"
+                    class="h-(--table-placeholder-height) !p-0 !border-0"
+                  >
+                    <app-list-empty
+                      icon="lucideInbox"
+                      [title]="t('openApp.serviceClient.emptyTitle')"
+                      [description]="t('openApp.serviceClient.emptyHint')"
+                      [filtered]="filtered()"
+                      [error]="loadError()"
+                      (retry)="retry.emit()"
+                      (clearFilters)="clearFilters.emit()"
+                    />
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      <!-- 各数据列的值：单元格（cell）与展开详情（detail）共用 -->
+      <ng-template #columnValue [appColumnValue]="clients()" let-client let-id="id" let-mode="mode">
+        @switch (id) {
+          @case ('kind') {
+            <span
+              hlmBadge
+              [variant]="client.kind === 'partner' ? 'outline' : 'secondary'"
+              class="whitespace-nowrap"
+              >{{
+                client.kind === 'partner'
+                  ? t('openApp.serviceClient.kind.partner')
+                  : t('openApp.serviceClient.kind.internal')
+              }}</span
+            >
+          }
+          @case ('scopes') {
+            @if (client.scopes.length > 0) {
+              <app-readonly-list-popover
+                [items]="scopeItems(client)"
+                [mono]="true"
+                [triggerLabel]="
+                  t('openApp.serviceClient.scopesTrigger', {
+                    name: client.displayName || client.clientId,
+                    count: (client.scopes.length | appNumber: 'integer' : displayLocale()),
+                  })
+                "
+                [title]="t('openApp.serviceClient.scopesTitle')"
+                [subtitle]="client.displayName || client.clientId"
+                [filterLabel]="t('openApp.serviceClient.filterScopes')"
+                [emptyText]="t('openApp.popover.noMatches')"
+              >
+                <span
+                  hlmBadge
+                  variant="secondary"
+                  class="min-w-0 gap-1.5"
+                  [class]="mode === 'detail' ? 'max-w-full' : 'max-w-[14rem]'"
+                  data-testid="service-client-scopes-summary"
+                >
+                  <span class="truncate font-mono">{{ client.scopes[0] }}</span>
+                  @if (client.scopes.length > 1) {
+                    <span class="shrink-0 tabular-nums"
+                      >+{{
+                        client.scopes.length - 1 | appNumber: 'integer' : displayLocale()
+                      }}</span
+                    >
+                  }
+                </span>
+              </app-readonly-list-popover>
+            } @else {
+              <span class="text-xs text-muted-foreground">{{
+                t('openApp.serviceClient.noScopes')
+              }}</span>
+            }
+          }
+          @case ('exchange') {
+            @if (client.tokenExchange) {
+              <app-status-badge
+                [label]="
+                  t('openApp.serviceClient.exchangeOn', {
+                    count: (client.exchangeTargets.length | appNumber: 'integer' : displayLocale()),
+                  })
+                "
+              />
+            } @else {
+              <span class="text-xs text-muted-foreground">{{
+                t('openApp.serviceClient.exchangeOff')
+              }}</span>
+            }
+          }
+          @case ('creationTime') {
+            @if (!client.creationTime) {
+              <span class="text-xs text-muted-foreground">-</span>
+            } @else if (mode === 'detail') {
+              <span class="text-muted-foreground">{{
+                client.creationTime | appDate: 'full' : displayTimeZone() : displayLocale()
+              }}</span>
+            } @else {
+              <span
+                tabindex="0"
+                class="text-xs text-muted-foreground whitespace-nowrap rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                [hlmTooltip]="
+                  client.creationTime | appDate: 'full' : displayTimeZone() : displayLocale()
+                "
+                >{{
+                  client.creationTime | appDate: 'short' : displayTimeZone() : displayLocale()
+                }}</span
+              >
+            }
+          }
+        }
+      </ng-template>
+    } @error {
+      <app-table-load-error />
+    }
+  </app-table-loading>
+</ng-container>

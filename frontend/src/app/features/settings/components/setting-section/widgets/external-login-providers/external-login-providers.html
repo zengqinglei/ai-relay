@@ -1,0 +1,186 @@
+<ng-container *transloco="let t">
+  <div class="flex flex-col gap-4" data-testid="external-login-providers">
+    <!-- 状态整组取一次：刷新与失败提示放在各渠道分区上方，不在每个分区里各来一份。 -->
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-muted-foreground min-w-0 text-xs">
+        {{ t('settings.externalLoginProviders.description') }}
+      </p>
+      <button
+        hlmBtn
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        class="shrink-0"
+        data-testid="external-login-status-refresh"
+        [disabled]="loading()"
+        [attr.aria-label]="t('common.refresh')"
+        [hlmTooltip]="t('common.refresh')"
+        (click)="load()"
+      >
+        @if (loading()) {
+          <hlm-spinner class="text-base" />
+        } @else {
+          <ng-icon name="lucideRefreshCw" />
+        }
+      </button>
+    </div>
+
+    <!-- 读不到状态时各分区照常渲染设置行，只是没有徽章与回调地址；已有状态时刷新失败，保留原内容。 -->
+    @if (loadError(); as error) {
+      <div class="flex flex-col items-start gap-1" data-testid="external-login-status-error">
+        <p class="flex items-center gap-2 text-sm" role="alert">
+          {{ t('settings.externalLoginProviders.loadFailed') }}
+          <button
+            hlmBtn
+            type="button"
+            variant="link"
+            size="sm"
+            class="px-0"
+            data-testid="external-login-status-retry"
+            [disabled]="loading()"
+            (click)="load()"
+          >
+            {{ t('common.retry') }}
+          </button>
+        </p>
+        <p class="text-muted-foreground text-xs">{{ error }}</p>
+      </div>
+    }
+
+    <!-- 渠道节纵向排列，节间留大间距：面板列上限 768px，并排时每节不足 380px，节内还要再排设置行。 -->
+    <div class="flex flex-col gap-10">
+      @for (card of cards(); track card.key) {
+        @let headingId = 'external-login-' + card.key;
+        @let on = !card.lead || isOn()(card.lead);
+        <!-- 每个渠道一节，与其他分组的节同一套标题行：节名、生效徽章、开关；标题行下一条虚线，行间只留白。
+             徽章只在实际生效与开关不一致时出现（开着未生效、关了仍在提供），一致时开关已说明，不重复 -->
+        <section
+          class="flex min-w-0 flex-col gap-5"
+          data-testid="external-login-provider"
+          [attr.data-provider]="card.key"
+          [attr.aria-labelledby]="headingId"
+        >
+          <app-setting-section-heading [heading]="card.label" [headingId]="headingId">
+            @if (card.status?.mismatch || card.lead) {
+              <!-- 生效徽章与开关的写入状态都接在渠道名后面。投影到具名槽的内容要有单一根元素 -->
+              <span
+                appSectionStatus
+                class="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+              >
+                @if (card.status?.mismatch; as mismatch) {
+                  <app-status-badge
+                    data-testid="external-login-state"
+                    tone="warning"
+                    [label]="
+                      mismatch === 'inactive'
+                        ? t('settings.externalLoginProviders.inactive')
+                        : t('settings.externalLoginProviders.stillActive')
+                    "
+                  />
+                }
+                @if (card.lead; as lead) {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      leadStateTemplate();
+                      context: { $implicit: lead, name: card.label }
+                    "
+                  />
+                }
+              </span>
+            }
+            @if (card.lead; as lead) {
+              <ng-container
+                *ngTemplateOutlet="
+                  leadTemplate();
+                  context: { $implicit: lead, labelledBy: headingId, name: card.label }
+                "
+              />
+            }
+          </app-setting-section-heading>
+
+          @if (card.status?.hint; as hint) {
+            <!-- 凭据齐全仍未生效、已关闭仍在提供：本实例还没跟上。缺凭据写在各凭据行名后面 -->
+            <p class="text-warning text-xs" data-testid="external-login-hint">{{ t(hint) }}</p>
+          }
+
+          @if (on) {
+            <!-- 行由设置区块的行模板渲染：控件、校验、即改即存与恢复默认都与其他分组同一份实现；
+                 列表写法与普通分组相同（单列、左右排、行间只留白）。凭据是否已配置经上下文写在行名后面
+                 （只给"是否已配置"，不含凭据内容）。回调地址是列表的最后一行。 -->
+            <div hlmFieldGroup class="gap-5">
+              @for (setting of card.settings; track setting.name) {
+                @let rowStatus = rowStatusOf(card, setting);
+                <ng-container
+                  *ngTemplateOutlet="
+                    rowTemplate();
+                    context: {
+                      $implicit: setting,
+                      status: rowStatus && { text: t(rowStatus.key), warning: rowStatus.warning },
+                    }
+                  "
+                />
+              }
+              @if (card.status; as status) {
+                @let callbackLabelId = 'external-login-callback-' + card.key;
+                @let copyLabel =
+                  isCopied(card)
+                    ? t('settings.externalLoginProviders.copied')
+                    : t('settings.externalLoginProviders.copyCallbackUrl');
+                <hlm-field orientation="responsive">
+                  <div hlmFieldContent class="min-w-0">
+                    <div class="flex min-w-0 items-center gap-1 @md/field-group:min-h-9">
+                      <span hlmFieldLabel class="min-w-0" [id]="callbackLabelId">{{
+                        t('settings.externalLoginProviders.callbackUrl')
+                      }}</span>
+                      <app-info-hint
+                        class="shrink-0"
+                        [text]="
+                          t('settings.externalLoginProviders.callbackUrlHint', {
+                            provider: card.label,
+                          })
+                        "
+                        [label]="
+                          t('settings.hintLabel', {
+                            name: t('settings.externalLoginProviders.callbackUrl'),
+                          })
+                        "
+                      />
+                    </div>
+                  </div>
+                  <!-- 只读值用只读输入组：单行省略、悬停看全文，复制按钮放在框内右侧。外面再包一层：Field 会把
+                       直接子项的宽度改成 auto，固定宽度要落在里层 -->
+                  <div class="flex min-w-0">
+                    <div
+                      hlmInputGroup
+                      class="bg-muted dark:bg-muted flex-1 @md/field-group:w-64 @md/field-group:flex-none"
+                      [attr.aria-labelledby]="callbackLabelId"
+                      [attr.title]="status.callbackUrl"
+                    >
+                      <span
+                        class="min-w-0 flex-1 truncate px-2.5 font-mono text-xs"
+                        data-testid="external-login-callback-url"
+                        >{{ status.callbackUrl }}</span
+                      >
+                      <div hlmInputGroupAddon align="inline-end">
+                        <button
+                          hlmInputGroupButton
+                          size="icon-xs"
+                          data-testid="external-login-copy-callback"
+                          [attr.aria-label]="copyLabel"
+                          [hlmTooltip]="copyLabel"
+                          (click)="copy(card, status.callbackUrl)"
+                        >
+                          <ng-icon [name]="isCopied(card) ? 'lucideCheck' : 'lucideCopy'" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </hlm-field>
+              }
+            </div>
+          }
+        </section>
+      }
+    </div>
+  </div>
+</ng-container>

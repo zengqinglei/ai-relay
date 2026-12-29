@@ -1,0 +1,301 @@
+{
+  "page": {
+    "title": "开放应用管理"
+  },
+  "action": {
+    "create": "新建开放应用",
+    "resetSecret": "重置密钥"
+  },
+  "filter": {
+    "allAppTypes": "全部应用类型",
+    "allClientTypes": "全部客户端类型",
+    "appTypeLabel": "应用类型",
+    "clientTypeLabel": "客户端类型",
+    "searchPlaceholder": "搜索应用名称 / Client ID..."
+  },
+  "toast": {
+    "created": "开放应用创建成功",
+    "updated": "开放应用更新成功",
+    "deleted": "开放应用已删除",
+    "secretCopied": "已复制密钥",
+    "clientIdCopied": "已复制 Client ID"
+  },
+  "confirm": {
+    "deleteHeader": "确认删除",
+    "deleteMessage": "确定要删除此开放应用吗？使用该 Client ID 的客户端将无法继续登录。",
+    "resetSecretHeader": "确认重置密钥",
+    "resetSecretMessage": "确定要重置该开放应用的 Client Secret 吗？旧密钥将立即失效。"
+  },
+  "secret": {
+    "resetHeader": "Client Secret 已重置",
+    "createdHeader": "客户端凭据已生成",
+    "applicationLabel": "应用：",
+    "clientSecret": "Client Secret",
+    "copyClientId": "复制 Client ID",
+    "copySecret": "复制 Client Secret",
+    "warning": "请立即复制并安全保存，该密钥后续不会再次明文展示。",
+    "copyAndClose": "复制并关闭"
+  },
+  "appType": {
+    "web": "Web",
+    "native": "桌面/原生"
+  },
+  "dialog": {
+    "editHeader": "编辑开放应用",
+    "createHeader": "新建开放应用",
+    "description": "配置该客户端的标识、类型与 OAuth 能力。",
+    "loading": "正在加载开放应用信息..."
+  },
+  "field": {
+    "template": "应用模板",
+    "templatePlaceholder": "选择模板快速填充",
+    "displayName": "应用名称",
+    "displayNamePlaceholder": "例如 我的桌面应用",
+    "clientIdPlaceholder": "例如 my-desktop-app",
+    "applicationType": "应用类型",
+    "clientType": "客户端类型",
+    "clientId": "Client ID",
+    "redirectUris": "重定向 URI",
+    "postLogoutRedirectUris": "注销后重定向 URI",
+    "permissions": "权限",
+    "requirements": "安全要求",
+    "homeUrl": "首页地址",
+    "showInSwitcher": "显示在系统切换中"
+  },
+  "template": {
+    "web": "Web PKCE 客户端",
+    "desktop": "桌面端 PKCE 客户端",
+    "desktopDisplayName": "我的桌面应用"
+  },
+  "clientType": {
+    "publicLabel": "Public（公开）",
+    "confidentialLabel": "Confidential（机密）"
+  },
+  "permission": {
+    "authorizationEndpoint": "授权端点",
+    "tokenEndpoint": "Token 端点",
+    "endSessionEndpoint": "登出端点",
+    "authorizationCode": "授权码",
+    "authorizationCodeFlow": "授权码流程",
+    "refreshToken": "刷新令牌",
+    "codeResponse": "Code 响应",
+    "scopeOpenid": "身份标识",
+    "scopeProfile": "个人资料",
+    "scopeEmail": "邮箱",
+    "scopeRoles": "角色",
+    "scopeOfflineAccess": "离线访问",
+    "notConfigured": "未配置"
+  },
+  "requirement": {
+    "forcePkce": "强制 PKCE"
+  },
+  "section": {
+    "callback": "回调地址",
+    "authorization": "授权能力"
+  },
+  "redirectUri": {
+    "hint": "登录完成后的回调地址",
+    "placeholder": "https://example.com/callback 或 my-desktop-app://oauth/callback",
+    "invalid": "请输入合法的绝对 URI，且不能包含 fragment。",
+    "empty": "暂未配置 Redirect URI"
+  },
+  "postLogoutUri": {
+    "hint": "登出后的跳转地址",
+    "empty": "暂未配置 Post Logout Redirect URI"
+  },
+  "permissions": {
+    "placeholder": "选择授权能力"
+  },
+  "requirements": {
+    "placeholder": "选择安全要求",
+    "offlineAccessHint": "已允许 refresh_token，建议同时开放 offline_access scope。"
+  },
+  "sessionBound": {
+    "title": "绑定登录会话",
+    "hint": "用户退出登录、设备被撤销或会话空闲到期后，授权码与刷新令牌随之失效。浏览器（BFF）客户端应开启；需要持续离线续期的客户端关闭。",
+    "unset": "该应用登记早于会话绑定设置，保存前须明确选择。"
+  },
+  "table": {
+    "currentPageReport": "共 {{total}} 条",
+    "colApp": "应用",
+    "colType": "类型",
+    "colPermissions": "授权能力",
+    "colSecurity": "安全",
+    "colRedirectUris": "回调地址",
+    "colPostLogoutRedirectUris": "登出回调地址",
+    "colCreatedAt": "创建时间",
+    "noPkce": "无 PKCE",
+    "secretSet": "Secret 已设置",
+    "noSecret": "无 Secret",
+    "emptyTitle": "暂无开放应用",
+    "emptyHint": "请创建新的开放应用"
+  },
+  "popover": {
+    "empty": "暂无配置",
+    "permissionsTrigger": "查看 {{name}} 的全部授权能力（{{count}} 项）",
+    "redirectUrisTrigger": "查看 {{name}} 的全部回调地址（{{count}} 个）",
+    "filterPermissions": "筛选授权能力",
+    "filterRedirectUris": "筛选回调地址",
+    "noMatches": "没有匹配的条目"
+  },
+  "homeUrl": {
+    "hint": "使用绝对 HTTPS 地址，开发环境允许 HTTP 回环地址。仅为空的回调列表会预填建议值。",
+    "invalid": "请输入绝对 HTTPS 地址（开发环境允许 HTTP 回环地址）。"
+  },
+  "tabs": {
+    "label": "开放应用视图",
+    "apps": "应用",
+    "clients": "机器客户端",
+    "apis": "服务 API"
+  },
+  "serviceClient": {
+    "searchPlaceholder": "搜索名称 / Client ID...",
+    "kindLabel": "类别",
+    "kind": {
+      "internal": "内部服务",
+      "partner": "外部合作方"
+    },
+    "create": "新建机器客户端",
+    "col": {
+      "client": "客户端",
+      "kind": "类别",
+      "scopes": "可调用 API",
+      "exchange": "令牌交换",
+      "createdAt": "创建时间"
+    },
+    "exchangeOn": "已开启（{{count}}）",
+    "exchangeOff": "未开启",
+    "noScopes": "无",
+    "scopesTitle": "可调用 API",
+    "scopesTrigger": "查看 {{name}} 的全部可调用 API（{{count}}）",
+    "filterScopes": "筛选 API",
+    "emptyTitle": "暂无机器客户端",
+    "emptyHint": "新建内部服务或外部合作方客户端",
+    "dialog": {
+      "createInternalHeader": "新建内部服务",
+      "createPartnerHeader": "新建外部合作方",
+      "editHeader": "编辑机器客户端",
+      "description": "选择该客户端可调用的服务 API。客户端密钥只显示一次。"
+    },
+    "section": {
+      "basic": "基本信息",
+      "apis": "可调用 API",
+      "exchange": "令牌交换"
+    },
+    "field": {
+      "displayName": "名称",
+      "displayNamePlaceholder": "例如 订单同步服务",
+      "clientIdPlaceholder": "例如 order-sync-service",
+      "partnerName": "合作方",
+      "partnerContact": "联系人",
+      "partnerNote": "备注",
+      "clientCredentials": "允许直接调用（client_credentials）",
+      "clientCredentialsHint": "客户端用自己的凭据取得上面这些 API 的令牌。",
+      "tokenExchange": "允许令牌交换",
+      "tokenExchangeHint": "客户端用用户的令牌换取发给下面某个目标的令牌。勾选目标时会同时授予对应的可调用 API。",
+      "targets": "交换目标"
+    },
+    "partnerHint": "外部合作方只能调用对外开放的 API。",
+    "noApis": "暂无可用的服务 API",
+    "noTargets": "暂无可作交换目标的 API",
+    "apiDisabled": "已停用",
+    "toast": {
+      "created": "机器客户端已创建",
+      "updated": "机器客户端已更新",
+      "deleted": "机器客户端已删除"
+    },
+    "confirm": {
+      "deleteMessage": "确定删除机器客户端 {{name}} 吗？使用该 Client ID 的服务将无法再取得令牌。",
+      "resetSecretMessage": "确定重置 {{name}} 的密钥吗？旧密钥将立即失效。"
+    }
+  },
+  "serviceApi": {
+    "create": "新建服务 API",
+    "builtIn": "内置",
+    "col": {
+      "name": "服务 API",
+      "audience": "受众",
+      "owner": "所属客户端",
+      "external": "对外开放",
+      "exchangeTarget": "可作交换目标",
+      "status": "状态"
+    },
+    "yes": "是",
+    "no": "否",
+    "status": {
+      "enabled": "启用",
+      "disabled": "已停用"
+    },
+    "emptyTitle": "暂无服务 API",
+    "emptyHint": "登记机器客户端可调用的 API",
+    "dialog": {
+      "createHeader": "新建服务 API",
+      "editHeader": "编辑服务 API",
+      "description": "名称即 OAuth scope，受众会写入令牌。两者创建后都不能修改。"
+    },
+    "field": {
+      "name": "名称（scope）",
+      "namePlaceholder": "例如 orders.read",
+      "audience": "受众",
+      "audiencePlaceholder": "例如 https://orders.internal",
+      "displayName": "显示名",
+      "owner": "所属客户端",
+      "ownerPlaceholder": "选择内部服务",
+      "ownerHint": "只有所属客户端可以交换为该 API 签发的用户令牌。",
+      "exchangeTarget": "可作交换目标",
+      "external": "对外开放给合作方",
+      "disabled": "停用",
+      "disabledHint": "停用后不再为该 API 签发新令牌，已有授权保留。"
+    },
+    "noOwners": "请先新建一个内部服务客户端",
+    "toast": {
+      "created": "服务 API 已创建",
+      "updated": "服务 API 已更新"
+    }
+  },
+  "serviceAccess": {
+    "export": "导出",
+    "import": "导入",
+    "dialog": {
+      "header": "导入服务访问清单",
+      "description": "按清单新建、对齐服务 API 与内部服务客户端；只在当前环境存在的项保留不动。",
+      "file": "清单文件",
+      "fileHint": "从其他环境导出或手工编写的 JSON 文件。",
+      "fileInvalid": "文件不是有效的 JSON。",
+      "previewing": "正在与当前环境比对…",
+      "noChanges": "当前环境已与清单一致。",
+      "back": "重新选择文件",
+      "apply": "应用"
+    },
+    "section": {
+      "created": "将新建（{{count}}）",
+      "aligned": "将对齐（{{count}}）",
+      "extra": "当前环境多出、保留（{{count}}）",
+      "none": "无"
+    },
+    "kind": {
+      "serviceApi": "服务 API",
+      "serviceClient": "内部服务"
+    },
+    "field": {
+      "displayName": "显示名",
+      "ownerClientId": "所属客户端",
+      "exchangeTarget": "可作交换目标",
+      "external": "对外开放给合作方",
+      "disabled": "停用",
+      "scopes": "可调用的 API",
+      "clientCredentials": "直接调用（client_credentials）",
+      "tokenExchange": "令牌交换",
+      "exchangeTargets": "交换目标"
+    },
+    "emptyValue": "（空）",
+    "toast": {
+      "imported": "服务访问清单已导入"
+    }
+  },
+  "reauth": {
+    "serviceClient": "修改机器客户端会改变服务之间的调用权限。",
+    "serviceApi": "修改服务 API 会影响哪些客户端能调用它。",
+    "serviceAccess": "导入服务访问清单会批量改变服务之间的调用权限。"
+  }
+}

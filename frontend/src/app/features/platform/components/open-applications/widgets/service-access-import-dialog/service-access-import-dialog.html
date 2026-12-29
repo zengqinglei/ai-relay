@@ -1,0 +1,153 @@
+<ng-container *transloco="let t">
+  <hlm-dialog
+    autoFocus="first-heading"
+    [closeOnOutsidePointerEvents]="false"
+    [state]="visible() ? 'open' : 'closed'"
+    (stateChanged)="onDialogStateChange($event)"
+  >
+    <hlm-dialog-content
+      *hlmDialogPortal
+      class="max-h-[min(48rem,calc(100dvh_-_2rem))] min-w-[min(40rem,calc(100vw_-_2rem))]"
+    >
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle class="outline-none">
+          {{ t('openApp.serviceAccess.dialog.header') }}
+        </h2>
+        <p hlmDialogDescription>{{ t('openApp.serviceAccess.dialog.description') }}</p>
+      </hlm-dialog-header>
+
+      <div data-dialog-body class="flex flex-col gap-6 py-1">
+        @if (preview(); as result) {
+          @for (
+            group of [
+              {
+                key: 'created',
+                label: t('openApp.serviceAccess.section.created', {
+                  count: result.created.length,
+                }),
+                items: result.created,
+              },
+              {
+                key: 'aligned',
+                label: t('openApp.serviceAccess.section.aligned', {
+                  count: result.aligned.length,
+                }),
+                items: result.aligned,
+              },
+              {
+                key: 'extra',
+                label: t('openApp.serviceAccess.section.extra', { count: result.extra.length }),
+                items: result.extra,
+              },
+            ];
+            track group.key
+          ) {
+            <section class="flex flex-col gap-3" [attr.data-testid]="'service-access-' + group.key">
+              <h3 class="text-sm font-semibold">{{ group.label }}</h3>
+              @for (item of group.items; track item.kind + ':' + item.name) {
+                <div class="flex min-w-0 flex-col gap-1 rounded-md border px-3 py-2">
+                  <!-- 名称在前，分类徽章紧随其后；名称过长时徽章换到下一行 -->
+                  <div class="flex min-w-0 flex-wrap items-center gap-2">
+                    <span class="min-w-0 font-mono text-sm break-all">{{ item.name }}</span>
+                    <span hlmBadge variant="secondary" class="shrink-0">
+                      {{
+                        item.kind === 'serviceApi'
+                          ? t('openApp.serviceAccess.kind.serviceApi')
+                          : t('openApp.serviceAccess.kind.serviceClient')
+                      }}
+                    </span>
+                  </div>
+                  @if (item.changes.length > 0) {
+                    <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                      @for (change of item.changes; track change.field) {
+                        <dt class="text-muted-foreground whitespace-nowrap">
+                          {{ t('openApp.serviceAccess.field.' + change.field) }}
+                        </dt>
+                        <dd class="break-all">
+                          <span class="text-muted-foreground line-through">{{
+                            change.current || t('openApp.serviceAccess.emptyValue')
+                          }}</span>
+                          →
+                          <span>{{ change.desired || t('openApp.serviceAccess.emptyValue') }}</span>
+                        </dd>
+                      }
+                    </dl>
+                  }
+                </div>
+              } @empty {
+                <p class="text-sm text-muted-foreground">
+                  {{ t('openApp.serviceAccess.section.none') }}
+                </p>
+              }
+            </section>
+          }
+          @if (!hasChanges()) {
+            <p class="text-sm text-muted-foreground" data-testid="service-access-no-changes">
+              {{ t('openApp.serviceAccess.dialog.noChanges') }}
+            </p>
+          }
+        } @else {
+          <div hlmField>
+            <label hlmFieldLabel for="service-access-file">{{
+              t('openApp.serviceAccess.dialog.file')
+            }}</label>
+            <input
+              hlmInput
+              id="service-access-file"
+              type="file"
+              accept="application/json,.json"
+              class="w-full"
+              [disabled]="previewing()"
+              [attr.aria-invalid]="fileInvalid() || null"
+              (change)="onFileSelected($event)"
+            />
+            @if (fileInvalid()) {
+              <hlm-field-error forceShow>{{
+                t('openApp.serviceAccess.dialog.fileInvalid')
+              }}</hlm-field-error>
+            } @else if (previewing()) {
+              <p hlmFieldDescription aria-live="polite">
+                {{ t('openApp.serviceAccess.dialog.previewing') }}
+              </p>
+            } @else {
+              <p hlmFieldDescription>{{ t('openApp.serviceAccess.dialog.fileHint') }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      <hlm-dialog-footer>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          [disabled]="busy()"
+          (click)="visible.set(false)"
+        >
+          {{ t('common.cancel') }}
+        </button>
+        @if (preview()) {
+          <button hlmBtn type="button" variant="outline" [disabled]="busy()" (click)="backToFile()">
+            {{ t('openApp.serviceAccess.dialog.back') }}
+          </button>
+          <button
+            hlmBtn
+            type="button"
+            data-testid="service-access-apply"
+            [disabled]="busy() || !hasChanges()"
+            (click)="apply()"
+          >
+            @if (applying()) {
+              <hlm-spinner
+                [aria-label]="t('app.startup.loading')"
+                class="text-base"
+                data-icon="inline-start"
+              />
+            }
+            {{ t('openApp.serviceAccess.dialog.apply') }}
+          </button>
+        }
+      </hlm-dialog-footer>
+    </hlm-dialog-content>
+  </hlm-dialog>
+</ng-container>

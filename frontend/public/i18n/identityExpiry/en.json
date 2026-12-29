@@ -1,0 +1,11 @@
+{
+  "loginTitle": "This sign-in request has expired",
+  "loginDescription": "You stayed on this page too long, so this sign-in request is no longer valid. Go back to {{app}} and sign in again.",
+  "loginDescriptionUnknown": "This sign-in request is no longer valid. Go back to the app you were using and sign in again.",
+  "logoutTitle": "This sign-out request has expired",
+  "logoutDescription": "You may already be signed out. If you are still signed in, go back to {{app}} and sign out again.",
+  "logoutDescriptionUnknown": "You may already be signed out. If you are still signed in, go back to the app you were using and sign out again.",
+  "signInAgain": "Sign in to {{app}} again",
+  "backToApp": "Back to {{app}}",
+  "backHome": "Back to Identity home"
+}

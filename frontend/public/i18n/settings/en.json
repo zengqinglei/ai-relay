@@ -1,0 +1,203 @@
+{
+  "hintLabel": "About {{name}}",
+  "restore": "Reset to default",
+  "restoreTo": "Reset to default: {{value}}",
+  "defaultValue": "Default: {{value}}",
+  "readOnly": "This setting can't be changed",
+  "booleanValue": {
+    "on": "On",
+    "off": "Off"
+  },
+  "units": {
+    "minutes": "minutes",
+    "seconds": "seconds",
+    "days": "days",
+    "attempts": "attempts"
+  },
+  "sections": {
+    "selfSignUp": {
+      "title": "Self sign-up"
+    },
+    "externalSignUp": {
+      "title": "External sign-in"
+    },
+    "lockout": {
+      "title": "Sign-in lockout"
+    },
+    "twoFactor": {
+      "title": "Two-factor authentication"
+    },
+    "sessions": {
+      "title": "Sessions"
+    },
+    "recentVerification": {
+      "title": "Step-up verification for sensitive actions"
+    },
+    "smtp": {
+      "title": "SMTP sending"
+    },
+    "sender": {
+      "title": "Sender"
+    },
+    "logging": {
+      "title": "Logging"
+    },
+    "telemetryExport": {
+      "title": "Telemetry export",
+      "category": "OTLP"
+    },
+    "auditRetention": {
+      "title": "Operation records"
+    },
+    "other": {
+      "title": "Other"
+    }
+  },
+  "confirm": {
+    "offTitle": "Turn off {{name}}?",
+    "changeTitle": "Change {{name}}?",
+    "off": "Turn off",
+    "offMessage": "This stops it right away. Settings under it are kept and come back when you turn it on again.",
+    "changeMessage": "Settings under it follow the new value. Saved values are kept."
+  },
+  "confirmations": {
+    "externalLoginOff": "The sign-in page stops showing this provider. People who only sign in with it can't sign in until it is turned back on. Saved credentials are kept.",
+    "recentVerificationOff": "After turning this off, managing roles, permissions and other people's accounts no longer requires step-up verification. Changing your own sign-in methods and these settings still does.",
+    "requireTwoFactor": "This changes how everyone signs in: when on, people without two-factor authentication must set it up at their next sign-in; when off, it is no longer required."
+  },
+  "secret": {
+    "set": "Set",
+    "unset": "Not set",
+    "setAction": "Set {{name}}",
+    "replace": "Replace {{name}}",
+    "clearAction": "Clear {{name}}",
+    "setTitle": "Set {{name}}",
+    "replaceTitle": "Replace {{name}}",
+    "dialogDescription": "The new value takes effect as soon as it is saved. The old value cannot be recovered.",
+    "newValue": "New value",
+    "clearTitle": "Clear {{name}}?",
+    "clearMessage": "This level no longer keeps a value and reads fall back to the deployment configuration. Features that need it may stop working until it is set again.",
+    "clear": "Clear"
+  },
+  "empty": "No configurable items in this section",
+  "loadFailed": "Couldn't load settings",
+  "timeZoneSearch": "Search city or UTC offset",
+  "timeZoneEmpty": "No matching time zone",
+  "timeZoneToggle": "Show time zones",
+  "browserTimeZone": "browser",
+  "followSystem": "Follows your system",
+  "followOrganization": "Follows your organization",
+  "deploymentDefault": "Deployment default",
+  "preferences": {
+    "group": "Display",
+    "language": "Language",
+    "timeZone": "Time zone",
+    "theme": "Appearance",
+    "unavailable": "Your preferences can't be loaded right now. Try again later"
+  },
+  "hostScope": {
+    "hint": "One value for the whole system; changes reach every server within about 30 seconds"
+  },
+  "savedEverywhere": "Saved; reaches every server within about 30 seconds",
+  "saved": "Saved",
+  "saving": "Saving…",
+  "logLevelHints": {
+    "Trace": "Logs the most detail from the app's own code. Categories given their own level in the deployment configuration, such as database and web server, keep that level. For short troubleshooting only; left on, log volume grows quickly.",
+    "Debug": "Logs debugging details. Turn it on while investigating; not recommended day to day.",
+    "Information": "Logs the normal business flow. The default level.",
+    "Warning": "Logs only warnings and errors; the normal flow is not written.",
+    "Error": "Logs only errors. You may miss clues that are wrong without raising an error.",
+    "Critical": "Logs only failures that stop the service from working. Almost the same as turning logging off."
+  },
+  "settingHints": {
+    "lockoutMaxFailedAttempts": "0 never locks the account.",
+    "rememberDeviceDays": "0 never remembers; two-factor is asked at every sign-in.",
+    "externalRegistration": "When off, only people who already have an account can use external sign-in; everyone else is turned away and asked to contact an administrator.",
+    "telemetryExportEnabled": "Sends logs, metrics and traces over OTLP to a collector or observability platform.",
+    "telemetryExportEndpoint": "OTLP base address, such as https://otel.example.com:4318. Logs, metrics and traces go to /v1/logs, /v1/metrics and /v1/traces under it, over http/protobuf only.",
+    "telemetryExportHeaders": "Authentication headers for the collector or platform, written as key1=value1,key2=value2. Write-only: the saved value is never shown."
+  },
+  "personal": {
+    "title": "Personal settings",
+    "description": "Manage your profile, account security and preferences"
+  },
+  "system": {
+    "title": "System settings",
+    "description": "Defaults and policies for everyone here; each user may override their own preferences",
+    "empty": "No settings you can manage",
+    "emptyHint": "Each settings section needs its own permission. Ask an administrator to grant the sections you look after"
+  },
+  "navigation": "Settings navigation",
+  "openNavigation": "Open settings navigation",
+  "panels": {
+    "profile": {
+      "title": "Profile",
+      "description": "Your avatar, name and contact details"
+    },
+    "security": {
+      "title": "Account & security",
+      "description": "Your password and how you sign in"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "description": "Choose where each kind of notification reaches you. In-app security alerts are always on; email only goes to a verified address"
+    },
+    "preferences": {
+      "title": "Preferences",
+      "description": "Language, time zone and appearance, the same on every device. Leave language and time zone blank to follow your organization, or your system when neither the organization nor the deployment sets one"
+    }
+  },
+  "groupDescriptions": {
+    "Display": "Default language and time zone for everyone here; each person can override them in their preferences. Leave blank to use the deployment default, or follow each device when the deployment sets none",
+    "Registration": "Whether self sign-up is open, whether external sign-in creates accounts, how new accounts are verified and how long codes stay valid",
+    "Security": "Sign-in lockout, two-factor requirements, how long idle sessions last and step-up verification for sensitive actions",
+    "ExternalLogin": "Sign-in with GitHub, Google and other providers: a switch and client credentials for each",
+    "Email": "SMTP server and sender used for outgoing mail",
+    "Retention": "How long expired data is kept before it is cleaned up",
+    "Operations": "Log detail, request logging and telemetry export"
+  },
+  "testSaveFirst": "Some settings in this group weren't saved. Fix them, then test again",
+  "telemetryTest": {
+    "action": "Test the telemetry export connection",
+    "passed": "Telemetry export works",
+    "passedDescription": "The endpoint accepted the export",
+    "failed": "Telemetry export test failed",
+    "failure": {
+      "notConfigured": "No export endpoint is set. Enter the OTLP endpoint above first",
+      "unavailable": "Telemetry is turned off for this deployment (OTEL_SDK_DISABLED), so export can't be tested",
+      "authRejected": "The endpoint rejected the credentials. Check the OTLP headers",
+      "unreachable": "Couldn't reach the endpoint, or it didn't answer in time. Check the address and the network",
+      "unexpectedStatus": "The endpoint answered with an unexpected status. Check that it is the OTLP base address"
+    }
+  },
+  "externalLoginProviders": {
+    "description": "Status shows the instance that answered this request.",
+    "inactive": "Not active",
+    "stillActive": "Still active",
+    "notConfigured": "Not configured",
+    "fromDeployment": "Provided by deployment configuration",
+    "pending": "Enabled and configured, but this instance has not picked it up yet. Refresh in about 30 seconds.",
+    "stopping": "Turned off, but this instance still offers it. Refresh in about 30 seconds.",
+    "callbackUrl": "Callback URL",
+    "callbackUrlHint": "Register this address as the callback URL in {{provider}}'s OAuth app.",
+    "copyCallbackUrl": "Copy callback URL",
+    "copied": "Copied",
+    "loadFailed": "Couldn't load the sign-in status"
+  },
+  "emailTest": {
+    "action": "Send a test email",
+    "title": "Send a test email",
+    "description": "Sends an email with the saved settings to confirm the server can be reached and mail gets through",
+    "recipient": "Recipient",
+    "send": "Send",
+    "passed": "Test email sent",
+    "passedDescription": "Delivered to {{to}}. Check the inbox",
+    "failed": "The test email wasn't sent",
+    "failure": {
+      "unreachable": "Couldn't reach the SMTP server, or it's temporarily unavailable. Check the host, port and TLS setting, or try again later",
+      "authRejected": "The SMTP server rejected the sign-in. Check the username and password",
+      "rejected": "The SMTP server refused the message. Check the sender address and the recipient",
+      "sendFailed": "Couldn't connect, sign in or deliver through the SMTP server. Check the host, port, TLS and credentials; the server logs have the details"
+    }
+  }
+}

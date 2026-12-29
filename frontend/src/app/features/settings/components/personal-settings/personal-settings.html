@@ -1,0 +1,11 @@
+<ng-container *transloco="let t">
+  <app-settings-shell
+    icon="lucideUserCog"
+    [heading]="t('settings.personal.title')"
+    [description]="t('settings.personal.description')"
+    [panels]="panels()"
+    [navLabel]="t('settings.navigation')"
+    [openNavLabel]="t('settings.openNavigation')"
+  />
+  <app-reauthenticate-dialog [reauth]="reauth" />
+</ng-container>

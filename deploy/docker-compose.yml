@@ -1,0 +1,191 @@
+services:
+  db-migrator:
+    # 默认本地标签，`up --build` 即可；发布时经 MIGRATOR_IMAGE 传入仓库地址与版本
+    image: ${MIGRATOR_IMAGE:-airelay-migrator:latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: migrator
+    # **必须显式传 --apply。**DbMigrator 默认只做只读预演（迁移是不可逆的生产数据变更，
+    # "跑一下看看"和"改掉生产库"不该是同一个动作）。不传的话它 dry-run 后以 0 退出，
+    # backend 的 service_completed_successfully 被满足、随即因 schema 未迁移而启动失败。
+    # 预演命令见 docs/deploy/README.md 的"本地验证"：以 --entrypoint 重新指定入口，这里的 --apply 不再附加
+    command: ["--apply"]
+    environment:
+      - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=postgres;Password=${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is required};GSS Encryption Mode=Disable
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - airelay-network
+
+  backend:
+    # 默认本地标签，`up --build` 即可；发布时经 BACKEND_IMAGE 传入仓库地址与版本
+    image: ${BACKEND_IMAGE:-airelay:latest}
+    container_name: airelay
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: api
+    ports:
+      - "80:8080"
+    environment:
+      # Environment
+      - ASPNETCORE_ENVIRONMENT=Production
+
+      # Database Configuration (PostgreSQL)
+      - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=${APP_DB_USER:?APP_DB_USER is required};Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD is required};GSS Encryption Mode=Disable
+
+
+      # Redis Configuration — matches the bundled redis service below (no password, no TLS).
+      # Production password: set it on BOTH sides —
+      #   value: redis:6379,password=YourRedisPassword,abortConnect=false
+      #   redis service command: redis-server --appendonly yes --requirepass YourRedisPassword
+      # Production TLS: not just "ssl=true" — Redis must be configured for TLS (cert/key + --tls-port,
+      #   or a TLS-terminating proxy); only then add ssl=true to the value.
+      - ConnectionStrings__Redis=redis:6379,abortConnect=false
+
+      # 首次启动创建本地身份管理员；Resource 用户来自远端身份投影。
+      # 由部署环境提供（.env 或 CI secret），只在库里还没有超级管理员时用于创建：
+      # 首次部署缺失即启动失败并报出键名；已有管理员的部署可以不再提供
+      - DefaultAdmin__Password=${DEFAULT_ADMIN_PASSWORD:-}
+      # 通行密钥：站点的可注册域名与页面来源（协议 + 域名 + 端口），都不填时通行密钥不可用、照常启动。
+      # 登记过的通行密钥绑定 RP ID，部署后不要再改；子域名多租户取共同父域。
+      # 配置 DomainFormat 后自动加入当前租户来源，协议与端口取 Origins；静态多来源可加 Passkeys__Origins__N。
+      - Passkeys__RelyingPartyId=${PASSKEY_RP_ID:-}
+      - Passkeys__Origins__0=${PASSKEY_ORIGIN:-}
+      # 发信（SMTP）：主机、端口与发件地址没有可用默认值，漏配时 compose 带着变量名失败；
+      # 账号与口令成对填写或都留空（服务器不要求认证时），只填一项启动失败
+      - Leistd__Email__Smtp__Host=${SMTP_HOST:?SMTP_HOST is required}
+      - Leistd__Email__Smtp__Port=${SMTP_PORT:?SMTP_PORT is required}
+      - Leistd__Email__Smtp__DefaultFromAddress=${SMTP_FROM_ADDRESS:?SMTP_FROM_ADDRESS is required}
+      - Leistd__Email__Smtp__Username=${SMTP_USERNAME:-}
+      - Leistd__Email__Smtp__Password=${SMTP_PASSWORD:-}
+      # 注册邮箱验证在「系统设置 → 注册设置」开启；开启前提供验证码摘要密钥
+      # （Base64，至少 32 字节，跨实例跨重启不变）。生成方式见 docs/deploy/configuration.md
+      - Leistd__Security__VerificationCodes__Key=${VERIFICATION_CODES_KEY:-}
+
+      # 令牌签名与加密证书（PKCS#12）。文件以 Docker secrets 挂载到 /run/secrets，口令由部署注入；
+      # 开发证书只用于本机，这里没有、也不应打开 OAuth__UseDevelopmentCertificates
+      - OAuth__SigningCertificates__0__Path=/run/secrets/oauth-signing-certificate
+      - OAuth__SigningCertificates__0__Password=${OAUTH_SIGNING_CERTIFICATE_PASSWORD:?OAUTH_SIGNING_CERTIFICATE_PASSWORD is required}
+      - OAuth__EncryptionCertificates__0__Path=/run/secrets/oauth-encryption-certificate
+      - OAuth__EncryptionCertificates__0__Password=${OAUTH_ENCRYPTION_CERTIFICATE_PASSWORD:?OAUTH_ENCRYPTION_CERTIFICATE_PASSWORD is required}
+      # 轮换期间新旧证书同时登记（下标 1 起），步骤见 docs/operations/runbooks/token-certificate-rotation.md
+      # - OAuth__SigningCertificates__1__Path=/run/secrets/oauth-signing-certificate-next
+      # - OAuth__SigningCertificates__1__Password=${OAUTH_SIGNING_CERTIFICATE_NEXT_PASSWORD}
+      # 下游服务 API、机器客户端与授权不在这里配置：用服务访问清单经 db-migrator 登记，
+      # 命令见 docs/deploy/configuration.md 的「服务访问清单」
+
+      # CORS Configuration (optional)
+      # - Cors__AllowedOrigins__0=https://your-domain.com
+
+      # 外部登录：开关缺省关闭；打开后 ClientId 与 ClientSecret 都填齐才生效，缺一项只记警告、不提供该入口。
+      # 宿主管理员也可在「系统设置 → 外部登录」里运行期覆盖。
+      # 在提供商后台登记的回调地址是 API 端点 https://<站点对外地址>/api/v1/auth/external/{github,google}/signin
+      - ExternalAuth__Github__Enabled=${GITHUB_LOGIN_ENABLED:-false}
+      - ExternalAuth__Github__ClientId=${GITHUB_CLIENT_ID:-}
+      - ExternalAuth__Github__ClientSecret=${GITHUB_CLIENT_SECRET:-}
+      - ExternalAuth__Google__Enabled=${GOOGLE_LOGIN_ENABLED:-false}
+      - ExternalAuth__Google__ClientId=${GOOGLE_CLIENT_ID:-}
+      - ExternalAuth__Google__ClientSecret=${GOOGLE_CLIENT_SECRET:-}
+
+    secrets:
+      - oauth-signing-certificate
+      - oauth-encryption-certificate
+
+    depends_on:
+      db:
+        condition: service_healthy
+      db-migrator:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+    healthcheck:
+      # aspnet:10.0 不包含 wget/curl，使用 Bash /dev/tcp 请求就绪端点。
+      # 必须使用 CMD；CMD-SHELL 通过不支持 /dev/tcp 的 /bin/sh 执行。
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/localhost/8080
+          && printf 'GET /healthz/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+          && grep -q '200 OK' <&3
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+    restart: unless-stopped
+
+    networks:
+      - airelay-network
+
+
+  db:
+    image: postgres:18-alpine
+    container_name: airelay-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is required}
+      POSTGRES_DB: AiRelay
+      POSTGRES_INITDB_ARGS: "-E UTF8"
+      APP_DB_USER: ${APP_DB_USER:?APP_DB_USER is required}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
+
+    # PG18 起数据目录在 /var/lib/postgresql/18/docker，卷挂父目录；卷名带主版本号，
+    # 升级大版本时换新卷并导出导入（见 docs/operations/runbooks/postgres-redis-major-upgrade.md）
+    volumes:
+      - pgdata-18:/var/lib/postgresql
+      - ./postgres/01-create-app-role.sh:/docker-entrypoint-initdb.d/01-create-app-role.sh:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    restart: unless-stopped
+
+    networks:
+      - airelay-network
+
+  redis:
+    image: redis:8-alpine
+    container_name: airelay-redis
+    command: redis-server --appendonly yes
+
+    volumes:
+      - redis-data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+    restart: unless-stopped
+
+    networks:
+      - airelay-network
+
+volumes:
+  pgdata-18:
+    driver: local
+  redis-data:
+    driver: local
+
+networks:
+  airelay-network:
+    driver: bridge
+
+secrets:
+  oauth-signing-certificate:
+    file: ${OAUTH_SIGNING_CERTIFICATE_FILE:?OAUTH_SIGNING_CERTIFICATE_FILE is required (path to the signing .pfx)}
+  oauth-encryption-certificate:
+    file: ${OAUTH_ENCRYPTION_CERTIFICATE_FILE:?OAUTH_ENCRYPTION_CERTIFICATE_FILE is required (path to the encryption .pfx)}

@@ -1,0 +1,96 @@
+<ng-container *transloco="let t">
+  <hlm-dialog
+    appKeepOpenOnHistory
+    [autoFocus]="rolesLoading() ? 'first-heading' : 'first-tabbable'"
+    disableClose
+    [closeOnOutsidePointerEvents]="false"
+    [state]="open() ? 'open' : 'closed'"
+    (stateChanged)="open.set($event === 'open')"
+  >
+    <hlm-dialog-content
+      appImeGuard
+      *hlmDialogPortal
+      [appDialogFocus]="rolesLoading()"
+      [showCloseButton]="false"
+      class="h-120 min-w-[min(28rem,calc(100vw_-_2rem))] sm:max-w-md"
+    >
+      <hlm-dialog-header>
+        <h2 hlmDialogTitle tabindex="-1">
+          {{ t('users.rolesDialog.title', { name: user()?.username ?? '' }) }}
+        </h2>
+        <p hlmDialogDescription>{{ t('users.rolesDialog.description') }}</p>
+      </hlm-dialog-header>
+      <form #selectionFormRoot novalidate (submit)="$event.preventDefault(); onSave()">
+        <div data-dialog-body class="flex flex-col">
+          <!-- 加载、失败与暂无共用定高 h-60：放得下失败态（原因折两行）加重试，骨架补足六行 -->
+          @if (rolesLoading() || rolesError() || availableRoles().length === 0) {
+            <div class="h-60" data-testid="roles-placeholder">
+              @if (rolesLoading()) {
+                <app-list-loading class="py-2" [rows]="6" [lines]="1" checkbox />
+              } @else {
+                <app-list-empty
+                  icon="lucideShieldCheck"
+                  [title]="t('users.rolesDialog.emptyTitle')"
+                  [error]="rolesError()"
+                  (retry)="reloadRoles.emit()"
+                />
+              }
+            </div>
+          } @else {
+            <div class="flex flex-col gap-1 py-2">
+              @for (role of availableRoles(); track role.id) {
+                <!-- 整行是 label：点行内任意位置都勾选；触屏下行高 44px，相邻行的复选框命中区才不重叠；代码名与显示名相同时不重复，放不下时折行而不截断 -->
+                <label
+                  class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50 text-sm pointer-coarse:min-h-11 pointer-coarse:ps-3.5"
+                  [attr.for]="'role-' + role.id"
+                >
+                  <hlm-checkbox
+                    [inputId]="'role-' + role.id"
+                    [checked]="isSelected(role.id)"
+                    (checkedChange)="toggle(role.id)"
+                  />
+                  <span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                    <span class="wrap-anywhere">{{ role.displayName }}</span>
+                    @if (role.name.toLowerCase() !== role.displayName.toLowerCase()) {
+                      <span class="font-mono text-xs text-muted-foreground wrap-anywhere">{{
+                        role.name
+                      }}</span>
+                    }
+                  </span>
+                </label>
+              }
+            </div>
+          }
+        </div>
+        <hlm-dialog-footer>
+          <button
+            [disabled]="closeGuard.busy()"
+            hlmBtn
+            variant="outline"
+            type="button"
+            (click)="closeGuard.requestClose()"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          <button hlmBtn type="submit" [disabled]="saving() || rolesLoading() || !!rolesError()">
+            @if (saving()) {
+              <hlm-spinner
+                [aria-label]="t('app.startup.loading')"
+                class="text-base"
+                data-icon="inline-start"
+              />
+            }
+            {{ t('common.save') }}
+          </button>
+        </hlm-dialog-footer>
+      </form>
+
+      <app-dialog-close
+        #closeGuard="appDialogClose"
+        [dirty]="selectionDirty()"
+        [busy]="saving()"
+        (dismissed)="open.set(false)"
+      />
+    </hlm-dialog-content>
+  </hlm-dialog>
+</ng-container>

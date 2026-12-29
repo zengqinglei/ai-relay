@@ -1,0 +1,203 @@
+{
+  "hintLabel": "说明：{{name}}",
+  "restore": "恢复默认",
+  "restoreTo": "恢复默认：{{value}}",
+  "defaultValue": "默认：{{value}}",
+  "readOnly": "此设置无法修改",
+  "booleanValue": {
+    "on": "开启",
+    "off": "关闭"
+  },
+  "units": {
+    "minutes": "分钟",
+    "seconds": "秒",
+    "days": "天",
+    "attempts": "次"
+  },
+  "sections": {
+    "selfSignUp": {
+      "title": "自助注册"
+    },
+    "externalSignUp": {
+      "title": "外部登录"
+    },
+    "lockout": {
+      "title": "登录锁定"
+    },
+    "twoFactor": {
+      "title": "两步验证"
+    },
+    "sessions": {
+      "title": "会话"
+    },
+    "recentVerification": {
+      "title": "敏感操作二次验证"
+    },
+    "smtp": {
+      "title": "SMTP 发信"
+    },
+    "sender": {
+      "title": "发件人"
+    },
+    "logging": {
+      "title": "日志"
+    },
+    "telemetryExport": {
+      "title": "遥测导出",
+      "category": "OTLP"
+    },
+    "auditRetention": {
+      "title": "操作记录"
+    },
+    "other": {
+      "title": "其他"
+    }
+  },
+  "confirm": {
+    "offTitle": "关闭「{{name}}」？",
+    "changeTitle": "修改「{{name}}」？",
+    "off": "确认关闭",
+    "offMessage": "关闭后对应能力立即停用；已保存的下级设置保留，重新开启即可恢复。",
+    "changeMessage": "切换后下级设置按新的取值显示；已保存的值保留。"
+  },
+  "confirmations": {
+    "externalLoginOff": "关闭后登录页不再显示这个渠道的按钮，只用它登录的人将无法登录，直到重新开启；已保存的凭据保留。",
+    "recentVerificationOff": "关闭后，管理角色、权限和他人账号时不再要求二次验证；修改自己的登录方式和这组设置时仍需验证。",
+    "requireTwoFactor": "这会改变所有人的登录要求：开启后，还没设置两步验证的人下次登录时必须先设置；关闭后不再强制。"
+  },
+  "secret": {
+    "set": "已设置",
+    "unset": "未设置",
+    "setAction": "设置 {{name}}",
+    "replace": "替换 {{name}}",
+    "clearAction": "清除 {{name}}",
+    "setTitle": "设置 {{name}}",
+    "replaceTitle": "替换 {{name}}",
+    "dialogDescription": "新值保存后立即生效，原值不可找回。",
+    "newValue": "新值",
+    "clearTitle": "清除 {{name}}？",
+    "clearMessage": "清除后这一层不再保存值，读取回落到部署配置；依赖它的功能可能停用，直到重新设置。",
+    "clear": "清除"
+  },
+  "empty": "此分组下没有可配置项",
+  "loadFailed": "设置加载失败",
+  "timeZoneSearch": "搜索城市或 UTC 偏移",
+  "timeZoneEmpty": "没有匹配的时区",
+  "timeZoneToggle": "展开时区列表",
+  "browserTimeZone": "浏览器",
+  "followSystem": "跟随系统",
+  "followOrganization": "跟随组织",
+  "deploymentDefault": "部署默认",
+  "preferences": {
+    "group": "显示",
+    "language": "界面语言",
+    "timeZone": "时区",
+    "theme": "外观",
+    "unavailable": "暂时无法读取偏好，请稍后重试"
+  },
+  "hostScope": {
+    "hint": "整个系统共用一份；修改后约 30 秒内在所有服务器生效"
+  },
+  "savedEverywhere": "已保存，约 30 秒内在所有服务器生效",
+  "saved": "已保存",
+  "saving": "保存中…",
+  "logLevelHints": {
+    "Trace": "记录本应用代码的全部细节；部署配置里单独设了级别的类别（如数据库、Web 服务器）仍按各自级别。仅短时排障用，长期开着日志量增长很快。",
+    "Debug": "记录调试细节。排查问题时开，日常不建议。",
+    "Information": "记录正常业务流程。默认级别。",
+    "Warning": "只记录警告与错误，正常流程不记录。",
+    "Error": "只记录错误。会漏掉\"没报错但不对\"的线索。",
+    "Critical": "只记录导致服务无法继续工作的故障。几乎等于关掉日志。"
+  },
+  "settingHints": {
+    "lockoutMaxFailedAttempts": "填 0 不锁定。",
+    "rememberDeviceDays": "填 0 不记住，每次登录都要两步验证。",
+    "externalRegistration": "关闭后，只有已有账号的人能用外部登录；其他人会被拒绝，并提示联系管理员。",
+    "telemetryExportEnabled": "经 OTLP 把日志、指标与追踪发送到 Collector 或观测平台。",
+    "telemetryExportEndpoint": "OTLP 基地址，如 https://otel.example.com:4318；日志、指标、追踪分别发到其下的 /v1/logs、/v1/metrics、/v1/traces，只支持 http/protobuf。",
+    "telemetryExportHeaders": "Collector 或观测平台的认证头，写法 key1=value1,key2=value2。只写不回显。"
+  },
+  "personal": {
+    "title": "个人设置",
+    "description": "管理你的个人资料、账户安全与偏好"
+  },
+  "system": {
+    "title": "系统设置",
+    "description": "本租户（或宿主）下所有人的默认值与策略，个人偏好可以覆盖默认值",
+    "empty": "没有可管理的设置",
+    "emptyHint": "每个设置分区需要单独的权限，请联系管理员授予你负责的分区"
+  },
+  "navigation": "设置导航",
+  "openNavigation": "打开设置导航",
+  "panels": {
+    "profile": {
+      "title": "个人资料",
+      "description": "你的头像、名称与联系方式"
+    },
+    "security": {
+      "title": "账户与安全",
+      "description": "你的密码与登录方式"
+    },
+    "notifications": {
+      "title": "通知",
+      "description": "选择每类通知从哪些渠道收到。安全提醒的站内通知始终开启；邮件只发往已验证的邮箱"
+    },
+    "preferences": {
+      "title": "偏好",
+      "description": "语言、时区与外观，换设备也一样。语言与时区留空即跟随组织设置，组织和部署都未设置时跟随系统"
+    }
+  },
+  "groupDescriptions": {
+    "Display": "这里所有人默认使用的界面语言与时区；个人可在偏好中覆盖。留空使用部署默认；部署也未设置时跟随各自设备",
+    "Registration": "是否开放自助注册、外部登录是否自动创建账号、新用户的验证要求与验证码时效",
+    "Security": "登录失败锁定、两步验证要求、会话空闲时限与敏感操作二次验证",
+    "ExternalLogin": "用 GitHub、Google 等第三方账号登录：各渠道的开关与客户端凭据",
+    "Email": "系统发信使用的 SMTP 服务器与发件人",
+    "Retention": "过期数据保留多久、何时清理",
+    "Operations": "日志详细程度、请求日志与遥测导出"
+  },
+  "testSaveFirst": "本组有设置没有保存成功，请先修正再测试",
+  "telemetryTest": {
+    "action": "测试遥测导出连接",
+    "passed": "遥测导出可用",
+    "passedDescription": "导出地址接受了这次导出",
+    "failed": "遥测导出测试未通过",
+    "failure": {
+      "notConfigured": "还没有配置导出地址，请先填写上方的 OTLP 导出地址",
+      "unavailable": "当前部署整体关闭了遥测（OTEL_SDK_DISABLED），无法测试导出",
+      "authRejected": "导出地址拒绝了认证，请检查 OTLP 认证头",
+      "unreachable": "连不上导出地址，或对方没有及时响应，请检查地址与网络",
+      "unexpectedStatus": "导出地址返回了意外的状态，请确认填写的是 OTLP 基地址"
+    }
+  },
+  "externalLoginProviders": {
+    "description": "生效状态以响应本次请求的实例为准。",
+    "inactive": "未生效",
+    "stillActive": "仍在生效",
+    "notConfigured": "未配置",
+    "fromDeployment": "部署配置已提供",
+    "pending": "已启用且凭据齐全，本实例还没跟上，约 30 秒后刷新再看。",
+    "stopping": "已关闭，本实例仍在提供，约 30 秒后刷新再看。",
+    "callbackUrl": "回调地址",
+    "callbackUrlHint": "在 {{provider}} 的 OAuth 应用里把这个地址登记为回调地址。",
+    "copyCallbackUrl": "复制回调地址",
+    "copied": "已复制",
+    "loadFailed": "外部登录状态加载失败"
+  },
+  "emailTest": {
+    "action": "发送测试邮件",
+    "title": "发送测试邮件",
+    "description": "用已保存的设置发一封邮件，确认连得上服务器并能送达",
+    "recipient": "收件人",
+    "send": "发送",
+    "passed": "测试邮件已发出",
+    "passedDescription": "已投递到 {{to}}，请到收件箱查看",
+    "failed": "测试邮件没有发出",
+    "failure": {
+      "unreachable": "连不上 SMTP 服务器，或它暂时不可用。请检查主机、端口与 TLS 设置，或稍后重试",
+      "authRejected": "SMTP 服务器拒绝了登录。请检查用户名与口令",
+      "rejected": "SMTP 服务器拒收了这封信。请检查发件地址与收件人",
+      "sendFailed": "连接、认证或投递失败。请检查主机、端口、TLS 与凭据，详情见服务端日志"
+    }
+  }
+}

@@ -1,0 +1,301 @@
+<ng-container *transloco="let t">
+  <div class="relative isolate flex flex-col gap-8 p-4 sm:p-6">
+    <!-- 欢迎区背后的淡光晕：只在顶部这一块，数据区不用装饰（规范见 frontend-ui.md） -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-75 bg-[radial-gradient(600px_220px_at_50%_0%,color-mix(in_oklch,var(--primary)_12%,transparent),transparent_70%)]"
+    ></div>
+    <div class="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 pt-4 text-center">
+      <h2 class="text-2xl font-semibold tracking-tight">
+        @switch (greetingPart()) {
+          @case ('morning') {
+            {{ t('workspace.dashboard.greeting.morning', { name: userName() }) }}
+          }
+          @case ('afternoon') {
+            {{ t('workspace.dashboard.greeting.afternoon', { name: userName() }) }}
+          }
+          @default {
+            {{ t('workspace.dashboard.greeting.evening', { name: userName() }) }}
+          }
+        }
+      </h2>
+      <!-- 命令框（参照 E）：整张卡就是一个大搜索框，常用动作以胶囊放在框内；搜索行本身不带边框，
+           避免框中套框。搜索与胶囊是兄弟元素，不嵌套交互元素；这一页顶栏不再显示搜索入口 -->
+      <div
+        hlmCard
+        class="w-full gap-3 px-3 pt-2 pb-3 text-start shadow-md"
+        data-testid="workbench-composer"
+      >
+        <button
+          hlmBtn
+          variant="ghost"
+          type="button"
+          class="text-muted-foreground h-11 w-full justify-start gap-3 text-base"
+          data-testid="workbench-search"
+          (click)="commandPalette.open()"
+        >
+          <ng-icon name="lucideSearch" class="text-lg" />
+          {{ t('workspace.dashboard.search') }}
+          <kbd hlmKbd class="ms-auto">{{ searchShortcut }}</kbd>
+        </button>
+        @if (quickActions().length) {
+          <div class="flex flex-wrap gap-2 px-1">
+            @for (action of quickActions(); track action.label) {
+              <a
+                hlmBtn
+                variant="outline"
+                size="sm"
+                [routerLink]="layoutService.scopePath(action.route)"
+              >
+                <ng-icon [name]="action.icon" data-icon="inline-start" />
+                {{ t(action.label) }}
+              </a>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div class="flex min-w-0 flex-col gap-6 lg:col-span-2">
+        <section class="flex flex-col gap-3" data-testid="workbench-continue">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-sm font-semibold">{{ t('workspace.dashboard.continue.title') }}</h3>
+            <span class="text-muted-foreground text-xs">{{
+              t('workspace.dashboard.continue.note')
+            }}</span>
+          </div>
+          <!-- 示例卡（参照 E）：上半是带序列色渐变的封面、图标居中，下半标题与"示例"标签同行靠右；
+               手机上封面收成左侧方块，三张卡不占满一屏。不读数据，下游项目换成自己最近处理的业务对象 -->
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            @for (item of continueExamples; track item.title) {
+              <a
+                hlmCard
+                size="sm"
+                [routerLink]="layoutService.scopePath('/workspace/placeholder')"
+                class="hover:ring-foreground/20 flex-row items-center gap-0 py-0 transition-shadow sm:flex-col sm:items-stretch"
+              >
+                <span
+                  class="bg-muted flex size-16 shrink-0 items-center justify-center bg-linear-135 to-transparent sm:h-24 sm:w-full"
+                  [class]="item.tone"
+                >
+                  <ng-icon [name]="item.icon" class="text-2xl sm:text-3xl" />
+                </span>
+                <span class="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3">
+                  <span class="flex items-center gap-2">
+                    <span class="truncate font-medium">{{ t(item.title) }}</span>
+                    <span hlmBadge variant="secondary" class="ms-auto">{{
+                      t('workspace.dashboard.continue.example')
+                    }}</span>
+                  </span>
+                  <span class="text-muted-foreground truncate text-xs">{{ t(item.hint) }}</span>
+                </span>
+              </a>
+            }
+          </div>
+        </section>
+
+        <!-- 横排卡片、标签单行：列数按卡片最小宽度（13rem）自动排，下限按图标、间距与最长的英文标签
+             （Account & security）核算，宽屏 3 + 2、手机单列；更长的语言在窄卡上截断，截断时悬停或聚焦给出全文
+             （规则见 docs/standards/frontend-navigation.md §2） -->
+        <section class="flex flex-col gap-3" data-testid="workbench-shortcuts">
+          <h3 class="text-sm font-semibold">{{ t('workspace.dashboard.shortcuts.title') }}</h3>
+          <nav
+            class="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3"
+            [attr.aria-label]="t('workspace.dashboard.shortcuts.title')"
+          >
+            @for (link of shortcuts(); track link.route + link.label) {
+              <a
+                hlmCard
+                size="sm"
+                class="hover:ring-foreground/20 transition-shadow"
+                [routerLink]="layoutService.scopePath(link.route)"
+                [hlmTooltip]="t(link.label)"
+                [appTruncatedTooltip]="label"
+              >
+                <div hlmCardContent class="flex min-w-0 items-center gap-3">
+                  <span
+                    class="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md"
+                  >
+                    <ng-icon [name]="link.icon" />
+                  </span>
+                  <span #label class="truncate text-sm font-medium">{{ t(link.label) }}</span>
+                </div>
+              </a>
+            }
+          </nav>
+        </section>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-6">
+        <section hlmCard data-testid="workbench-security">
+          <div hlmCardHeader>
+            <h3 hlmCardTitle>{{ t('workspace.dashboard.security.title') }}</h3>
+            @if (twoFactor()) {
+              <div hlmCardAction>
+                @if (securityPassed()) {
+                  <app-status-badge [label]="t('workspace.dashboard.security.passed')" />
+                } @else {
+                  <app-status-badge
+                    tone="warning"
+                    [label]="t('workspace.dashboard.security.suggested')"
+                  />
+                }
+              </div>
+            }
+          </div>
+          <div hlmCardContent class="flex flex-col gap-4">
+            @if (twoFactor()) {
+              <!-- 完成度圆环：通过项 / 总项；圆周长取 2πr，r = 15.9155 时周长为 100，便于按百分比画 -->
+              @let progress = securityProgress();
+              <div class="flex items-center gap-4" data-testid="workbench-security-progress">
+                <svg viewBox="0 0 36 36" class="size-16 shrink-0 -rotate-90" aria-hidden="true">
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15.9155"
+                    fill="none"
+                    class="stroke-muted"
+                    stroke-width="3.5"
+                  />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15.9155"
+                    fill="none"
+                    stroke-width="3.5"
+                    stroke-linecap="round"
+                    [class]="securityPassed() ? 'stroke-success' : 'stroke-warning'"
+                    [attr.stroke-dasharray]="(progress.done / progress.total) * 100 + ' 100'"
+                  />
+                </svg>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-3xl font-semibold tabular-nums"
+                    >{{ progress.done }} / {{ progress.total }}</span
+                  >
+                  <span class="text-muted-foreground text-xs">{{
+                    t('workspace.dashboard.security.progress', {
+                      done: progress.done,
+                      total: progress.total,
+                    })
+                  }}</span>
+                </div>
+              </div>
+              <ul class="flex flex-col gap-3 text-sm">
+                <li class="flex items-center gap-2">
+                  @if (securityChecks().emailVerified) {
+                    <ng-icon name="lucideCheck" class="text-success" />
+                    {{ t('workspace.dashboard.security.emailVerified') }}
+                  } @else {
+                    <ng-icon name="lucideTriangleAlert" class="text-warning" />
+                    <span class="min-w-0 flex-1 truncate">{{
+                      t('workspace.dashboard.security.emailUnverified')
+                    }}</span>
+                    <a
+                      hlmBtn
+                      variant="outline"
+                      size="sm"
+                      [routerLink]="layoutService.scopePath('/workspace/settings/profile')"
+                    >
+                      {{ t('workspace.dashboard.security.fix') }}
+                    </a>
+                  }
+                </li>
+                <li class="flex items-center gap-2">
+                  @if (securityChecks().twoFactorEnabled) {
+                    <ng-icon name="lucideCheck" class="text-success" />
+                    {{ t('workspace.dashboard.security.twoFactorOn') }}
+                  } @else {
+                    <ng-icon name="lucideTriangleAlert" class="text-warning" />
+                    <span class="min-w-0 flex-1 truncate">{{
+                      t('workspace.dashboard.security.twoFactorOff')
+                    }}</span>
+                    <a
+                      hlmBtn
+                      size="sm"
+                      [routerLink]="layoutService.scopePath('/workspace/settings/security')"
+                    >
+                      {{ t('workspace.dashboard.security.fix') }}
+                    </a>
+                  }
+                </li>
+              </ul>
+            } @else if (twoFactorFailed()) {
+              <div class="flex flex-col items-center gap-2 py-4 text-sm" role="alert">
+                <span class="text-muted-foreground">{{ t('common.loadFailed') }}</span>
+                <button hlmBtn variant="outline" size="sm" (click)="loadTwoFactor()">
+                  {{ t('common.retry') }}
+                </button>
+              </div>
+            } @else {
+              <div class="flex flex-col gap-3" aria-busy="true">
+                <hlm-skeleton class="h-5 w-full" />
+                <hlm-skeleton class="h-5 w-full" />
+              </div>
+            }
+          </div>
+        </section>
+
+        <section hlmCard data-testid="workbench-devices">
+          <div hlmCardHeader>
+            <h3 hlmCardTitle>{{ t('workspace.dashboard.devices.title') }}</h3>
+            <div hlmCardAction>
+              <a
+                hlmBtn
+                variant="ghost"
+                size="sm"
+                class="text-muted-foreground -my-1 text-xs"
+                [routerLink]="layoutService.scopePath('/workspace/settings/security')"
+              >
+                {{ t('workspace.dashboard.devices.manage') }}
+              </a>
+            </div>
+          </div>
+          <div hlmCardContent>
+            @if (sessions()) {
+              <ul class="flex flex-col divide-y">
+                @for (row of deviceRows(); track row.id) {
+                  <li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span
+                      class="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md"
+                    >
+                      <ng-icon [name]="row.icon" />
+                    </span>
+                    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span class="truncate text-sm font-medium">{{
+                        row.device || t('workspace.dashboard.devices.unknown')
+                      }}</span>
+                      <app-relative-time-label
+                        class="text-muted-foreground text-xs"
+                        [instant]="row.lastSeenTime"
+                        [now]="now()"
+                        [timeZone]="timeZone()"
+                        [locale]="displayLocale()"
+                      />
+                    </div>
+                    @if (row.isCurrent) {
+                      <app-status-badge [label]="t('workspace.dashboard.devices.current')" />
+                    }
+                  </li>
+                }
+              </ul>
+            } @else if (sessionsFailed()) {
+              <div class="flex flex-col items-center gap-2 py-4 text-sm" role="alert">
+                <span class="text-muted-foreground">{{ t('common.loadFailed') }}</span>
+                <button hlmBtn variant="outline" size="sm" (click)="loadSessions()">
+                  {{ t('common.retry') }}
+                </button>
+              </div>
+            } @else {
+              <div class="flex flex-col gap-3" aria-busy="true">
+                @for (placeholder of [1, 2, 3]; track placeholder) {
+                  <hlm-skeleton class="h-8 w-full" />
+                }
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</ng-container>

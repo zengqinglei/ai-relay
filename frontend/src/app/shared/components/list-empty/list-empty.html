@@ -1,0 +1,66 @@
+<ng-container *transloco="let t">
+  @switch (state()) {
+    @case ('failed') {
+      <!-- 首次加载失败与"暂无数据"分开表达：说出原因并给重试，不让人误以为确实没有数据 -->
+      <!-- 警告区包住标题与原因，读屏一并播报 -->
+      <div hlmEmptyHeader role="alert">
+        <div hlmEmptyMedia variant="icon"><ng-icon name="lucideCircleAlert" /></div>
+        <p hlmEmptyTitle>{{ t('common.loadFailed') }}</p>
+        @if (error()) {
+          <p hlmEmptyDescription>{{ error() }}</p>
+        }
+      </div>
+      <div hlmEmptyContent>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          data-testid="list-retry"
+          (click)="retry.emit()"
+        >
+          {{ retryLabel() ?? t('common.retry') }}
+        </button>
+      </div>
+    }
+    @case ('filtered') {
+      <div hlmEmptyHeader>
+        <div hlmEmptyMedia variant="icon"><ng-icon name="lucideSearchX" /></div>
+        <p hlmEmptyTitle>{{ t('common.noResults') }}</p>
+        <p hlmEmptyDescription>{{ t('common.noResultsHint') }}</p>
+      </div>
+      <div hlmEmptyContent>
+        @if (searchAllLabel(); as label) {
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            data-testid="list-search-all"
+            (click)="searchAll.emit()"
+          >
+            {{ label }}
+          </button>
+        }
+        <button
+          hlmBtn
+          type="button"
+          [variant]="searchAllLabel() ? 'ghost' : 'outline'"
+          data-testid="list-clear-filters"
+          (click)="clearFilters.emit()"
+        >
+          {{ t('common.clearFilter') }}
+        </button>
+      </div>
+    }
+    @default {
+      <div hlmEmptyHeader>
+        <div hlmEmptyMedia variant="icon"><ng-icon [name]="icon()" /></div>
+        <p hlmEmptyTitle>{{ title() }}</p>
+        @if (description()) {
+          <p hlmEmptyDescription>{{ description() }}</p>
+        }
+      </div>
+      <!-- 没有投影动作时隐藏，不多占一格间距 -->
+      <div hlmEmptyContent class="empty:hidden"><ng-content /></div>
+    }
+  }
+</ng-container>

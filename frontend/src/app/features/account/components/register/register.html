@@ -1,0 +1,179 @@
+<ng-container *transloco="let t">
+  <!-- 关闭自助注册时左栏不再宣传注册，换成登录的说法 -->
+  <app-auth-shell [brand]="registrationOpen() ? 'register' : 'default'">
+    <h1 class="text-2xl font-semibold tracking-tight">
+      {{ t('account.register.title') }}
+    </h1>
+    @if (!registrationOpen()) {
+      <!-- 租户关闭了自助注册：不给表单（提交也会被后端拒绝），只说明去处 -->
+      <p class="text-muted-foreground text-sm" role="status" data-testid="registration-closed">
+        {{ t('account.register.closed') }}
+      </p>
+    } @else {
+      <form
+        #registerFormRoot
+        novalidate
+        (submit)="$event.preventDefault(); onSubmit()"
+        class="flex flex-col gap-5"
+      >
+        <div hlmField>
+          <label hlmFieldLabel for="email">{{ t('account.register.email') }}</label>
+          <input
+            autocapitalize="off"
+            spellcheck="false"
+            type="email"
+            hlmInput
+            id="email"
+            autocomplete="email"
+            class="w-full"
+            [formField]="registerForm.email"
+            [placeholder]="t('account.register.emailPlaceholder')"
+          />
+          @for (error of registerForm.email().errors(); track error.kind) {
+            <hlm-field-error [validator]="error.kind">{{
+              error.message ?? t('validation.' + error.kind, error)
+            }}</hlm-field-error>
+          }
+        </div>
+
+        <div hlmField>
+          <label hlmFieldLabel for="username">{{ t('account.register.username') }}</label>
+          <input
+            autocapitalize="off"
+            spellcheck="false"
+            hlmInput
+            id="username"
+            autocomplete="username"
+            class="w-full"
+            [formField]="registerForm.username"
+            [placeholder]="t('account.register.usernamePlaceholder')"
+          />
+          @for (error of registerForm.username().errors(); track error.kind) {
+            <hlm-field-error [validator]="error.kind">{{
+              error.message ?? t('validation.' + error.kind, error)
+            }}</hlm-field-error>
+          }
+        </div>
+
+        <div hlmField>
+          <label hlmFieldLabel for="password">{{ t('account.register.password') }}</label>
+          <hlm-input-group>
+            <input
+              hlmInputGroupInput
+              id="password"
+              autocomplete="new-password"
+              [type]="showPassword() ? 'text' : 'password'"
+              [formField]="registerForm.password"
+              [placeholder]="t('account.register.passwordPlaceholder')"
+            />
+            <button
+              hlmInputGroupButton
+              type="button"
+              size="icon-sm"
+              align="inline-end"
+              [attr.aria-label]="
+                showPassword() ? t('common.hidePassword') : t('common.showPassword')
+              "
+              (click)="showPassword.set(!showPassword())"
+            >
+              <ng-icon [name]="showPassword() ? 'lucideEyeOff' : 'lucideEye'" />
+            </button>
+          </hlm-input-group>
+          <app-password-length-meter [password]="registerForm.password().value()" />
+          @for (error of registerForm.password().errors(); track error.kind) {
+            <hlm-field-error [validator]="error.kind">{{
+              error.message ?? t('validation.' + error.kind, error)
+            }}</hlm-field-error>
+          }
+        </div>
+
+        <!-- 图形验证码紧挨提交；开启邮箱验证时只属于发码一步（服务端只在发码时核对），已发码且未到重发时收起 -->
+        @if (showCaptcha()) {
+          <div hlmField>
+            <label hlmFieldLabel for="captchaCode">{{ t('account.captcha.label') }}</label>
+            <div class="flex items-center gap-3">
+              <input
+                inputmode="numeric"
+                autocapitalize="off"
+                spellcheck="false"
+                hlmInput
+                id="captchaCode"
+                autocomplete="off"
+                class="w-full flex-1"
+                [formField]="registerForm.captchaCode"
+                [placeholder]="t('account.captcha.placeholder')"
+              />
+              <app-captcha-image (changed)="registerForm.captchaCode().value.set('')" />
+            </div>
+            @for (error of registerForm.captchaCode().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </div>
+        }
+
+        @if (securityConfig()?.enableEmailVerification) {
+          <div hlmField>
+            <label hlmFieldLabel for="emailVerificationCode">{{
+              t('account.register.emailCode')
+            }}</label>
+            <div class="flex flex-col gap-3">
+              <app-otp-code-input
+                inputId="emailVerificationCode"
+                [formField]="registerForm.emailVerificationCode"
+              />
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                class="self-start whitespace-nowrap"
+                [disabled]="countdown.remaining() > 0 || isSendingEmailCode()"
+                (click)="sendEmailCode()"
+              >
+                {{
+                  countdown.remaining() > 0
+                    ? t('account.register.resendCountdown', {
+                        seconds: countdown.remaining(),
+                      })
+                    : t('account.register.sendCode')
+                }}
+              </button>
+            </div>
+            @for (error of registerForm.emailVerificationCode().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </div>
+        }
+
+        <button hlmBtn type="submit" class="w-full" [disabled]="isLoading()">
+          @if (isLoading()) {
+            <hlm-spinner class="text-base" data-icon="inline-start" />
+          }
+          {{ t('account.register.submit') }}
+        </button>
+      </form>
+      <!-- 首次外部登录即建账号，注册页给同一组入口，与登录页一样放在表单之后；租户上下文与本页的邮箱注册一致 -->
+      <app-external-login-buttons
+        [returnUrl]="returnUrl"
+        [blocked]="isLoading()"
+        [dividerLabel]="t('account.register.or')"
+      />
+    }
+    <!--
+    去登录是次要入口，排在最后、居中一行（与 Spartan 注册 block 一致）；关闭自助注册时它就是唯一去处，两种状态都显示。
+    提示语与链接之间不留空白：中文全角问号后不加空格，英文的空格写在译文里
+  -->
+    <p class="text-muted-foreground text-center text-sm" data-testid="login-prompt">
+      {{ t('account.register.haveAccount')
+      }}<a
+        [routerLink]="['/auth/login']"
+        [queryParams]="returnUrl ? { returnUrl: returnUrl } : null"
+        class="text-primary font-medium hover:underline"
+        >{{ t('account.register.loginNow') }}</a
+      >
+    </p>
+  </app-auth-shell>
+</ng-container>

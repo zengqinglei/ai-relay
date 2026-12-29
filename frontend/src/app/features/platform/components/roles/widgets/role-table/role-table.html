@@ -1,0 +1,368 @@
+<ng-container *transloco="let t">
+  <div class="flex flex-col gap-4">
+    <app-table-loading
+      class="@container rounded-xl border border-border overflow-hidden"
+      #loadingState="appTableLoading"
+      [loading]="loading()"
+      [hasRows]="roles().length > 0"
+      [columns]="table.getVisibleLeafColumns().length"
+      [rowHeight]="53"
+      [appTableFit]="tableViewport()"
+    >
+      @defer {
+        <div hlmTableContainer class="w-full overflow-x-auto" [attr.aria-busy]="loading()">
+          <table hlmTable class="w-full">
+            <thead hlmTHead class="bg-muted sticky top-0 z-10">
+              @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
+                <tr hlmTr class="text-sm font-medium">
+                  @for (header of headerGroup.headers; track header.id) {
+                    <th
+                      hlmTh
+                      [appColumn]="header.column"
+                      [class]="header.column.columnDef.meta?.headClass ?? 'first:ps-4'"
+                      [attr.aria-sort]="sortAria(header.column.id)"
+                    >
+                      @switch (header.column.id) {
+                        @case ('actions') {
+                          <span class="sr-only">{{ t('common.actions') }}</span>
+                        }
+                        @default {
+                          <!-- 表头与展开详情取同一份列标签；能排序的列由排序按钮承载标签 -->
+                          @if (header.column.getCanSort()) {
+                            <!-- ghost sm 的起始 padding 为 2.5 spacing，另有 1px 透明边框；一并抵消，与单元格对齐。 -->
+                            <button
+                              hlmBtn
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              class="-ms-[calc(--spacing(2.5)+1px)]"
+                              (click)="toggleSort(header.column.id)"
+                            >
+                              {{ t(columnLabelKeys[header.column.id]) }}
+                              <ng-icon [name]="sortIcon(header.column.id)" />
+                            </button>
+                          } @else {
+                            <span class="whitespace-nowrap">{{
+                              t(columnLabelKeys[header.column.id])
+                            }}</span>
+                          }
+                        }
+                      }
+                    </th>
+                  }
+                </tr>
+              }
+            </thead>
+
+            <tbody hlmTBody appTableLoadingBody>
+              @if (loadingState.initialLoading()) {
+                <ng-container [ngTemplateOutlet]="loadingState.skeleton() ?? null" />
+              } @else {
+                @for (row of table.getRowModel().rows; track row.original.id) {
+                  <tr hlmTr class="group text-sm hover:bg-muted/50 transition-colors">
+                    @for (cell of row.getVisibleCells(); track cell.id) {
+                      <td
+                        hlmTd
+                        [appColumn]="cell.column"
+                        [class]="cell.column.columnDef.meta?.cellClass ?? 'first:ps-4'"
+                      >
+                        @switch (cell.column.id) {
+                          @case ('displayName') {
+                            <div class="flex min-w-0 items-center gap-3">
+                              @if (hasCollapsedColumns()) {
+                                <button
+                                  hlmBtn
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  class="-ms-2 shrink-0"
+                                  [attr.aria-label]="t('common.details')"
+                                  [attr.aria-expanded]="row.getIsExpanded()"
+                                  (click)="row.toggleExpanded()"
+                                >
+                                  <ng-icon
+                                    name="lucideChevronRight"
+                                    class="transition-transform duration-200"
+                                    [class.rotate-90]="row.getIsExpanded()"
+                                  />
+                                </button>
+                              }
+                              <div class="min-w-0 flex flex-col">
+                                <div class="flex flex-wrap items-center gap-2">
+                                  <span class="text-foreground text-sm font-medium truncate">{{
+                                    row.original.displayName
+                                  }}</span>
+                                  @if (row.original.isStatic) {
+                                    <span hlmBadge variant="secondary">{{
+                                      t('roles.static')
+                                    }}</span>
+                                  }
+                                  @if (row.original.isDefault) {
+                                    <span hlmBadge variant="outline">{{ t('roles.default') }}</span>
+                                  }
+                                </div>
+                                <span class="text-xs text-muted-foreground truncate">{{
+                                  row.original.name
+                                }}</span>
+                              </div>
+                            </div>
+                          }
+                          @case ('actions') {
+                            <!-- 操作列（3 项 ≤ 3）：桌面端全部平铺；<sm 收进 … 菜单，删除在分隔线之后。
+                               规则见 docs/standards/frontend-lists.md §2。 -->
+                            <div class="flex items-center justify-end gap-0.5">
+                              @if (canManagePermissions()) {
+                                <button
+                                  hlmBtn
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  class="hidden sm:inline-flex"
+                                  [hlmTooltip]="t('roles.configurePermissions')"
+                                  [attr.aria-label]="
+                                    t('roles.configurePermissions') +
+                                    ' - ' +
+                                    row.original.displayName
+                                  "
+                                  (click)="managePermissions.emit(row.original)"
+                                >
+                                  <ng-icon name="lucideKeyRound" />
+                                </button>
+                              }
+                              @if (canUpdate()) {
+                                <button
+                                  hlmBtn
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  class="hidden sm:inline-flex"
+                                  [hlmTooltip]="t('common.edit')"
+                                  [attr.aria-label]="
+                                    t('common.edit') + ' - ' + row.original.displayName
+                                  "
+                                  (click)="edit.emit(row.original)"
+                                >
+                                  <ng-icon name="lucidePencil" />
+                                </button>
+                              }
+                              @if (canDelete()) {
+                                <!-- 内置角色置灰：禁用按钮收不到悬停与焦点，原因提示挂在外层，外层此时可聚焦 -->
+                                <span
+                                  class="hidden sm:inline-flex"
+                                  [hlmTooltip]="t('roles.staticRoleHint')"
+                                  [tooltipDisabled]="!row.original.isStatic"
+                                  [attr.tabindex]="row.original.isStatic ? 0 : null"
+                                >
+                                  <button
+                                    hlmBtn
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="text-destructive hover:text-destructive"
+                                    [disabled]="row.original.isStatic"
+                                    [hlmTooltip]="t('common.delete')"
+                                    [attr.aria-label]="
+                                      row.original.isStatic
+                                        ? t('roles.staticRoleHint')
+                                        : t('common.delete') + ' - ' + row.original.displayName
+                                    "
+                                    (click)="delete.emit(row.original)"
+                                  >
+                                    <ng-icon name="lucideTrash2" />
+                                  </button>
+                                </span>
+                              }
+                              @if (hasRowActions()) {
+                                <button
+                                  hlmBtn
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  align="end"
+                                  class="sm:hidden"
+                                  [attr.aria-label]="t('common.actions')"
+                                  [hlmTooltip]="t('common.actions')"
+                                  [hlmDropdownMenuTrigger]="rowMenu"
+                                >
+                                  <ng-icon name="lucideEllipsis" />
+                                </button>
+                              }
+                              <ng-template #rowMenu>
+                                <hlm-dropdown-menu>
+                                  <hlm-dropdown-menu-group>
+                                    @if (canManagePermissions()) {
+                                      <button
+                                        hlmDropdownMenuItem
+                                        (click)="managePermissions.emit(row.original)"
+                                      >
+                                        <ng-icon name="lucideKeyRound" />
+                                        {{ t('roles.configurePermissions') }}
+                                      </button>
+                                    }
+                                    @if (canUpdate()) {
+                                      <button hlmDropdownMenuItem (click)="edit.emit(row.original)">
+                                        <ng-icon name="lucidePencil" />
+                                        {{ t('common.edit') }}
+                                      </button>
+                                    }
+                                  </hlm-dropdown-menu-group>
+                                  @if (canDelete()) {
+                                    @if (canManagePermissions() || canUpdate()) {
+                                      <hlm-dropdown-menu-separator />
+                                    }
+                                    <!-- 内置角色禁用删除并给出原因提示，而不是静默隐藏入口。 -->
+                                    <button
+                                      hlmDropdownMenuItem
+                                      variant="destructive"
+                                      [disabled]="row.original.isStatic"
+                                      [attr.aria-label]="
+                                        row.original.isStatic
+                                          ? t('roles.staticRoleHint')
+                                          : t('common.delete') + ' - ' + row.original.displayName
+                                      "
+                                      (click)="delete.emit(row.original)"
+                                    >
+                                      <ng-icon name="lucideTrash2" />
+
+                                      {{
+                                        row.original.isStatic
+                                          ? t('roles.staticRoleHint')
+                                          : t('common.delete')
+                                      }}
+                                    </button>
+                                  }
+                                </hlm-dropdown-menu>
+                              </ng-template>
+                            </div>
+                          }
+                          @default {
+                            <ng-container
+                              [ngTemplateOutlet]="columnValue"
+                              [ngTemplateOutletContext]="{
+                                $implicit: row.original,
+                                id: cell.column.id,
+                                mode: 'cell',
+                              }"
+                            />
+                          }
+                        }
+                      </td>
+                    }
+                  </tr>
+                  <!-- 行展开：按列定义顺序列出被折叠的数据列（meta.detail） -->
+                  @if (hasCollapsedColumns() && row.getIsExpanded()) {
+                    <tr hlmTr class="bg-muted/30 hover:bg-muted/30">
+                      <td
+                        hlmTd
+                        [attr.colspan]="table.getVisibleLeafColumns().length"
+                        class="px-4 pb-3 pt-2"
+                      >
+                        <!-- 表格单元格默认不折行；详情是内容，长文本在这里折行 -->
+                        <dl
+                          class="grid grid-cols-[minmax(5rem,auto)_1fr] items-start gap-x-4 gap-y-2 text-sm whitespace-normal"
+                          data-testid="role-detail"
+                        >
+                          @for (column of detailColumns(); track column.id) {
+                            <dt class="text-muted-foreground">
+                              {{ t(columnLabelKeys[column.id]) }}
+                            </dt>
+                            <dd class="min-w-0" [attr.data-detail-column]="column.id">
+                              <ng-container
+                                [ngTemplateOutlet]="columnValue"
+                                [ngTemplateOutletContext]="{
+                                  $implicit: row.original,
+                                  id: column.id,
+                                  mode: 'detail',
+                                }"
+                              />
+                            </dd>
+                          }
+                        </dl>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr hlmTr class="hover:bg-transparent">
+                    <td
+                      hlmTd
+                      [attr.colspan]="table.getVisibleLeafColumns().length"
+                      class="h-(--table-placeholder-height) !p-0 !border-0"
+                    >
+                      <app-list-empty
+                        icon="lucideShieldCheck"
+                        [title]="t('roles.table.emptyTitle')"
+                        [description]="t('roles.table.emptyHint')"
+                        [filtered]="filtered()"
+                        [error]="loadError()"
+                        (retry)="retry.emit()"
+                        (clearFilters)="clearFilters.emit()"
+                      />
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <!-- 各数据列的值：单元格（cell）与展开详情（detail）共用；详情给完整时刻 -->
+        <ng-template #columnValue [appColumnValue]="roles()" let-role let-id="id" let-mode="mode">
+          @switch (id) {
+            @case ('userCount') {
+              <span class="whitespace-nowrap text-sm">{{ role.userCount }}</span>
+            }
+            @case ('permissionCount') {
+              <span class="whitespace-nowrap text-sm">{{ role.permissionCount }}</span>
+            }
+            @case ('sort') {
+              <span class="text-xs text-muted-foreground whitespace-nowrap">{{ role.sort }}</span>
+            }
+            @case ('creationTime') {
+              @if (mode === 'detail') {
+                <span class="text-muted-foreground">{{
+                  role.creationTime | appDate: 'full' : displayTimeZone() : displayLocale()
+                }}</span>
+              } @else {
+                <!-- 列里写到分钟，完整时刻（含秒）放进可聚焦的提示 -->
+                <span
+                  tabindex="0"
+                  class="text-xs text-muted-foreground whitespace-nowrap rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  [hlmTooltip]="
+                    role.creationTime | appDate: 'full' : displayTimeZone() : displayLocale()
+                  "
+                  >{{
+                    role.creationTime | appDate: 'short' : displayTimeZone() : displayLocale()
+                  }}</span
+                >
+              }
+            }
+          }
+        </ng-template>
+      } @error {
+        <app-table-load-error />
+      }
+    </app-table-loading>
+
+    <!-- 分页栏独立于表格卡片，置于其下方。 -->
+    @if (totalCount() > 0) {
+      <app-table-paginator
+        [labels]="{
+          currentPageReport: t('roles.table.currentPageReport', {
+            total: (totalCount() | appNumber: 'integer' : displayLocale()),
+          }),
+          rowsPerPage: t('common.rowsPerPage'),
+          page: t('common.pageOf', {
+            page: (currentPage() | appNumber: 'integer' : displayLocale()),
+            total: (totalPages() | appNumber: 'integer' : displayLocale()),
+          }),
+          first: t('common.pagination.first'),
+          previous: t('common.pagination.previous'),
+          next: t('common.pagination.next'),
+          last: t('common.pagination.last'),
+        }"
+        [rows]="pagination().pageSize"
+        [canPrev]="table.getCanPreviousPage()"
+        [canNext]="table.getCanNextPage()"
+        (firstPage)="table.firstPage()"
+        (prevPage)="table.previousPage()"
+        (nextPage)="table.nextPage()"
+        (lastPage)="table.lastPage()"
+        (rowsChange)="changePageSize($event)"
+      />
+    }
+  </div>
+</ng-container>

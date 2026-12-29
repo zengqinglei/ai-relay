@@ -1,0 +1,173 @@
+<ng-container *transloco="let t">
+  <section
+    class="flex flex-col gap-5"
+    data-testid="security-two-factor"
+    [class.opacity-50]="reloading()"
+    [attr.aria-busy]="loading() || null"
+  >
+    <header
+      class="flex flex-col gap-3 @md/panel:flex-row @md/panel:items-start @md/panel:justify-between border-b pb-3"
+    >
+      <div class="flex flex-col gap-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h4 class="text-sm leading-none font-semibold">{{ t('account.twoFactor.header') }}</h4>
+          @if (status()?.enabled) {
+            <app-status-badge data-testid="two-factor-on" [label]="t('account.twoFactor.on')" />
+          }
+          @if (defaultChoice() && status()?.defaultMethod === 'authenticator') {
+            <!-- 有别的方式可选时标出登录先给哪一种；其他方式的操作里有"设为默认" -->
+            <span hlmBadge variant="outline" data-testid="two-factor-default">{{
+              t('account.twoFactor.default')
+            }}</span>
+          }
+        </div>
+        <p class="text-muted-foreground text-sm">
+          {{
+            status()?.enabled
+              ? t('account.twoFactor.subtitleOn')
+              : t('account.twoFactor.subtitleOff')
+          }}
+        </p>
+      </div>
+      @if (status(); as s) {
+        @if (!s.enabled && mode() === 'idle') {
+          <button
+            hlmBtn
+            size="sm"
+            class="shrink-0 self-start"
+            data-testid="two-factor-turn-on"
+            (click)="setMode('setup')"
+          >
+            <ng-icon name="lucideShieldCheck" data-icon="inline-start" />
+            {{ t('account.twoFactor.turnOn') }}
+          </button>
+        }
+      }
+    </header>
+
+    <!-- 恢复码只显示这一次：放在状态之外，随后的状态重取失败也不会把它清掉 -->
+    @if (mode() === 'codes') {
+      <app-recovery-codes [codes]="codes()" (done)="finishCodes()" />
+    } @else if (loadFailed()) {
+      <div class="flex items-center gap-3 text-sm">
+        <span class="text-muted-foreground">{{ t('account.twoFactor.loadFailed') }}</span>
+        <button hlmBtn variant="link" size="sm" class="px-0" (click)="reload()">
+          {{ t('common.retry') }}
+        </button>
+      </div>
+    } @else if (status(); as s) {
+      @switch (mode()) {
+        @case ('setup') {
+          <app-two-factor-setup (enabled)="onEnabled($event)" (cancelled)="setMode('idle')" />
+        }
+        @case ('replaceSetup') {
+          <app-two-factor-setup
+            [replacing]="true"
+            (enabled)="onEnabled($event)"
+            (cancelled)="setMode('idle')"
+          />
+        }
+        @default {
+          @if (recoveryCodesLow()) {
+            <!-- 恢复码不多：提醒与"重新生成"放在一起 -->
+            <div hlmAlert [attr.role]="'status'" data-testid="recovery-codes-low">
+              <ng-icon name="lucideTriangleAlert" class="text-warning" />
+              <div hlmAlertDescription class="flex flex-col items-start gap-3">
+                <span>{{
+                  t('account.twoFactor.recoveryCodesLow', { count: s.recoveryCodesLeft })
+                }}</span>
+                <button
+                  hlmBtn
+                  variant="outline"
+                  size="sm"
+                  data-testid="recovery-codes-low-regenerate"
+                  [disabled]="busy()"
+                  (click)="regenerate()"
+                >
+                  {{ t('account.twoFactor.regenerate') }}
+                </button>
+              </div>
+            </div>
+          }
+          @if (s.enabled) {
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span class="text-muted-foreground text-sm" data-testid="recovery-codes-left">{{
+                t('account.twoFactor.recoveryCodesLeft', { count: s.recoveryCodesLeft })
+              }}</span>
+              <div class="flex flex-wrap gap-2">
+                @if (defaultChoice() && s.defaultMethod !== 'authenticator') {
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
+                    data-testid="two-factor-set-default"
+                    [disabled]="busy()"
+                    (click)="setAsDefault()"
+                  >
+                    {{ t('account.twoFactor.setDefault') }}
+                  </button>
+                }
+                <button
+                  hlmBtn
+                  variant="outline"
+                  size="sm"
+                  data-testid="two-factor-replace"
+                  [disabled]="busy()"
+                  (click)="setMode('replaceSetup')"
+                >
+                  {{ t('account.twoFactor.replace') }}
+                </button>
+                @if (!recoveryCodesLow()) {
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
+                    data-testid="two-factor-regenerate"
+                    [disabled]="busy()"
+                    (click)="regenerate()"
+                  >
+                    {{ t('account.twoFactor.regenerate') }}
+                  </button>
+                }
+                @if (!disableBlocked()) {
+                  <button
+                    hlmBtn
+                    variant="outline"
+                    size="sm"
+                    data-testid="two-factor-turn-off"
+                    [disabled]="busy()"
+                    (click)="disable()"
+                  >
+                    {{ t('account.twoFactor.turnOff') }}
+                  </button>
+                }
+              </div>
+            </div>
+            @if (disableBlocked()) {
+              <p class="text-muted-foreground text-xs">
+                {{ t('account.twoFactor.requiredByPolicy') }}
+              </p>
+            }
+          }
+        }
+      }
+    } @else {
+      <div
+        class="flex min-h-20 items-center gap-3"
+        data-testid="initial-loading"
+        aria-hidden="true"
+      >
+        <hlm-skeleton class="size-10 shrink-0" />
+        <div class="flex flex-1 flex-col gap-2">
+          <hlm-skeleton class="h-4 w-40 max-w-full" />
+          <hlm-skeleton class="h-3 w-64 max-w-full" />
+        </div>
+      </div>
+    }
+  </section>
+
+  <app-reauthenticate-dialog
+    [reauth]="reauth"
+    [description]="t('account.twoFactor.manageReauthDescription')"
+  />
+</ng-container>

@@ -1,0 +1,89 @@
+<ng-container *transloco="let t">
+  <nav hlmBreadcrumb class="min-w-0 overflow-hidden" [aria-label]="t('layout.breadcrumb.label')">
+    <!-- 单行：页头定高，折到第二行会被裁掉；放不下时首项、上级与末级都单行截断，截断时悬停或聚焦给全文。
+         显示几项按面包屑自身宽度（@…/breadcrumb），不按视口：侧栏展开、搜索框展开或操作区控件多时页头比视口窄。
+         不足 20rem 只留「上级 > 当前页」，不足 8rem 只留当前页，让当前页至少留下约四个字。
+         按收缩权重让位：上级最先（4），首项其次（2），末级最后（1）；首项与上级至少留 44px（触屏命中区），省略号不收缩。
+         文字都包在 truncate 里，收缩到底也只是省略号，不会被压到最小内容宽度（中文一字一行）。
+         末级不设硬下限：下限会把末级推出导航区被裁掉；上面的宽度档已保证其余各项下限之和放得下。 -->
+    <ol hlmBreadcrumbList class="flex-nowrap @xs/breadcrumb:gap-1.5">
+      @let homeLabel =
+        layoutService.isPlatform() ? t(layoutService.managementAreaKey()) : t('menu.workspace');
+      <li
+        hlmBreadcrumbItem
+        class="hidden min-w-11 shrink-2 @xs/breadcrumb:inline-flex"
+        data-testid="breadcrumb-home"
+      >
+        <a
+          hlmBreadcrumbLink
+          class="inline-flex min-w-0 items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          [link]="layoutService.homeRoute()"
+          [hlmTooltip]="homeLabel"
+          [appTruncatedTooltip]="homeText"
+        >
+          <span #homeText class="truncate">{{ homeLabel }}</span>
+        </a>
+      </li>
+      @if (collapsed().length) {
+        <li hlmBreadcrumbSeparator class="hidden @xs/breadcrumb:inline-flex"></li>
+        <li hlmBreadcrumbItem class="hidden shrink-0 @xs/breadcrumb:inline-flex">
+          <button
+            type="button"
+            class="hover:text-foreground focus-visible:ring-ring/50 inline-flex items-center justify-center rounded-sm outline-none focus-visible:ring-3 pointer-coarse:size-11"
+            data-testid="breadcrumb-more"
+            align="start"
+            [hlmDropdownMenuTrigger]="collapsedMenu"
+          >
+            <hlm-breadcrumb-ellipsis [srOnlyText]="t('layout.breadcrumb.more')" />
+          </button>
+          <ng-template #collapsedMenu>
+            <hlm-dropdown-menu>
+              @for (crumb of collapsed(); track $index) {
+                <a hlmDropdownMenuItem [routerLink]="scopeLink(crumb.link)">{{ crumb.label }}</a>
+              }
+            </hlm-dropdown-menu>
+          </ng-template>
+        </li>
+      }
+      @if (parent(); as parent) {
+        <li hlmBreadcrumbSeparator class="hidden @xs/breadcrumb:inline-flex"></li>
+        <li
+          hlmBreadcrumbItem
+          class="hidden min-w-11 shrink-4 @min-[8rem]/breadcrumb:inline-flex"
+          data-testid="breadcrumb-parent"
+        >
+          <a
+            hlmBreadcrumbLink
+            class="inline-flex min-w-0 items-center justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            [link]="scopeLink(parent.link)"
+            [hlmTooltip]="parent.label"
+            [appTruncatedTooltip]="parentText"
+          >
+            <span #parentText class="truncate">{{ parent.label }}</span>
+          </a>
+        </li>
+      }
+      <!-- 标题未设置时整个末级不渲染：只留分隔符会是一条断裂的面包屑 -->
+      @if (layoutService.title(); as pageTitle) {
+        <!-- 有上级时随上级显示这一个分隔符：「上级 > 当前页」 -->
+        @if (parent()) {
+          <li hlmBreadcrumbSeparator class="hidden @min-[8rem]/breadcrumb:inline-flex"></li>
+        } @else {
+          <li hlmBreadcrumbSeparator class="hidden @xs/breadcrumb:inline-flex"></li>
+        }
+        <li hlmBreadcrumbItem class="min-w-0">
+          <span
+            #pageText
+            #pageTip="appTruncatedTooltip"
+            hlmBreadcrumbPage
+            class="truncate"
+            [hlmTooltip]="pageTitle"
+            [appTruncatedTooltip]="pageText"
+            [attr.tabindex]="pageTip.truncated() ? 0 : null"
+            >{{ pageTitle }}</span
+          >
+        </li>
+      }
+    </ol>
+  </nav>
+</ng-container>

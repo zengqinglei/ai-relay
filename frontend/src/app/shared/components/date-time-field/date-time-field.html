@@ -1,0 +1,38 @@
+<ng-container *transloco="let t">
+  <label hlmLabel [for]="id"
+    >{{ label() }}<span class="sr-only">{{ t('common.pickDate') }}</span></label
+  >
+  <div class="flex flex-wrap items-center gap-2">
+    <hlm-date-picker
+      [disabled]="disabled()"
+      [date]="parts().date ?? undefined"
+      (dateChange)="parts.set({ date: $event, time: parts().time })"
+    >
+      <hlm-date-picker-trigger [buttonId]="id">{{ t('common.pickDate') }}</hlm-date-picker-trigger>
+    </hlm-date-picker>
+    <input
+      #clock
+      hlmInput
+      brnFieldControlDescribedBy
+      type="time"
+      class="w-auto"
+      [disabled]="disabled()"
+      [attr.aria-label]="label() + ' ' + t('common.clockTime')"
+      [attr.aria-invalid]="field.spartanInvalid() || null"
+      [value]="parts().time"
+      (input)="parts.set({ date: parts().date, time: clock.value })"
+    />
+    <button
+      type="button"
+      hlmBtn
+      size="icon"
+      variant="ghost"
+      [disabled]="disabled() || (!parts().date && !parts().time)"
+      [attr.aria-label]="t('common.clearDateTime')"
+      [hlmTooltip]="t('common.clearDateTime')"
+      (click)="parts.set({ date: null, time: '' })"
+    >
+      <ng-icon name="lucideX" />
+    </button>
+  </div>
+</ng-container>
