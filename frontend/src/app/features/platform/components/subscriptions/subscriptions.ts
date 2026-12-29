@@ -102,7 +102,6 @@ export class Subscriptions {
       const flag = p.get('isActive');
       return {
         ...(keyword ? { keyword } : {}),
-        ...(this.mine ? { onlyCurrentUser: true } : {}),
 
         ...(flag === 'true' || flag === 'false' ? { isActive: flag === 'true' } : {}),
       };
@@ -179,7 +178,7 @@ export class Subscriptions {
     this.list.refresh.pipe(
       startWith(undefined),
       switchMap(() =>
-        this.mine ? of(null) : this.service.metrics().pipe(catchError(() => of(null))),
+        this.service.metrics().pipe(catchError(() => of(null))),
       ),
     ),
   );

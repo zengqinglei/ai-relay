@@ -63,3 +63,12 @@
 - POST /api/v1/account-tokens/{id}/model-test 传 modelId 和 message。SSE data 为 ChatStreamEvent，支持 content、reasoningContent 和 isComplete 或 [DONE] 结束标记。取消订阅中止 HTTP 请求。
 
 账号管理中有 App.ProviderGroups 权限时按 offset、limit 分页读取管理范围分组，用于关联、筛选、名称回显。仅能查看账号的主体使用 /api/v1/provider-groups/visible，无法访问的分组保留原绑定且不回显内部编号。个人订阅和聊天只用 visible。
+
+## F4 个人工作区
+
+- 工作区登录后可用，无平台权限要求。GET /api/v1/workspace/usage/query/metrics、trend 和 model-distribution 沿用 F1 时间查询和 DTO，含服务端计算的 totalTokens。最近八条记录来自本人用量列表，按 creationTime desc 排序。GET /api/v1/workspace/api-keys/metrics 只统计本人订阅。
+- /api/v1/workspace/api-keys 和 /api/v1/workspace/usage-records 的相对路径、方法、分页、详情、输入输出与 F2 相同，由服务端从登录态确认所有者，禁止指定用户或越权读取别人的记录。订阅可用分组由 GET /api/v1/provider-groups/visible 提供。
+- /api/v1/chat-sessions 下 GET 集合及单条、POST 创建、PUT /{id} 改名或配置分组和模型、DELETE /{id} 返回 204。GET /model-options 接受可选 providerGroupId。GET /{id}/messages 接受 cursorMessageId、limit，返回按时间正序的分页消息。POST /{id}/messages 发送 content，返回 F3 格式的 SSE。字段见 [聊天 DTO](../frontend/src/app/features/workspace/dtos/chat-session.dto.ts)。接口以当前用户隔离会话，跨用户按未找到处理。
+
+- 聊天消息必须有文本，允许同时发送 attachments 数组，每项包含 mimeType 和纯 Base64 data。图片支持 PNG、JPEG、WebP 和 GIF。接收 SSE 的 inlineData 时渲染内联图片或同源路径。停止生成或切换会话时取消当前请求，异常与无结束标记的断线均保留已有内容，用户确认重新发送才发第二次请求。
+- 授权地址沿用 1.x 的 30 分钟一次性会话。重新授权失败后重新取地址，不能复用原会话。浏览器展示状态不替代服务端过期和归属校验。

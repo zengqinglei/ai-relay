@@ -105,6 +105,12 @@
     "empty": "No usage data yet",
     "denied": "You don’t have permission to view statistics",
     "previous": "vs. previous period",
-    "rps": "req/s"
+    "rps": "req/s",
+    "workspace": "Workspace dashboard",
+    "success": "Success rate",
+    "chat": "Chat",
+    "keys": "My subscriptions",
+    "logs": "Usage logs",
+    "recent": "Recent usage"
   }
 }

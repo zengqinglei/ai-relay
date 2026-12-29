@@ -1,3 +1,4 @@
+import {AppDate} from '../../../../shared/pipes/app-date-pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -61,7 +62,7 @@ import { trendOptions } from './trend-options';
     ...HlmTooltipImports,
     ListEmpty,
     StatPanel,
-    AppNumber,
+    AppNumber,AppDate,
   ],
   providers: [provideIcons({ lucideInfo, lucideCalendar, lucideRefreshCw, lucideChartLine })],
   templateUrl: './relay-dashboard.html',
@@ -74,11 +75,12 @@ export class RelayDashboard {
   private readonly authorization = inject(AuthorizationService);
   private readonly metrics = inject(RelayMetricsService);
   private readonly preferences = inject(AccountPreferencesService);
-  protected readonly allowed = computed(() =>
+  protected readonly mine=this.route.snapshot.data['mine']===true;
+  protected readonly allowed = computed(() =>this.mine||
     this.authorization.has(PERMISSIONS.dashboard.default),
   );
   protected readonly locale = this.preferences.displayLocale;
-  private readonly zone = computed(() => resolveDisplayTimeZone(this.preferences.timeZone()));
+  protected readonly zone = computed(() => resolveDisplayTimeZone(this.preferences.timeZone()));
   private readonly minute = toSignal(timer(0, 60000));
   private readonly today = computed(() => {
     this.minute();
@@ -90,7 +92,7 @@ export class RelayDashboard {
   private readonly range = computed(
     () =>
       parseRange(this.params().get('startDate'), this.params().get('endDate'), this.today()) ??
-      presetRange('7d', this.today()),
+      presetRange(this.mine?'today':'7d', this.today()),
   );
   protected readonly preset = computed(() => presetOf(this.range(), this.today()));
   protected readonly pickerRange = computed<[Date, Date]>(() => [
@@ -100,9 +102,9 @@ export class RelayDashboard {
   protected readonly maxPickerDate = computed(() => fromCalendarDate(this.today()));
   protected readonly formatPickerRange = computed(() => dateRangeFormatter(this.locale()));
   protected readonly refresh = signal(0);
-  protected readonly period = signal(0);
+  protected readonly period = signal(this.mine?30:0);
   protected readonly tokens = signal(false);
-  private readonly query = computed(() =>
+  protected readonly query = computed(() =>
     this.allowed()
       ? {
           start: zonedStartOfDayIso(this.pickerRange()[0], this.zone()),
@@ -117,7 +119,7 @@ export class RelayDashboard {
       switchMap((q) =>
         q
           ? (q.period ? timer(0, q.period * 1000) : of(0)).pipe(
-              switchMap(() => this.metrics.load(q.start, q.end).pipe(catchError(() => of(null)))),
+              switchMap(() => this.metrics.load(q.start, q.end,this.mine).pipe(catchError(() => of(null)))),
             )
           : EMPTY,
       ),
@@ -129,7 +131,7 @@ export class RelayDashboard {
       'var(--chart-1)',
     ),
   );
-  private readonly text = translateSignal('platform.relay.title', {}, { scope: 'platform' });
+  protected readonly text = translateSignal(this.mine?'platform.relay.workspace':'platform.relay.title', {}, { scope: 'platform' });
   private readonly requests = translateSignal('platform.relay.requests', {}, { scope: 'platform' });
   private readonly input = translateSignal('platform.relay.input', {}, { scope: 'platform' });
   private readonly output = translateSignal('platform.relay.output', {}, { scope: 'platform' });
@@ -160,8 +162,9 @@ export class RelayDashboard {
       points: k.trend.map((p) => ({ time: p.time, count: p.requests })),
     }));
     const end = this.query()?.end ?? '';
-    return [
-      trendOptions('usage', this.text(), series, this.zone(), this.locale(), end),
+    const chart=trendOptions('usage',this.text(),series,this.zone(),this.locale(),end);
+    if(this.mine)return [chart];
+    return [chart,
       trendOptions('keys', this.byKey(), keys, this.zone(), this.locale(), end),
     ];
   });
@@ -179,7 +182,7 @@ export class RelayDashboard {
     this.navigateTo(
       range?.[0] && range[1]
         ? { startDate: toCalendarDate(range[0]), endDate: toCalendarDate(range[1]) }
-        : presetRange('7d', this.today()),
+        : presetRange(this.mine?'today':'7d', this.today()),
     );
   }
   private navigateTo(range: CalendarRange): void {

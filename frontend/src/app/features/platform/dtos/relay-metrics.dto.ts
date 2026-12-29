@@ -1,4 +1,5 @@
 export interface UsageMetricsOutputDto {
+  totalTokens:number;
   totalRequests: number;
   requestsTrend: number;
   currentRps: number;

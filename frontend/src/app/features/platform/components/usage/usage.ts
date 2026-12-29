@@ -81,7 +81,6 @@ export class UsageRecords {
       const range = validTimeRange(p.get('startTime'), p.get('endTime'));
       return {
         ...(keyword ? { keyword } : {}),
-        ...(this.mine ? { onlyCurrentUser: true } : {}),
         ...(provider ? { provider } : {}),
         ...range,
         ...(authMethod ? { authMethod } : {}),

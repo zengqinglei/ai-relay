@@ -5,6 +5,7 @@ export class PreviewStream {
   constructor(
     private readonly chunks: string[],
     private readonly onComplete?: () => void,
+    private readonly interruption?:'error'|'disconnect',
   ) {}
   events(): Observable<HttpEvent<unknown>> {
     let partialText = '';
@@ -23,6 +24,10 @@ export class PreviewStream {
       events,
       of(null).pipe(
         map(() => {
+          if(this.interruption){
+            const ending=this.interruption==='error'?'data: {"type":"Error"}\n\n':'';
+            return new HttpResponse({body:partialText+ending});
+          }
           this.onComplete?.();
           return new HttpResponse({
             body: `${partialText}data: [DONE]\n\n`,

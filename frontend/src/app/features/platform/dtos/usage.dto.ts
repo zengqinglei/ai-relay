@@ -44,7 +44,6 @@ export interface UsageRecordPagedInputDto extends PagedRequestDto {
   startTime?: string;
   endTime?: string;
   authMethod?: AuthMethod;
-  onlyCurrentUser?: boolean;
 }
 
 export interface UsageRecordAttemptOutputDto {
