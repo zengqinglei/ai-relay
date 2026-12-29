@@ -196,25 +196,8 @@ describe('OpenApplicationEditDialog', () => {
     dialog().save();
 
     expect(fixture.componentInstance.saved).toEqual([
-      expect.objectContaining({ clientId: 'spa', sessionBound: true,consentType:'explicit' }),
+      expect.objectContaining({ clientId: 'spa', sessionBound: true }),
     ]);
-  });
-
-  it('preserves consent across edits and omits an unknown legacy choice',async()=>{
-    await edit(registered(false));
-    dialog().save();
-    expect(fixture.componentInstance.saved[0]).not.toHaveProperty('consentType');
-  });
-  it.each(['explicit','external','implicit','systematic'] as const)('round trips %s consent',async(consentType)=>{
-    await edit({...registered(false),consentType});
-    dialog().save();
-    expect(fixture.componentInstance.saved[0]?.consentType).toBe(consentType);
-  });
-  it('changes the selected consent mode',async()=>{
-    await edit({...registered(false),consentType:'systematic'});
-    dialog().changeConsent('external');
-    dialog().save();
-    expect(fixture.componentInstance.saved[0]?.consentType).toBe('external');
   });
 
   it('keeps the registered choice when editing instead of resetting it', async () => {

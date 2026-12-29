@@ -85,6 +85,6 @@
 | 用户、角色 | /api/v1/users、/api/v1/roles、/api/v1/permissions，见 [用户 DTO](../frontend/src/app/features/platform/dtos/user-management.dto.ts) 与 [角色 DTO](../frontend/src/app/features/platform/dtos/role.dto.ts) |
 | 操作记录与设置 | /api/v1/operation-records、/api/v1/settings，见 [记录 DTO](../frontend/src/app/features/platform/dtos/operation-record.dto.ts) 与 [设置服务](../frontend/src/app/core/settings/setting-service.ts) |
 
-交互应用的 consentType 沿用 1.x 的 explicit、external、implicit、systematic。新建默认 explicit，编辑沿用读取结果，旧接口未返回时不随更新写入默认值。后端须保留已登记的同意方式，不可统一覆盖为 implicit。用户角色过滤使用可重复的 roles 参数，写入传 roleIds。
+开放应用按模板固定隐式同意（implicit），不展示或传递 consentType。1.x 签发流程没有同意页，旧设置不影响授权结果。用户角色过滤使用可重复的 roles 参数，写入传 roleIds。
 
 以上是控制台使用的管理接口。对外 /connect/* 协议与代理接口仍按 1.x 契约验收，不由演示页面替代。

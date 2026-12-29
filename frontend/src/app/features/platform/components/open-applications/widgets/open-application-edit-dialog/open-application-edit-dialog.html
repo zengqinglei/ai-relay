@@ -148,20 +148,6 @@
                 </div>
               </section>
 
-              <div hlmField>
-                <label hlmFieldLabel for="application-consent">{{ t('openApp.field.consentType') }}</label>
-                <hlm-select class="w-full" [value]="formModel().consentType" [itemToString]="consentLabel" (valueChange)="changeConsent($event)">
-                  <hlm-select-trigger buttonId="application-consent" class="w-full">
-                    <hlm-select-value [placeholder]="t('openApp.field.keepConsent')" />
-                  </hlm-select-trigger>
-                  <hlm-select-content *hlmSelectPortal>
-                    @for (item of consentTypes; track item) {
-                      <hlm-select-item [value]="item">{{t('openApp.consent.' + item)}}</hlm-select-item>
-                    }
-                  </hlm-select-content>
-                </hlm-select>
-              </div>
-
               @if (formModel().applicationType === 'web') {
                 <div hlmField>
                   <label hlmFieldLabel for="application-home-url">{{

@@ -13,9 +13,9 @@
     </div>
     @if (error()) {
       <div role="alert" class="text-destructive flex flex-wrap items-center gap-2 text-sm">
-        {{ retryInput() ? t('chat.interrupted') : t('chat.failed') }}
-        <button hlmBtn variant="outline" size="sm" data-testid="retry-chat" (click)="retry()">
-          {{ retryInput() ? t('chat.again') : t('chat.retry') }}
+        {{ t('chat.failed') }}
+        <button hlmBtn variant="outline" size="sm" (click)="retry()">
+          {{ t('chat.retry') }}
         </button>
       </div>
     }
@@ -51,7 +51,7 @@
               <span class="max-w-48 truncate">{{ item.title }}</span>
               <span
                 class="text-muted-foreground hidden w-full truncate text-xs font-normal md:block"
-                >{{ item.lastMessagePreview || item.modelId }}</span
+                >{{ (item.lastMessagePreview | chatPreview) || item.modelId }}</span
               >
             </button>
           } @empty {
@@ -71,6 +71,8 @@
                 <input
                   hlmInput
                   #title
+                  appImeGuard
+                  data-testid="chat-title"
                   autocomplete="off"
                   [attr.aria-label]="t('chat.rename')"
                   maxlength="128"
@@ -107,7 +109,7 @@
                   [disabled]="sending() || loading()"
                   [attr.aria-label]="t('chat.rename')"
                   [hlmTooltip]="t('chat.rename')"
-                  (click)="editing.set(true)"
+                  data-testid="chat-rename" (click)="editing.set(true)"
                 >
                   <ng-icon name="lucidePencil" />
                 </button>
@@ -214,6 +216,14 @@
                         <img class="max-w-full rounded-lg" [src]="src" [alt]="t('chat.image')" />
                       }
                     }
+                    @if (message.failedRequest; as request) {
+                      <div role="alert" class="text-destructive flex flex-wrap items-center gap-2 text-sm">
+                        {{ t('chat.interrupted') }}
+                        <button hlmBtn variant="outline" size="sm" data-testid="retry-chat" [disabled]="sending() || loading() || uploading()" (click)="send(request)">
+                          {{ t('chat.again') }}
+                        </button>
+                      </div>
+                    }
                     @if ($last && sending()) {
                       <span class="text-muted-foreground text-xs">{{ t('chat.streaming') }}</span>
                     }
@@ -273,6 +283,7 @@
             </button>
             <textarea
               #promptInput
+              appImeGuard
               hlmTextarea
               data-testid="chat-input"
               [disabled]="loading()"

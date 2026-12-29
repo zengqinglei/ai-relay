@@ -19,7 +19,7 @@
   "reasoning": "Reasoning",
   "image": "Generated image",
   "streaming": "Replying…",
-  "ask": "Type a message and press Enter",
+  "ask": "Enter to send, Shift+Enter for a new line",
   "stop": "Stop generating",
   "send": "Send",
   "noGroups": "No groups available",

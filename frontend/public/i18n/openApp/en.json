@@ -60,9 +60,7 @@
     "permissions": "Permissions",
     "requirements": "Requirements",
     "homeUrl": "Home URL",
-    "showInSwitcher": "Show in system switcher",
-    "consentType": "Consent mode",
-    "keepConsent": "Keep the existing setting"
+    "showInSwitcher": "Show in system switcher"
   },
   "template": {
     "web": "Web PKCE client",
@@ -299,11 +297,5 @@
     "serviceClient": "Changing machine clients changes which services can call each other.",
     "serviceApi": "Changing a service API affects which clients can call it.",
     "serviceAccess": "Importing the service access manifest changes service access in bulk."
-  },
-  "consent": {
-    "explicit": "Explicit",
-    "external": "External",
-    "implicit": "Implicit",
-    "systematic": "Systematic"
   }
 }
