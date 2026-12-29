@@ -6,7 +6,10 @@ import json
 import os
 import re
 import secrets
+import ssl
 import subprocess
+import tempfile
+from pathlib import Path
 import sys
 import threading
 import time
@@ -17,6 +20,10 @@ VERSION = sys.argv[1] if len(sys.argv) > 1 else "fresh"
 OLD = "ghcr.io/zengqinglei/ai-relay:" + VERSION
 IMAGE = "relay-smoke:local"
 URL = "https://localhost:18080"
+TLS = None
+EDGE_CLIENT = None
+COMPOSE = ["compose", "-p", "relaytls", "-f", "deploy/docker-compose.yml"]
+BRIDGE = "relaytls_ai-relay-network"
 DATABASE = "fresh"
 PG = "18" if VERSION == "fresh" else "15"
 CLIENT_IMAGE = "ghcr.io/zengqinglei/ai-relay:v1.13.2"
@@ -33,7 +40,6 @@ SETTINGS = {
     "DefaultAdmin__Password": PASSWORD,
     "OAuth__Issuer": URL + "/",
     "OAuth__UseDevelopmentCertificates": "true",
-    "OAuth__DisableHttpsRequirement": "true",
     "DataProtection__KeysPath": "/data/keys",
     "Passkeys__RelyingPartyId": "localhost",
     "Passkeys__Origins__0": URL,
@@ -128,9 +134,17 @@ class Upstream(BaseHTTPRequestHandler):
 
 
 def request(path, data=None, cookie=None, expected=(200, 201, 204), api_key=None, form=False):
-    conn = http.client.HTTPConnection("127.0.0.1", 18080, timeout=30)
-    headers = {"Host": "localhost:18080", "X-Forwarded-Proto": "https", "Origin": URL,
-               "Sec-Fetch-Site": "same-origin"}
+    global EDGE_CLIENT
+    # 浏览器脚本单独终止 TLS，只从这里直接探测容器的就绪端点。
+    if TLS is None:
+        require(path == "/healthz/ready", "HTTPS proxy required for application requests")
+        conn = http.client.HTTPConnection("127.0.0.1", 18080, timeout=30)
+    else:
+        conn = http.client.HTTPSConnection("localhost", 18080, timeout=30, context=TLS)
+    headers = {"Host": "localhost:18080", "Origin": URL, "Sec-Fetch-Site": "same-origin"}
+    if VERSION.startswith("tls-"):
+        headers.update({"X-Forwarded-For": "192.0.2.42", "X-Forwarded-Proto": "http",
+                        "X-Forwarded-Host": "forged.invalid"})
     if cookie:
         headers["Cookie"] = cookie
     if api_key:
@@ -151,6 +165,7 @@ def request(path, data=None, cookie=None, expected=(200, 201, 204), api_key=None
         if response.status == 302:
             return response.getheader("Location")
         if path.endswith("session-login"):
+            EDGE_CLIENT = response.getheader("X-Smoke-Client")
             cookies = [v.split(";", 1)[0] for k, v in response.getheaders() if k.lower() == "set-cookie"]
             require(cookies, "No session established")
             return "; ".join(cookies)
@@ -274,7 +289,8 @@ def issue_refresh_token(admin, client_secret=None):
     cached = urllib.parse.urlsplit(urllib.parse.urljoin(URL, location))
     print("Authorization path", cached.path, flush=True)
     if cached.path == "/connect/authorize" and "request_uri" in urllib.parse.parse_qs(cached.query):
-        require(cached.netloc == urllib.parse.urlsplit(URL).netloc, "Unexpected authorization host")
+        require(cached.scheme == "https" and cached.netloc == urllib.parse.urlsplit(URL).netloc,
+                "Unexpected authorization origin")
         location = request(cached.path + "?" + cached.query, cookie=admin, expected=(302,))
         print("Authorization path", urllib.parse.urlsplit(location).path, flush=True)
     require(location and location.startswith(redirect + "?"), "Unexpected authorization redirect")
@@ -334,7 +350,9 @@ def legacy():
     if VERSION == "v1.11.0":
         docker("exec", "-i", "relay-db", "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
                "-U", "postgres", "-d", DATABASE, stdin=client_data)
+    before_compose = snapshot()
     compose_guard()
+    require(before_compose == snapshot(), "Compose startup modified the original database")
     sql("CREATE DATABASE original TEMPLATE fresh", "postgres")
     # 同一个旧库的第二条订阅由旧镜像按原回退方式签发。
     start(OLD, {"Encryption__Key": ""})
@@ -533,6 +551,17 @@ def compose_guard():
                         "db-migrator", env=env, check=False)
         require(result.returncode != 0 and b"--upgrade-v1" in result.stderr + result.stdout,
                 "Default compose did not guard the original volume")
+        # 在原版 Compose 服务中使用待发布的本地镜像，只覆盖测试库连接。
+        if VERSION == "v1.13.2":
+            docker("tag", IMAGE, "ghcr.io/zengqinglei/ai-relay:latest")
+            result = docker("compose", "-p", "relaylegacy", "-f", ".legacy/deploy/docker-compose.yml",
+                            "run", "--pull", "never", "--no-deps", "--rm",
+                            "-e", "ConnectionStrings__Default=Host=db;Database=fresh;Username=postgres",
+                            "backend", check=False)
+            output = result.stdout + result.stderr
+            require(result.returncode != 0 and b"--upgrade-v1" in output and b"runbooks/relay-v2.md" in output,
+                    "Old compose must exit and link to the upgrade instructions")
+            print("Official 1.13.2 compose refused direct image replacement", flush=True)
         missing = docker(*upgrade, "up", "-d", "--no-recreate", "db",
                          env={**env, "LEGACY_PGDATA_VOLUME": "missing-backup"}, check=False)
         require(missing.returncode != 0, "Missing external volume accepted")
@@ -550,9 +579,131 @@ def wait_database():
     raise RuntimeError("PostgreSQL unavailable")
 
 
+def certificate(directory, purpose):
+    key = str(directory / (purpose + ".key"))
+    cert = str(directory / (purpose + ".crt"))
+    subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                    "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost",
+                    "-keyout", key, "-out", cert], check=True, capture_output=True)
+    return key, cert
+
+
+def start_proxy(directory, target):
+    global TLS
+    _, cert = certificate(directory, "edge")
+    TLS = ssl.create_default_context(cafile=cert)
+    on_bridge = VERSION == "tls-network"
+    listener = "18080" if on_bridge else "127.0.0.1:18080"
+    config = f"""
+        events {{}}
+        http {{
+            access_log off;
+            error_log /dev/null;
+            server {{
+                listen {listener} ssl;
+                server_name localhost;
+                ssl_certificate /run/test/edge.crt;
+                ssl_certificate_key /run/test/edge.key;
+                location / {{
+                    proxy_pass http://{target};
+                    proxy_http_version 1.1;
+                    proxy_set_header Host $http_host;
+                    proxy_set_header X-Forwarded-Host $http_host;
+                    proxy_set_header X-Forwarded-Proto $scheme;
+                    proxy_set_header X-Forwarded-For $remote_addr;
+                    proxy_buffering off;
+                    proxy_cache off;
+                    add_header X-Smoke-Client $remote_addr always;
+                }}
+            }}
+        }}
+    """
+    (directory / "nginx.conf").write_text(config)
+    network = (["--network", BRIDGE, "--ip", "172.30.241.254", "-p", "127.0.0.1:18080:18080"]
+               if on_bridge else ["--network", "host"])
+    docker("run", "-d", "--name", "relay-edge", *network, "-v", str(directory) + ":/run/test:ro",
+           "nginx:1.28-alpine", "nginx", "-c", "/run/test/nginx.conf", "-g", "daemon off;")
+
+
+def verify_proxy(directory):
+    """完整生产 Compose，两个独立 OIDC 证书，可信上一跳与同网段的非可信直接访问。"""
+    env = {**os.environ, "BACKEND_IMAGE": IMAGE, "DEFAULT_ADMIN_PASSWORD": PASSWORD,
+           "OAUTH_ISSUER": URL + "/", "PASSKEY_RP_ID": "localhost", "PASSKEY_ORIGIN": URL,
+           "ENCRYPTION_KEY": KEY, "MIGRATOR_DB_PASSWORD": secrets.token_hex(24),
+           "APP_DB_USER": "relay_app", "APP_DB_PASSWORD": secrets.token_hex(24),
+           "SMTP_HOST": "localhost", "SMTP_PORT": "2525", "SMTP_FROM_ADDRESS": "admin@example.test",
+           "VERIFICATION_CODES_KEY": SETTINGS["Leistd__Security__VerificationCodes__Key"]}
+    if VERSION == "tls-network":
+        env.update(RELAY_SUBNET="172.30.241.0/24", RELAY_GATEWAY="172.30.241.1", TRUSTED_PROXY="172.30.241.254")
+    for purpose in ("SIGNING", "ENCRYPTION"):
+        key, cert = certificate(directory, purpose)
+        path = directory / (purpose + ".pfx")
+        password = secrets.token_hex(24)
+        subprocess.run(["openssl", "pkcs12", "-export", "-inkey", key, "-in", cert, "-out", str(path),
+                        "-passout", "env:EXPORT_PASSWORD"], check=True, capture_output=True,
+                       env={**os.environ, "EXPORT_PASSWORD": password})
+        path.chmod(0o644)
+        env["OAUTH_" + purpose + "_CERTIFICATE_FILE"] = str(path)
+        env["OAUTH_" + purpose + "_CERTIFICATE_PASSWORD"] = password
+    try:
+        result = docker(*COMPOSE, "up", "-d", "--no-build", "--pull", "missing", "--wait",
+                        "--wait-timeout", "145", "backend", env=env, check=False)
+        if result.returncode:
+            logs = docker(*COMPOSE, "logs", "--tail", "100", env=env, check=False)
+            kinds = set(re.findall(rb"\b[A-Za-z.]{1,90}Exception\b", logs.stdout + logs.stderr))
+            states = docker(*COMPOSE, "ps", "-a", "--format", "{{.Service}} {{.State}} {{.Health}}",
+                            env=env, check=False)
+            print("Compose service states", states.stdout.decode(), sorted(kinds), flush=True)
+            raise RuntimeError("Production Compose failed to start")
+        start_proxy(directory, "backend:8080" if VERSION == "tls-network" else "127.0.0.1:8080")
+        for _ in range(30):
+            try:
+                request("/healthz/ready")
+                break
+            except (OSError, RuntimeError, http.client.HTTPException):
+                time.sleep(1)
+        metadata = request("/.well-known/openid-configuration")
+        require(metadata["issuer"] == URL + "/" and metadata["authorization_endpoint"] == URL + "/connect/authorize"
+                and metadata["token_endpoint"] == URL + "/connect/token", "Invalid discovery origin")
+        admin = login()
+        last = docker("exec", "-i", "ai-relay-db", "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+                      "-U", "postgres", "-d", "AiRelay",
+                      stdin=b"""SELECT "LastLogin_Ip" FROM airelay."Users" WHERE "Username"='admin'""")
+        require(EDGE_CLIENT and EDGE_CLIENT != "192.0.2.42" and last.stdout.decode().strip() == EDGE_CLIENT,
+                "Forwarded login IP must match the TLS peer observed by Nginx")
+        create_service(admin)
+        issue_refresh_token(admin)
+        print("HTTPS session, client IP, issuer, authorization code, callback and token exchange passed", flush=True)
+
+        # 不经受信代理的同网段请求即使伪造三种转发头，也不能将明文请求升级为 HTTPS。
+        direct = docker("run", "--rm", "--network", BRIDGE, "--entrypoint", "bash", IMAGE, "-ec",
+                        r"""exec 3<>/dev/tcp/backend/8080
+printf 'GET /.well-known/openid-configuration HTTP/1.1\r\nHost: localhost:18080\r\nX-Forwarded-For: 192.0.2.42\r\nX-Forwarded-Proto: https\r\nX-Forwarded-Host: forged.invalid\r\nConnection: close\r\n\r\n' >&3
+cat <&3""")
+        require(direct.stdout.startswith(b"HTTP/1.1 400"), "Untrusted HTTP discovery request was accepted")
+        logs = docker("logs", "--tail", "200", "ai-relay")
+        require(b"Ignored forwarded headers from untrusted peer" in logs.stdout + logs.stderr,
+                "Missing untrusted proxy diagnostic")
+        print("Untrusted forwarding rejected and logged for " + VERSION, flush=True)
+    finally:
+        docker("rm", "-f", "relay-edge", check=False)
+        docker(*COMPOSE, "down", "-v", env=env, check=False)
+
+
 def main():
     require(os.getenv("GITHUB_ACTIONS") == "true", "Requires an isolated Actions runner")
-    require(VERSION in ("fresh", "v1.11.0", "v1.13.2"), "Unknown source")
+    require(VERSION in ("fresh", "v1.11.0", "v1.13.2", "tls-host", "tls-network"), "Unknown source")
+    with tempfile.TemporaryDirectory() as temp:
+        directory = Path(temp)
+        if VERSION.startswith("tls-"):
+            verify_proxy(directory)
+        else:
+            SETTINGS["ASPNETCORE_URLS"] = "http://127.0.0.1:18081"
+            start_proxy(directory, "127.0.0.1:18081")
+            run_database_scenario()
+
+
+def run_database_scenario():
     uid = docker("image", "inspect", "--format={{.Config.User}}", IMAGE).stdout.strip()
     require(uid not in (b"", b"root", b"0"), "Image user must be non-root")
     if VERSION != "fresh":
@@ -576,7 +727,7 @@ if __name__ == "__main__" and os.getenv("GITHUB_ACTIONS") == "true":
     try:
         main()
     finally:
-        docker("rm", "-f", "relay-app", "relay-db", "relay-redis", check=False)
+        docker("rm", "-f", "relay-edge", "relay-app", "relay-db", "relay-redis", check=False)
         docker("volume", "rm", "relaylegacy_pgdata", "relaylegacy_relay-data", check=False)
         for name in ("original", "fallback", "fresh", "clients"):
             docker("volume", "rm", "relay-" + name, check=False)

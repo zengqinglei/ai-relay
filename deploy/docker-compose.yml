@@ -61,7 +61,7 @@ services:
       - Encryption__Key=${ENCRYPTION_KEY:?ENCRYPTION_KEY is required}
       - DefaultAdmin__Username=${DEFAULT_ADMIN_USERNAME:-admin}
       - OAuth__Issuer=${OAUTH_ISSUER:?OAUTH_ISSUER is required}
-      - ForwardedHeaders__KnownProxies__0=${TRUSTED_PROXY:-127.0.0.1}
+      - ForwardedHeaders__KnownProxies__0=${TRUSTED_PROXY:-${RELAY_GATEWAY:-172.30.240.1}}
       - ProviderOAuth__GeminiSecret=${PROVIDER_GEMINI_SECRET:-}
       - ProviderOAuth__AntigravitySecret=${PROVIDER_ANTIGRAVITY_SECRET:-}
 
@@ -215,6 +215,10 @@ volumes:
 networks:
   ai-relay-network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: ${RELAY_SUBNET:-172.30.240.0/24}
+          gateway: ${RELAY_GATEWAY:-172.30.240.1}
 
 secrets:
   oauth-signing-certificate:
