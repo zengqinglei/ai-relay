@@ -94,20 +94,26 @@ try {
       await expect(pending).toHaveCount(0, { timeout: 15000 });
       await expect(page.getByTestId('system-switcher')).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      if (lang==='en'){
-        const clipped=await page.evaluate(()=>{
-          const fields=document.querySelectorAll('table thead th,table tbody td:is([data-column-type="datetime"],[data-column-type="actions"],[data-numeric])');
-          const failures=new Set();
-          for(const cell of fields){
-            if(!cell.offsetWidth||cell.closest('[aria-hidden="true"]'))continue;
-            const parts=[cell,...cell.querySelectorAll('button,.truncate')];
-            if(parts.some(el=>el.offsetWidth&&el.clientWidth>1&&el.scrollWidth>el.clientWidth+1)){
-              failures.add(cell.tagName+'#'+cell.cellIndex+'-'+cell.dataset.columnType);
+      if (lang === 'en') {
+        const clipped = await page.evaluate(() => {
+          const fields = document.querySelectorAll(
+            'table thead th,table tbody td:is([data-column-type="datetime"],[data-column-type="actions"],[data-numeric])',
+          );
+          const failures = new Set();
+          for (const cell of fields) {
+            if (!cell.offsetWidth || cell.closest('[aria-hidden="true"]')) continue;
+            const parts = [cell, ...cell.querySelectorAll('button,.truncate')];
+            if (
+              parts.some(
+                (el) => el.offsetWidth && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1,
+              )
+            ) {
+              failures.add(cell.tagName + '#' + cell.cellIndex + '-' + cell.dataset.columnType);
             }
           }
           return [...failures];
         });
-        if(clipped.length)issue('clipped '+id+' '+clipped.join(','));
+        if (clipped.length) issue('clipped ' + id + ' ' + clipped.join(','));
       }
       await page.screenshot({
         path: 'screenshots/' + name + '-' + id + '.png',

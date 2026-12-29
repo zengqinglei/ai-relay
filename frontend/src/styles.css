@@ -510,13 +510,16 @@ th[data-column-type] {
 }
 
 /* 英文数字列标题与含秒、时制标识的日期需要额外宽度，由 TableFit 读取实际下限决定折叠。 */
-:is(app-relay-table, app-role-table):lang(en) th[data-column-type='count'] {
+app-relay-table:lang(en) th[data-column-type='count'] {
   width: max(8.25rem, var(--column-size));
 }
-app-usage:lang(en) th[data-column-type='datetime'] {
+app-role-table:lang(en) th[data-column-type='count'] {
+  width: max(10rem, var(--column-size));
+}
+:is(app-usage, app-subscriptions):lang(en) th[data-column-type='datetime'] {
   width: max(14rem, var(--column-size));
 }
-:is(app-relay-table,app-open-application-table):lang(en) th[data-column-type='actions'] {
+:is(app-relay-table, app-open-application-table):lang(en) th[data-column-type='actions'] {
   --action-heading: 5rem;
 }
 
@@ -524,10 +527,13 @@ app-usage:lang(en) th[data-column-type='datetime'] {
 th[data-column-type='actions'] {
   --action-slot: calc(var(--spacing) * 8);
 
-  width: max(var(--action-heading, 0px),calc(
-    var(--spacing) * 4 + 1px + var(--action-slots, var(--column-slots, 1)) *
-      (var(--action-slot) + 2px) - 2px
-  ));
+  width: max(
+    var(--action-heading, 0px),
+    calc(
+      var(--spacing) * 4 + 1px + var(--action-slots, var(--column-slots, 1)) *
+        (var(--action-slot) + 2px) - 2px
+    )
+  );
 }
 
 @media (pointer: coarse) {

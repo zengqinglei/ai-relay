@@ -1,6 +1,6 @@
 # AI Relay 接口对照
 
-基线为 `767e5fe`。接口同源，时间用 UTC ISO 8601，查询时间为左闭右开。列表分页用 `offset`、`limit` 和 `{ totalCount, items }`，枚举传字符串。页面和 Mock 不作为服务端授权依据。
+基线为 `767e5fe`。接口同源，时间用 UTC ISO 8601，查询时间为左闭右开。列表分页用 `offset`、`limit` 和 `{ totalCount, items }`，普通 JSON 枚举按 WebApiJson 使用小驼峰字符串，如 openAI、openAICompatible、oAuth、apiKey、normal、rateLimited、success 和 workspaceChat。聊天和模型测试的 SSE 使用独立的 JsonOptions.WebApi，保留 Content、System 和 Error。页面和 Mock 不作为服务端授权依据。
 
 ## F1 平台仪表盘
 
@@ -99,6 +99,7 @@
 
 | 对照范围 | 实际请求和响应 |
 | --- | --- |
+| 枚举 | 修正 Mock 中的厂商、授权方式、限流范围、账号状态、路由协议、用量状态和来源，同时调整页面筛选、编辑及词条。 |
 | 账号、分组 | GET /api/v1/provider-groups 的 provider 只匹配至少有一个该厂商账号的分组，可选 lastModificationTime 表示最后修改时间。OAuth 重新授权携带 accountId，列表和编辑不依赖 fullToken。 |
 | 订阅 | bindings 项包含 apiKeyId 与 providerGroupId。创建结果可带 secret，模拟环境不签发或保存真实凭据。工作区通过独立路径隔离数据，平台可指定 onlyCurrentUser。 |
 | 用量 | 两个范围的 usage-records 支持 source 和 sessionId 精确筛选。工作区只查当前用户，即使会话标识相同也不能跨用户。详情包含 totalTokens、source 和可空的 apiKeyName。趋势及订阅趋势的每个桶使用服务端 totalTokens。 |

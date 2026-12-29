@@ -31,9 +31,9 @@
           [label]="t('usage.status')"
           [value]="params().get('status')"
           [options]="[
-            { label: t('usage.Success'), value: 'Success' },
-            { label: t('usage.Failed'), value: 'Failed' },
-            { label: t('usage.InProgress'), value: 'InProgress' },
+            { label: t('usage.success'), value: 'success' },
+            { label: t('usage.failed'), value: 'failed' },
+            { label: t('usage.inProgress'), value: 'inProgress' },
           ]"
           (valueChange)="list.navigate({ status: $event, page: 1 })"
         />
@@ -133,7 +133,7 @@
             </button>
           }
           @case ('status') {
-            <span hlmBadge [variant]="row.status === 'Failed' ? 'destructive' : 'outline'"
+            <span hlmBadge [variant]="row.status === 'failed' ? 'destructive' : 'outline'"
               >{{ row.downStatusCode }} · {{ t('usage.' + row.status) }}</span
             >
           }

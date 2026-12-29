@@ -1,18 +1,18 @@
 import { PagedRequestDto } from './paged-request.dto';
 
-export const providers = ['OpenAI', 'Claude', 'Gemini', 'Antigravity', 'OpenAICompatible'] as const;
-export const authMethods = ['ApiKey', 'OAuth'] as const;
+export const providers = ['openAI', 'claude', 'gemini', 'antigravity', 'openAICompatible'] as const;
+export const authMethods = ['apiKey', 'oAuth'] as const;
 export type Provider = (typeof providers)[number];
 export type AuthMethod = (typeof authMethods)[number];
-export type AccountStatus = 'Normal' | 'Error' | 'RateLimited' | 'PartiallyRateLimited';
-export type RateLimitScope = 'Account' | 'Model';
+export type AccountStatus = 'normal' | 'error' | 'rateLimited' | 'partiallyRateLimited';
+export type RateLimitScope = 'account' | 'model';
 export type RouteProfile =
-  | 'GeminiInternal'
-  | 'GeminiBeta'
-  | 'OpenAiResponses'
-  | 'OpenAiCodex'
-  | 'ChatCompletions'
-  | 'ClaudeMessages';
+  | 'geminiInternal'
+  | 'geminiBeta'
+  | 'openAiResponses'
+  | 'openAiCodex'
+  | 'chatCompletions'
+  | 'claudeMessages';
 export interface LimitedModelStateDto {
   modelKey: string;
   displayName?: string;

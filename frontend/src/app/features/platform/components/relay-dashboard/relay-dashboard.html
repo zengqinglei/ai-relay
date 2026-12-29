@@ -65,7 +65,7 @@
           </button>
           <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
+              <span data-testid="dashboard-requests" class="text-base font-semibold tracking-tight sm:text-2xl">{{
                 stats.usage.totalRequests | appNumber: 'integer' : locale()
               }}</span>
               @if (sparkline(); as line) {
@@ -78,8 +78,12 @@
               }
             </div>
             <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
-              <span class="text-foreground"
-                >{{stats.usage.previousRequests===0?'-':(stats.usage.requestsTrend / 100 | appNumber: 'change' : locale())}}
+              <span class="text-foreground" data-testid="dashboard-comparison"
+                >{{
+                  stats.usage.previousRequests === 0
+                    ? '-'
+                    : (stats.usage.requestsTrend / 100 | appNumber: 'change' : locale())
+                }}
                 {{ t('platform.relay.previous') }}</span
               ><span
                 >{{ stats.usage.currentRps | appNumber: 'decimal' : locale() }}
@@ -101,7 +105,7 @@
           </button>
           <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
+              <span data-testid="dashboard-cost" class="text-base font-semibold tracking-tight sm:text-2xl">{{
                 stats.usage.totalCost | appNumber: 'cost' : locale()
               }}</span>
             </div>
@@ -158,7 +162,10 @@
             <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
-                  accounts.totalRequests24h ? (accounts.successfulRequests24h / accounts.totalRequests24h | appNumber: 'percent' : locale()) : '-'
+                  accounts.totalRequests24h
+                    ? (accounts.successfulRequests24h / accounts.totalRequests24h
+                      | appNumber: 'percent' : locale())
+                    : '-'
                 }}</span>
               </div>
               <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
@@ -172,13 +179,16 @@
         } @else {
           <app-stat-panel [panelTitle]="t('platform.relay.tokens')">
             <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
-              <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
+              <span data-testid="dashboard-tokens" class="text-base font-semibold tracking-tight sm:text-2xl">{{
                 stats.usage.totalTokens | appNumber: 'compact' : locale()
               }}</span>
               <span class="text-muted-foreground text-xs"
                 >{{ t('platform.relay.success') }}
                 {{
-                  stats.usage.totalRequests ? (stats.usage.successRequests / stats.usage.totalRequests | appNumber: 'percent' : locale()) : '-'
+                  stats.usage.totalRequests
+                    ? (stats.usage.successRequests / stats.usage.totalRequests
+                      | appNumber: 'percent' : locale())
+                    : '-'
                 }}</span
               >
             </div></app-stat-panel
@@ -268,7 +278,7 @@
                 <span class="text-end sm:text-start"
                   >{{ row.totalTokens | appNumber: 'integer' : locale() }} Token</span
                 >
-                <span [class.text-destructive]="row.status === 'Failed'">{{
+                <span [class.text-destructive]="row.status === 'failed'">{{
                   row.finalCost | appNumber: 'charge' : locale()
                 }}</span>
                 <span class="text-muted-foreground text-end">{{

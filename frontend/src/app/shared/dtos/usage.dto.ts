@@ -1,6 +1,6 @@
 import { Provider, AuthMethod } from './account-token.dto';
 import { PagedRequestDto } from './paged-request.dto';
-export type UsageSource = 'ApiProxy' | 'WorkspaceChat' | 'ModelTest';
+export type UsageSource = 'apiProxy' | 'workspaceChat' | 'modelTest';
 export interface UsageRecordOutputDto {
   id: string;
   userId: string;
