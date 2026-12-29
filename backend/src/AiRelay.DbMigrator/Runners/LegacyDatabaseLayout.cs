@@ -14,6 +14,8 @@ internal static class LegacyDatabaseLayout
     private const string RelayMigration = "20261229023714_Relay";
     private const string PrecedingMigration = "20261225100000_NormalizeUserEmails";
 
+    internal static IReadOnlyList<string> SupportedHistory => Array.AsReadOnly(History);
+
     private static readonly string[] History =
     [
         "20260228100701_InitialCreate",

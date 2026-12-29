@@ -38,7 +38,7 @@ jobs:
       - name: Replay relay contracts and concurrency tests
         run: >
           dotnet test -c Release --no-build
-          --filter "FullyQualifiedName~ProxyContracts|FullyQualifiedName~ApiKeys|FullyQualifiedName~UsageRecords|FullyQualifiedName~ProviderGroups|FullyQualifiedName~ModelRoutes|FullyQualifiedName~LockRegistration|FullyQualifiedName~EntityModelConvention|FullyQualifiedName~DbContextAccess|FullyQualifiedName~RouteConvention|FullyQualifiedName~ApiExceptionMappings|FullyQualifiedName~ServiceRegistration|FullyQualifiedName~AccessPolicyTests|FullyQualifiedName~PermissionCatalog|FullyQualifiedName~RelayManagement|FullyQualifiedName~IdentityCompatibility|FullyQualifiedName~PasswordHashing|FullyQualifiedName~OpenIddictAuthorization|FullyQualifiedName~ServiceAccessTests"
+          --filter "FullyQualifiedName~ProxyContracts|FullyQualifiedName~ApiKeys|FullyQualifiedName~UsageRecords|FullyQualifiedName~ProviderGroups|FullyQualifiedName~ModelRoutes|FullyQualifiedName~LockRegistration|FullyQualifiedName~EntityModelConvention|FullyQualifiedName~DbContextAccess|FullyQualifiedName~RouteConvention|FullyQualifiedName~ApiExceptionMappings|FullyQualifiedName~ServiceRegistration|FullyQualifiedName~AccessPolicyTests|FullyQualifiedName~PermissionCatalog|FullyQualifiedName~RelayManagement|FullyQualifiedName~LegacyUpgrade|FullyQualifiedName~IdentityCompatibility|FullyQualifiedName~PasswordHashing|FullyQualifiedName~OpenIddictAuthorization|FullyQualifiedName~ServiceAccessTests"
           --logger "console;verbosity=minimal"
           --logger "junit;LogFilePath=$GITHUB_WORKSPACE/relay-{assembly}.xml"
       - uses: actions/upload-artifact@v7
