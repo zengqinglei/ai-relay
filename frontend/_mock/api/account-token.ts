@@ -1,9 +1,9 @@
+import { PERMISSIONS } from '../../src/app/shared/constants/permission.constants';
 import {
   AccountTokenOutputDto,
   CreateAccountTokenInputDto,
   providers,
 } from '../../src/app/shared/dtos/account-token.dto';
-import { PERMISSIONS } from '../../src/app/shared/constants/permission.constants';
 import { MockException, MockRequest, MockResponse } from '../core/models';
 import { PreviewStream } from '../core/preview-stream';
 import { hasPermission, requirePermission } from './authorization';
