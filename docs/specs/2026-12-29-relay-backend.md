@@ -23,7 +23,7 @@
 | 批次 | 主要提交 | 证据 |
 | --- | --- | --- |
 | B1 代理 | 75a2418、b084529、6909a86、68f8486、a419de4、2b0fa09、06f3cd1 | [业务表迁移](https://github.com/zengqinglei/ai-relay/actions/runs/52434347651)，[完整验证](https://github.com/zengqinglei/ai-relay/actions/runs/52439061247)。100/100 个代理样本通过，未修改原有期望值。 |
-| B2 管理 | 06f3cd1、14a0412、beb527f、2790d28、332fd6d、e793502、d7ce450、f6e0fc8、9058616、1b917a5 | [完整验证](https://github.com/zengqinglei/ai-relay/actions/runs/52439061247)，[分组、工作区和授权会话复验](https://github.com/zengqinglei/ai-relay/actions/runs/52447749874) |
+| B2 管理 | 06f3cd1、14a0412、beb527f、2790d28、332fd6d、e793502、d7ce450、f6e0fc8、9058616、1b917a5、24ac65e、9638bed、cae2774 | [完整验证](https://github.com/zengqinglei/ai-relay/actions/runs/52439061247)，[分组、工作区和授权会话复验](https://github.com/zengqinglei/ai-relay/actions/runs/52447749874) |
 | B3 身份 | 711e42c、128bc7c、1c9fd24、9c45328 | [服务主体、用户和过期授权会话](https://github.com/zengqinglei/ai-relay/actions/runs/52443040438) |
 | B4 升级 | 5193178、ba3b2d8、897f410、9c45328、fa57b50、a80ce95、55332a6、5c7e2da | [凭据列迁移](https://github.com/zengqinglei/ai-relay/actions/runs/52441964709)，[双终点升级与轮换](https://github.com/zengqinglei/ai-relay/actions/runs/52446377770) |
 | B5 部署 | 27b480f、cc74b5a、c7b032a、b9e9c89、e21ab35 | [镜像验证](https://github.com/zengqinglei/ai-relay/actions/runs/52446377723)，[安装、升级和退回手册](../operations/runbooks/relay-v2.md) |
@@ -38,10 +38,10 @@
 
 ### 与 1.x 的差异
 
-- 管理分页、枚举、操作记录和授权目录沿用新模板，工作区按登录用户隔离。其他角色和个人的旧授权在预演中列出，升级后需按目录重新授予。账号编辑不回传原凭据，订阅密钥仅限获准的详情请求。厂商重新授权取地址时传 accountId，会话按用户、厂商和用途隔离。用量接口新增 totalTokens。
+- 管理分页、枚举、操作记录和授权目录沿用新模板，工作区按登录用户隔离。其他角色和个人的旧授权在预演中列出，升级后需按目录重新授予。账号编辑不回传原凭据，订阅密钥仅限获准的详情请求。厂商重新授权取地址时传 accountId，会话按用户、厂商和用途隔离。分组支持按 provider 筛选。用量接口新增 totalTokens、previousRequests 与 sessionId 精确查询。
 - 使用 PostgreSQL 持久化。原身份表保留，业务表迁入 airelay。首次验证成功后升级用户密码哈希，外部登录保留绑定，旧令牌与会话需要重新获取。开放应用保留原密钥哈希。
 - 配置中必须提供部署专用密钥。缺少密钥时启动失败，原先测试自动回退的单元测试改为验证拒绝启动。仅迁移时允许显式启用历史来源。上游账号访问和刷新凭据加密存储，超长密文由 text 列容纳。历史详情按批次在线清理，请求头读写立即过滤。
-- Google 上游授权的客户端机密由环境提供。出站 TLS 使用系统信任链。镜像同时携带迁移程序，PG15 使用原卷，PG18 独立安装。发布版本由 VERSION 明确指定。
+- Google 上游授权的客户端机密由环境提供。缺少配置时告警并停止授权与刷新，账号状态不变。出站 TLS 使用系统信任链。镜像同时携带迁移程序，PG15 使用原卷，PG18 独立安装。发布版本由 VERSION 明确指定。
 
 ### 验证范围
 

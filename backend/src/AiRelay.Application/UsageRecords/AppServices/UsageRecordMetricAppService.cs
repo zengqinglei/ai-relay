@@ -70,6 +70,7 @@ public class UsageRecordMetricAppService(
         return new UsageMetricsOutputDto
         {
             TotalRequests = currentRequests,
+            PreviousRequests = previousRequests,
             TotalTokens = currentStats?.TotalTokens ?? 0,
             RequestsTrend = Math.Round(trend, 1),
             CurrentRps = rps,

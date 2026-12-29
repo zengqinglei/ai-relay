@@ -14,6 +14,7 @@ internal static class ApiExceptionMappings
         options.MapCode(RelayErrorCodes.NotFound, StatusCodes.Status404NotFound);
         options.MapCode(RelayErrorCodes.Unauthenticated, StatusCodes.Status401Unauthorized);
         options.MapCode(RelayErrorCodes.Forbidden, StatusCodes.Status403Forbidden);
+        options.MapCode(RelayErrorCodes.ProviderOAuthConfiguration, StatusCodes.Status503ServiceUnavailable);
         options.MapCode(RelayErrorCodes.Unavailable, StatusCodes.Status503ServiceUnavailable);
         OpenApplicationExceptionMappings.Configure(options);
         UserExceptionMappings.Configure(options);

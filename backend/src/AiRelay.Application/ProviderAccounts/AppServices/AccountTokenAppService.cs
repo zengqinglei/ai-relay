@@ -78,14 +78,10 @@ public class AccountTokenAppService(
             CodeVerifier = GenerateCodeVerifier()
         };
 
-        // 3. 存储会话 (关联 Verifier)
-        var sessionId = await oauthSessionManager.CreateSessionAsync(scope, session, cancellationToken);
-
-        // 4. 生成 Code Challenge
+        // 厂商配置有效并生成授权链接后才保存会话。
         var codeChallenge = GenerateCodeChallenge(session.CodeVerifier);
-
-        // 5. 生成授权 URL
         var authUrl = provider.GetAuthorizationUrl(input.Provider, session.State, codeChallenge);
+        var sessionId = await oauthSessionManager.CreateSessionAsync(scope, session, cancellationToken);
 
         return new OAuthUrlOutputDto
         {

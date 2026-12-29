@@ -5,6 +5,7 @@
     "Relay:Unauthenticated": "A valid credential is required.",
     "Relay:Forbidden": "You do not have permission to access this resource.",
     "Relay:NotFound": "The requested relay resource was not found.",
+    "Relay:ProviderOAuthConfiguration": "The upstream OAuth client is not configured correctly. Ask the administrator to check the ProviderOAuth settings.",
     "Relay:Unavailable": "The requested model is temporarily unavailable.",
     "Priority": "Priority",
     "Group ID": "Group ID",
