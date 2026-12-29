@@ -5,7 +5,7 @@ export class PreviewStream {
   constructor(
     private readonly chunks: string[],
     private readonly onComplete?: () => void,
-    private readonly interruption?: 'error' | 'disconnect',
+    private readonly interruption?: 'error' | 'disconnect' | 'invalid',
   ) {}
   events(): Observable<HttpEvent<unknown>> {
     let partialText = '';
@@ -25,7 +25,18 @@ export class PreviewStream {
       of(null).pipe(
         map(() => {
           if (this.interruption) {
-            const ending = this.interruption === 'error' ? 'data: {"type":"Error"}\n\n' : '';
+            const invalid = this.interruption === 'invalid';
+            const ending =
+              this.interruption === 'disconnect'
+                ? ''
+                : 'data: ' +
+                  JSON.stringify({
+                    type: 'Error',
+                    code: invalid ? 'Relay:InvalidRequest' : 'Relay:Unavailable',
+                    content: invalid ? '<b>Check input</b>' : 'Hidden diagnostic',
+                    isComplete: true,
+                  }) +
+                  '\n\n';
             return new HttpResponse({ body: partialText + ending });
           }
           this.onComplete?.();

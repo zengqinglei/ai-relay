@@ -1,18 +1,14 @@
 import { Provider, AuthMethod } from './account-token.dto';
 import { PagedRequestDto } from './paged-request.dto';
 export type UsageSource = 'apiProxy' | 'workspaceChat' | 'modelTest';
-export interface UsageRecordOutputDto {
+export interface WorkspaceUsageRecordOutputDto {
   id: string;
-  userId: string;
-  username?: string;
-  email?: string;
   creationTime: string;
   source?: UsageSource;
   apiKeyName?: string;
   sessionId?: string;
   provider?: Provider;
   providerGroupName?: string;
-  accountTokenName?: string;
   downModelId?: string;
   upModelId?: string;
   downRequestUrl: string;
@@ -32,6 +28,13 @@ export interface UsageRecordOutputDto {
   durationMs?: number;
   statusDescription?: string;
   attemptCount: number;
+}
+
+export interface UsageRecordOutputDto extends WorkspaceUsageRecordOutputDto {
+  userId?: string;
+  username?: string;
+  email?: string;
+  accountTokenName?: string;
   authMethod?: AuthMethod;
 }
 
@@ -48,26 +51,29 @@ export interface UsageRecordPagedInputDto extends PagedRequestDto {
   authMethod?: AuthMethod;
 }
 
-export interface UsageRecordAttemptOutputDto {
+export interface WorkspaceUsageRecordAttemptOutputDto {
   attemptNumber: number;
   startTime: string;
   endTime: string;
   provider: Provider;
-  authMethod: AuthMethod;
-  accountTokenName: string;
   upModelId?: string;
-  upUserAgent?: string;
-  upRequestUrl?: string;
   upStatusCode?: number;
   durationMs: number;
   status: string;
   statusDescription?: string;
+}
+
+export interface UsageRecordAttemptOutputDto extends WorkspaceUsageRecordAttemptOutputDto {
+  authMethod?: AuthMethod;
+  accountTokenName?: string;
+  upUserAgent?: string;
+  upRequestUrl?: string;
   upRequestHeaders?: string;
   upRequestBody?: string;
   upResponseBody?: string;
 }
 
-export interface UsageRecordDetailOutputDto {
+export interface WorkspaceUsageRecordDetailOutputDto {
   totalTokens: number;
   source: UsageSource;
   apiKeyName?: string;
@@ -76,5 +82,9 @@ export interface UsageRecordDetailOutputDto {
   downRequestHeaders?: string;
   downRequestBody?: string;
   downResponseBody?: string;
+  attempts: WorkspaceUsageRecordAttemptOutputDto[];
+}
+
+export interface UsageRecordDetailOutputDto extends WorkspaceUsageRecordDetailOutputDto {
   attempts: UsageRecordAttemptOutputDto[];
 }

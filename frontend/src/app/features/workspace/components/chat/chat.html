@@ -222,7 +222,19 @@
                         role="alert"
                         class="text-destructive flex flex-wrap items-center gap-2 text-sm"
                       >
-                        {{ t('chat.interrupted') }}
+                        <span data-testid="chat-error" class="min-w-0 whitespace-pre-wrap break-words">{{ message.requestError || t('chat.unavailable') }}</span>
+                        @if (message.requestError) {
+                          <button
+                            hlmBtn
+                            variant="outline"
+                            size="sm"
+                            data-testid="edit-chat"
+                            [disabled]="sending() || loading() || uploading() || !!draft() || files().length > 0"
+                            (click)="editRequest(request)"
+                          >
+                            {{ t('chat.editRequest') }}
+                          </button>
+                        }
                         <button
                           hlmBtn
                           variant="outline"

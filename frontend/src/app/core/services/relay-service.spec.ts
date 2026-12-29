@@ -31,8 +31,10 @@ describe('Workspace HTTP scope', () => {
       http.expectOne({ method: 'PATCH', url: `${prefix}/api-keys/one/disable` }).flush(null);
       keys.metrics().subscribe();
       http.expectOne(`${prefix}/api-keys/metrics`).flush({});
-      records.list({}).subscribe();
-      http.expectOne(`${prefix}/usage-records`).flush({ items: [], totalCount: 0 });
+      records.list({ authMethod: 'apiKey' }).subscribe();
+      const usage = http.expectOne((req) => req.url === prefix + '/usage-records');
+      expect(usage.request.params.get('authMethod')).toBe(mine ? null : 'apiKey');
+      usage.flush({ items: [], totalCount: 0 });
       records.detail('two').subscribe();
       http.expectOne(`${prefix}/usage-records/two/detail`).flush({});
       http.verify();

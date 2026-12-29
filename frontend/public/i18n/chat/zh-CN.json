@@ -26,6 +26,7 @@
   "attach": "添加图片",
   "removeImage": "移除图片",
   "invalidImage": "请添加 PNG、JPEG、WebP 或 GIF 图片。",
-  "interrupted": "消息未完成。重新发送会再次请求模型。",
-  "again": "重新发送"
+  "again": "重新发送",
+  "unavailable": "服务暂时不可用，请稍后重试",
+  "editRequest": "修改消息"
 }

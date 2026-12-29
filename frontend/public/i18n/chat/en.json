@@ -26,6 +26,7 @@
   "attach": "Attach images",
   "removeImage": "Remove image",
   "invalidImage": "Choose a PNG, JPEG, WebP or GIF image.",
-  "interrupted": "Reply interrupted. Sending again makes a new model request.",
-  "again": "Send again"
+  "again": "Send again",
+  "unavailable": "Service temporarily unavailable. Please try again later.",
+  "editRequest": "Edit message"
 }

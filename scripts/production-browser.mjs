@@ -57,6 +57,7 @@ const gateway = secureServer(
     req.pipe(toApi);
   },
 );
+const invalidMessage = 'Please revise **input** now';
 const upstream = createServer(async (req, res) => {
   req.resume();
   if (req.method === 'GET') {
@@ -85,10 +86,14 @@ const upstream = createServer(async (req, res) => {
     }
     return res.end();
   }
+  if (mode === 'invalid') {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ error: { type: 'invalid_request_error', message: invalidMessage } }));
+  }
   if (mode === 'error') {
-    res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '120' });
+    res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '3' });
     return res.end(
-      JSON.stringify({ error: { type: 'overloaded_error', message: 'Request failed' } }),
+      JSON.stringify({ error: { type: 'overloaded_error', message: 'Unavailable at ' + vendor } }),
     );
   }
   res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -393,6 +398,25 @@ async function authorizationCode(page, clientId) {
     .request.get('/connect/userinfo', { headers: { Authorization: 'Bearer ' + access } });
   check(info.ok() && (await info.json()).sub, 'user info');
 }
+const usageFields = new Set([
+  'id', 'creationTime', 'source', 'apiKeyName', 'sessionId',
+  'provider', 'providerGroupName', 'downModelId', 'upModelId', 'downRequestUrl',
+  'downRequestMethod', 'isStreaming', 'downUserAgent', 'downClientIp', 'inputTokens',
+  'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'totalTokens', 'finalCost',
+  'status', 'durationMs', 'attemptCount', 'upStatusCode', 'downStatusCode', 'statusDescription',
+]);
+const detailFields = new Set([
+  'usageRecordId', 'totalTokens', 'source', 'apiKeyName', 'downRequestUrl',
+  'downRequestHeaders', 'downRequestBody', 'downResponseBody', 'attempts',
+]);
+const attemptFields = new Set([
+  'attemptNumber', 'provider', 'upModelId', 'upStatusCode', 'durationMs', 'status',
+  'startTime', 'endTime', 'statusDescription',
+]);
+function verifyFields(value, allowed) {
+  check(Object.keys(value).every((key) => allowed.has(key)), 'unexpected workspace field');
+}
+
 async function runProfile(browser, profile) {
   const id = profile.lang;
   const name = 'Integration-' + id;
@@ -590,36 +614,85 @@ async function runProfile(browser, profile) {
     (await api(page, usagePath.replace('workspace/', ''))).totalCount === 2,
     'admin session filter',
   );
-  step(id + ' retry after upstream error');
+  const account = accounts.openAICompatible;
+  const accountState = async () => (await api(page, 'account-tokens/' + account.id)).status;
+  const visibleToMember = (value) => {
+    const body = JSON.stringify(value);
+    check(!body.includes('127.0.0.1:18087') && !Object.values(accounts).some((a) => body.includes(a.name)), 'upstream data exposed');
+  };
+  const retry = personal.getByTestId('retry-chat');
+  const alert = personal.getByTestId('chat-error');
+  for (const edit of [false, true]) {
+    step(id + (edit ? ' edit after 400' : ' immediate retry after 400'));
+    await send('invalid');
+    await expect(alert).toHaveText(invalidMessage, { timeout: 15000 });
+    await expect(alert.locator('b,strong')).toHaveCount(0);
+    await expect(retry).toBeEnabled();
+    visibleToMember(await last.innerText());
+    check((await accountState()) === 'normal', '400 must leave the account usable');
+    mode = 'ok';
+    if (edit) {
+      await capture(personal, id + '-invalid');
+      await personal.getByTestId('edit-chat').click();
+      await expect(personal.getByTestId('chat-input')).toHaveValue('Hello');
+      await personal.getByTestId('chat-input').fill('Revised');
+      await personal.getByTestId('chat-send').click();
+    } else {
+      await retry.click();
+    }
+    await expect(last).toContainText('First part complete', { timeout: 15000 });
+    await expect(retry).toHaveCount(0);
+    await personal.getByTestId('chat-send').waitFor();
+  }
+  const afterInput = await waitSettled(6);
+  check(afterInput.filter((r) => r.upStatusCode === 400 && r.status === 'failed').length === 2, 'two rejected requests');
+  step(id + ' 503 and automatic recovery');
   await send('error');
-  await last.getByTestId('retry-chat').waitFor();
+  await expect(alert).toHaveText(
+    id === 'en' ? 'Service temporarily unavailable. Please try again later.' : '服务暂时不可用，请稍后重试',
+    { timeout: 20000 },
+  );
+  check((await accountState()) === 'rateLimited', '503 should open the circuit');
+  visibleToMember(await last.innerText());
+  await expect(personal.getByTestId('edit-chat')).toHaveCount(0);
   await capture(personal, id + '-retry');
-  const failed = await waitSettled(3);
-  const outage = failed.find((r) => !afterStop.some((prior) => prior.id === r.id));
-  check(outage?.status === 'failed' && outage.totalTokens === 0, 'failed chat settlement');
-  // A custom upstream responding with 503 opens the circuit. Recover via the public
-  // management endpoint before the user retries the message on this pinned account.
-  step(id + ' upstream recovery');
   mode = 'ok';
-  await api(page, 'account-tokens/' + accounts.openAICompatible.id + '/reset-status', {});
-  step(id + ' resend failed message');
-  await personal.getByTestId('retry-chat').click();
+  await expect.poll(accountState, { timeout: 12000 }).toBe('normal');
+  await retry.click();
   await expect(last).toContainText('First part complete', { timeout: 15000 });
-  await expect(personal.getByTestId('retry-chat')).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
   await capture(personal, id + '-chat');
   step(id + ' retry settlement');
-  const final = await waitSettled(4);
-  check(
-    final.filter((r) => r.status === 'success' && r.totalTokens === 16).length === 2,
-    'retry settlement',
-  );
-  check(
-    final.every((r) => r.userId === mine.userId),
-    'owner filter',
-  );
+  const final = await waitSettled(8);
+  check(final.filter((r) => r.status === 'success' && r.totalTokens === 16 && close(r.finalCost, 0.315)).length === 4, 'retry settlement');
+  check(final.filter((r) => r.status === 'failed' && !r.totalTokens && !r.finalCost).length === 4, 'failed settlement');
+  check((await api(page, usagePath)).totalCount === 0, 'other workspace cannot read member history');
+  step(id + ' workspace response projection');
+  visibleToMember(final);
+  check((await api(personal, usagePath + '&authMethod=oAuth')).totalCount === final.length, 'workspace ignores auth filter');
+  for (const row of final) {
+    verifyFields(row, usageFields);
+    const detail = await api(personal, 'workspace/usage-records/' + row.id + '/detail');
+    verifyFields(detail, detailFields);
+    visibleToMember(detail);
+    check(detail.usageRecordId === row.id && detail.attempts.length === row.attemptCount, 'attempt count');
+    for (const attempt of detail.attempts) verifyFields(attempt, attemptFields);
+  }
+  check((await api(personal, usagePath + '&keyword=' + encodeURIComponent(account.name))).totalCount === 0, 'account search isolation');
   await personal.goto('/workspace/usage?sessionId=' + sessionId);
   await personal.locator('app-usage tbody tr').filter({ hasText: 'relay-demo' }).first().waitFor();
+  await expect(personal.getByTestId('usage-auth')).toHaveCount(0);
+  visibleToMember(await personal.locator('app-usage').textContent());
   await capture(personal, id + '-chat-usage');
+  const outage = final.find((row) => row.upStatusCode === 503);
+  check(outage?.status === 'failed', '503 usage status');
+  await personal.goto('/workspace/usage?sessionId=' + sessionId + '&detail=' + outage.id);
+  const drawer = personal.getByTestId('usage-drawer');
+  await drawer.locator('dl').waitFor();
+  await expect(drawer.getByTestId('upstream-account')).toHaveCount(0);
+  await expect(drawer.getByTestId('upstream-request')).toHaveCount(0);
+  visibleToMember(await drawer.textContent());
+  await capture(personal, id + '-member-detail');
   step(id + ' personal dashboard');
   const stats = await api(personal, 'workspace/' + totalsPath);
   check(stats.previousRequests === 0 && stats.totalRequests === final.length, 'member requests');

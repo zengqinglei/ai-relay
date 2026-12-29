@@ -67,11 +67,17 @@
 ## F4 个人工作区
 
 - 工作区登录后可用，无平台权限要求。GET /api/v1/workspace/usage/query/metrics、trend 和 model-distribution 沿用 F1 时间查询和 DTO，含服务端计算的 totalTokens。最近八条记录来自本人用量列表，按 creationTime desc 排序。GET /api/v1/workspace/api-keys/metrics 只统计本人订阅。
-- /api/v1/workspace/api-keys 和 /api/v1/workspace/usage-records 的相对路径、方法、分页、详情、输入输出与 F2 相同，由服务端从登录态确认所有者，禁止指定用户或越权读取别人的记录。订阅可用分组由 GET /api/v1/provider-groups/visible 提供。
+- /api/v1/workspace/api-keys 和 /api/v1/workspace/usage-records 的相对路径、方法、分页、详情、输入输出遵循 F2，个人用量字段按下方白名单收窄，由服务端从登录态确认所有者，禁止指定用户或越权读取别人的记录。订阅可用分组由 GET /api/v1/provider-groups/visible 提供。
 - /api/v1/chat-sessions 下 GET 集合及单条、POST 创建、PUT /{id} 改名或配置分组和模型、DELETE /{id} 返回 204。GET /model-options 接受可选 providerGroupId。GET /{id}/messages 接受 cursorMessageId、limit，返回按时间正序的分页消息。POST /{id}/messages 发送 content，返回 F3 格式的 SSE。字段见 [聊天 DTO](../frontend/src/app/features/workspace/dtos/chat-session.dto.ts)。接口以当前用户隔离会话，跨用户按未找到处理。
 
 - 聊天消息必须有文本，允许同时发送 attachments 数组，每项包含 mimeType 和纯 Base64 data。图片支持 PNG、JPEG、WebP 和 GIF。接收 SSE 的 inlineData 时渲染内联图片或同源路径。停止生成或切换会话时取消当前请求，异常与无结束标记的断线均保留已有内容，用户确认重新发送才发第二次请求。
 - 授权地址沿用 1.x 的 30 分钟一次性会话。重新授权失败后重新取地址，不能复用原会话。浏览器展示状态不替代服务端过期和归属校验。
+
+### 工作区用量与聊天错误
+
+- 工作区列表按 WorkspaceUsageRecordOutputDto 投影，只查本人。保留 id、creationTime、source、apiKeyName、sessionId、provider、providerGroupName、downModelId、upModelId、downRequestUrl、downRequestMethod、isStreaming、downUserAgent、downClientIp、inputTokens、outputTokens、cacheReadTokens、cacheCreationTokens、totalTokens、finalCost、status、durationMs、attemptCount、upStatusCode、downStatusCode、已脱敏的 statusDescription，不返回 userId、username 和 email。关键字不匹配账号名，不传 authMethod。
+- GET /api/v1/workspace/usage-records/{id}/detail 按 WorkspaceUsageRecordDetailOutputDto 返回 usageRecordId、totalTokens、source、apiKeyName、downRequestUrl、downRequestHeaders、downRequestBody、downResponseBody 和 attempts。保留本人的下游请求与响应，代理内部错误脱敏。尝试仅返回 attemptNumber、provider、upModelId、upStatusCode、durationMs、status、startTime、endTime 和脱敏的 statusDescription。管理范围沿用 F2，可查账号、认证方式、上游地址及经过脱敏的请求和响应。
+- 工作区 SSE 的 Error 事件支持可选 code。只有 Relay:InvalidRequest 的 content 按纯文本展示，允许编辑消息或直接重发。Relay:Unavailable、未知或缺失 code 使用本地化的服务暂不可用提示，保留重发入口。模型测试独立展示管理员可见的错误正文。联调分别验证 400 后同一账号仍可用，以及 503 在 Retry-After 到期后自动恢复。
 
 ## F5 公开页面与身份管理
 

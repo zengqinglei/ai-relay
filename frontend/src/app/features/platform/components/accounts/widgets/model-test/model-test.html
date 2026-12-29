@@ -25,7 +25,7 @@
             ></textarea>
           </hlm-field>
           @if (failed()) {
-            <p role="alert" class="text-destructive text-sm">{{ t('accounts.testFailed') }}</p>
+            <p data-testid="test-diagnostic" role="alert" class="text-destructive text-sm break-words">{{ failureDetail() || t('accounts.testFailed') }}</p>
           }
           @if (system()) {
             <p class="text-muted-foreground text-xs whitespace-pre-wrap">{{ system() }}</p>
