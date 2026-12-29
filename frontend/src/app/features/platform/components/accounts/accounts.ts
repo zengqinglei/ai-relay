@@ -133,7 +133,11 @@ export class Accounts {
     initialValue: this.route.snapshot.queryParamMap,
   });
   protected readonly pagination = computed(() => paginationFromQuery(this.params()));
-  private readonly unknownGroup=translateSignal('accounts.unavailableGroup',{},{scope:'accounts'});
+  private readonly unknownGroup = translateSignal(
+    'accounts.unavailableGroup',
+    {},
+    { scope: 'accounts' },
+  );
   protected readonly groups = toSignal(
     inject(ProviderGroupService)
       .accountGroups()
@@ -144,7 +148,9 @@ export class Accounts {
     { initialValue: [] },
   );
   protected groupNames(ids: string[]) {
-    return ids.map((id) => this.groups().find((g) => g.value === id)?.label ?? this.unknownGroup()).join(', ');
+    return ids
+      .map((id) => this.groups().find((g) => g.value === id)?.label ?? this.unknownGroup())
+      .join(', ');
   }
   protected readonly filtered = computed(() =>
     ['keyword', 'providerGroupIds', 'provider', 'authMethod', 'isActive'].some((k) =>

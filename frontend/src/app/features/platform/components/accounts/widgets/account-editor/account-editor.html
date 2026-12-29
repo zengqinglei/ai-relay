@@ -312,11 +312,30 @@
                   [formField]="pair.to"
               /></hlm-field>
               <div class="flex flex-wrap items-center gap-1">
-               <button hlmBtn type="button" size="sm" variant="ghost" [disabled]="$first" (click)="moveMapping(i,-1)">{{t('accounts.up')}}</button>
-               <button hlmBtn type="button" size="sm" variant="ghost" [disabled]="$last" (click)="moveMapping(i,1)">{{t('accounts.down')}}</button>
-               <button hlmBtn type="button" size="sm" variant="outline" (click)="removeMapping(i)">
-                {{ t('accounts.removeMapping') }}
-              </button></div>
+                <button
+                  hlmBtn
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  [disabled]="$first"
+                  (click)="moveMapping(i, -1)"
+                >
+                  {{ t('accounts.up') }}
+                </button>
+                <button
+                  hlmBtn
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  [disabled]="$last"
+                  (click)="moveMapping(i, 1)"
+                >
+                  {{ t('accounts.down') }}
+                </button>
+                <button hlmBtn type="button" size="sm" variant="outline" (click)="removeMapping(i)">
+                  {{ t('accounts.removeMapping') }}
+                </button>
+              </div>
             </div>
           }
           @if (fields().dirty() && fields.mapping().errors().length) {

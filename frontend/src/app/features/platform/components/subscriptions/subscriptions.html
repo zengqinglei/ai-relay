@@ -99,7 +99,9 @@
           @case ('name') {
             <div class="flex min-w-0 flex-col">
               <span class="truncate font-medium">{{ row.name }}</span>
-              @if(row.description){<span class="text-muted-foreground truncate text-xs">{{row.description}}</span>}
+              @if (row.description) {
+                <span class="text-muted-foreground truncate text-xs">{{ row.description }}</span>
+              }
             </div>
           }
           @case ('status') {
@@ -288,7 +290,7 @@
                 @if (reveal()) {
                   <code class="break-all">{{ key }}</code>
                 }
-              } @else if(preview()) {
+              } @else if (preview()) {
                 <p class="text-muted-foreground text-sm">{{ preview()?.demo }}</p>
               }
             </div>

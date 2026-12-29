@@ -156,7 +156,7 @@ try {
       await page.goto(base.href + '#/platform/accounts');
       await page.locator('app-accounts tbody tr').filter({ hasText: 'Atlas' }).first().waitFor();
       await expect(page.locator('app-accounts tbody')).not.toContainText(/group-\d+/);
-      if(width>=1280)await expect(page.locator('app-accounts tbody')).toContainText('Research');
+      if (width >= 1280) await expect(page.locator('app-accounts tbody')).toContainText('Research');
       await shot('accounts');
       const accountAction = async (action) => {
         if (width < 640) await page.getByTestId('account-more').first().click();
@@ -237,28 +237,28 @@ try {
           .first()
           .waitFor();
         await shot(section);
-        if(section==='groups'&&width>=1280){
+        if (section === 'groups' && width >= 1280) {
           await page.getByTestId('protocol-count').first().click();
           await expect(page.getByTestId('readonly-list').locator('li')).toHaveCount(4);
           await shot('group-protocols');
           await page.keyboard.press('Escape');
-          await page.getByTestId('readonly-list-panel').waitFor({state:'hidden'});
+          await page.getByTestId('readonly-list-panel').waitFor({ state: 'hidden' });
         }
-        if(section==='usage'&&width>=1280){
-          const amount=page.getByTestId('usage-charge').first();
+        if (section === 'usage' && width >= 1280) {
+          const amount = page.getByTestId('usage-charge').first();
           await expect(amount).toHaveText(/\.\d{6}$/);
-          await expect(amount).toHaveCSS('text-align',/right|end/);
+          await expect(amount).toHaveCSS('text-align', /right|end/);
         }
         if (section !== 'usage') {
           await open('edit');
           await page.locator('#editor-name').waitFor();
-          if(section==='subscriptions'){
-            const date=page.locator('app-date-time-field hlm-date-picker-trigger');
-            const clock=page.locator('app-date-time-field input');
-            if(lang==='zh-CN'){
+          if (section === 'subscriptions') {
+            const date = page.locator('app-date-time-field hlm-date-picker-trigger');
+            const clock = page.locator('app-date-time-field input');
+            if (lang === 'zh-CN') {
               await expect(date).toHaveText(/\d{4}-\d{2}-\d{2}/);
               await expect(clock).toHaveValue(/^\d\d:\d\d$/);
-            }else{
+            } else {
               await expect(date).toHaveText(/[a-z]{3}/i);
               await expect(clock).toHaveValue(/[AP]M/i);
             }
