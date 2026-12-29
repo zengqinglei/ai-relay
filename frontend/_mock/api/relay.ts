@@ -259,7 +259,8 @@ const routes = {
           (k) =>
             keyword(req, k.name, k.description) &&
             matches(req, 'isActive', k.isActive) &&
-            ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') || k.userId === getCurrentUser()?.id),
+            ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') ||
+              k.userId === getCurrentUser()?.id),
         )
         .map(keyView),
       req,
@@ -293,7 +294,8 @@ const routes = {
               r.providerGroupName) &&
           (!query(req, 'startTime') || r.creationTime >= query(req, 'startTime')) &&
           (!query(req, 'endTime') || r.creationTime < query(req, 'endTime')) &&
-          ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') || r.userId === getCurrentUser()?.id),
+          ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') ||
+            r.userId === getCurrentUser()?.id),
       ),
       req,
     ),

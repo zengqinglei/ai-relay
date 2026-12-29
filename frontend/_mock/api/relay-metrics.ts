@@ -36,6 +36,7 @@ function report({ queryParams, url }: MockRequest) {
     totalInputTokens,
     totalOutputTokens,
     totalCost,
+    previousRequests: empty ? 0 : Math.round(totalRequests / 1.143),
     requestsTrend: empty ? 0 : 14.3,
     currentRps: empty ? 0 : 2.74,
     successRequests: totalRequests - failedRequests,

@@ -79,7 +79,7 @@
             </div>
             <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
               <span class="text-foreground"
-                >{{ stats.usage.requestsTrend / 100 | appNumber: 'change' : locale() }}
+                >{{stats.usage.previousRequests===0?'-':(stats.usage.requestsTrend / 100 | appNumber: 'change' : locale())}}
                 {{ t('platform.relay.previous') }}</span
               ><span
                 >{{ stats.usage.currentRps | appNumber: 'decimal' : locale() }}
@@ -158,7 +158,7 @@
             <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
-                  accounts.averageSuccessRate / 100 | appNumber: 'percent' : locale()
+                  accounts.totalRequests24h ? (accounts.successfulRequests24h / accounts.totalRequests24h | appNumber: 'percent' : locale()) : '-'
                 }}</span>
               </div>
               <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
@@ -178,10 +178,7 @@
               <span class="text-muted-foreground text-xs"
                 >{{ t('platform.relay.success') }}
                 {{
-                  (stats.usage.totalRequests
-                    ? stats.usage.successRequests / stats.usage.totalRequests
-                    : 0
-                  ) | appNumber: 'percent' : locale()
+                  stats.usage.totalRequests ? (stats.usage.successRequests / stats.usage.totalRequests | appNumber: 'percent' : locale()) : '-'
                 }}</span
               >
             </div></app-stat-panel

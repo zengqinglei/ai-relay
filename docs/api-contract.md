@@ -15,7 +15,7 @@
 | /api/v1/account-tokens/metrics | 无 | AccountTokenMetricsOutputDto |
 | /api/v1/api-keys/metrics | 无 | SubscriptionMetricsOutputDto |
 
-趋势 `time` 为桶开始时刻。金额单位沿用 1.x 人民币，`percentage`、`averageSuccessRate` 和 `requestsTrend` 按百分数传输。用量明细及聚合的 `totalTokens` 由后端按厂商统一计算。OpenAI 与 Google 原始输入已含缓存读取，Claude 原始输入不含，前端不将缓存与输入重复相加。
+两种范围的指标均返回上期请求总数 previousRequests。上期为零时较上期显示短横线，缺失字段时沿用 requestsTrend。没有请求时成功率显示短横线。账号健康度按 successfulRequests24h 和 totalRequests24h 计算，避免将全时段平均值误标为最近一天。趋势 `time` 为桶开始时刻。金额单位沿用 1.x 人民币，`percentage`、`averageSuccessRate` 和 `requestsTrend` 按百分数传输。用量明细及聚合的 `totalTokens` 由后端按厂商统一计算。OpenAI 与 Google 原始输入已含缓存读取，Claude 原始输入不含，前端不将缓存与输入重复相加。
 
 ## F1 上游账号
 

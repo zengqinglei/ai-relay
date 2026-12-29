@@ -133,7 +133,7 @@ export const ACCOUNT_API = {
     const userId = getCurrentUser()?.id;
     if (
       !userId ||
-      (accountId && !accounts.some((item) => item.id === accountId && item.provider === provider))
+      (accountId && !accounts.some((item) => item.id === accountId && item.provider === provider && item.authMethod==='OAuth'))
     )
       invalidSession();
     const sessionId = crypto.randomUUID();

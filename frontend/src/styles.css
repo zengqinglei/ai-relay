@@ -509,14 +509,25 @@ th[data-column-type] {
   width: var(--column-flex-width, var(--column-size, auto));
 }
 
+/* 英文数字列标题与含秒、时制标识的日期需要额外宽度，由 TableFit 读取实际下限决定折叠。 */
+:is(app-relay-table, app-role-table):lang(en) th[data-column-type='count'] {
+  width: max(8.25rem, var(--column-size));
+}
+app-usage:lang(en) th[data-column-type='datetime'] {
+  width: max(14rem, var(--column-size));
+}
+:is(app-relay-table,app-open-application-table):lang(en) th[data-column-type='actions'] {
+  --action-heading: 5rem;
+}
+
 /* 操作列：内边距 + 左分隔线 + 每槽一个 icon-sm 按钮（粗指针 44px），按钮间距 2px；<sm 全部收进菜单，只剩一槽。 */
 th[data-column-type='actions'] {
   --action-slot: calc(var(--spacing) * 8);
 
-  width: calc(
+  width: max(var(--action-heading, 0px),calc(
     var(--spacing) * 4 + 1px + var(--action-slots, var(--column-slots, 1)) *
       (var(--action-slot) + 2px) - 2px
-  );
+  ));
 }
 
 @media (pointer: coarse) {

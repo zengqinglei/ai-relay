@@ -41,7 +41,7 @@ const upstream=createServer(async(req,res)=>{
   if (scenario) {
     const expected=scenario.upstream[0];
     if(req.url.split('?')[0]!==expected.target.split('?')[0]){
-      res.writeHead(404);res.end();return;
+      console.error('Unexpected upstream route for',scenario.id);res.writeHead(404);res.end();return;
     }
     res.writeHead(200,expected.reply.headers);
     if(expected.reply.body)return res.end(JSON.stringify(expected.reply.body));
@@ -73,6 +73,17 @@ const api = async(page, path, data, expected=[200,201,204])=>{
   }
   return reply.json;
 };
+// Exercise independent checks even when a prior check failed. Never emit exception messages or request data.
+async function verify(action) {
+  try { await action(); }
+  catch(error) {
+    console.error('Failure in',phase,error.name);
+    process.exitCode=1;
+  } finally {
+    current=null;
+    mode='ok';
+  }
+}
 const shots='test-reports/browser';
 async function capture(page,name){
   await page.evaluate(()=>document.fonts.ready.then(()=>true));
@@ -147,8 +158,9 @@ async function checkBilling(page,subscription,expected,before) {
     return key.usageTotal;
   },{timeout:30000}).toBe(expected.count);
   const key=await api(page,'api-keys/'+subscription.id);
-  check(key.tokensTotal===expected.tokens&&close(key.costTotal,expected.cost),'key counters');
+  console.log('Subscription counters',key.usageTotal,key.tokensTotal,key.costTotal);
   const report=await api(page,'usage-records?offset=0&limit=100');
+  check(key.tokensTotal===expected.tokens&&close(key.costTotal,expected.cost),'key counters');
   const rows=report.items.filter(row=>row.apiKeyName===subscription.name);
   check(rows.length===expected.count,'usage list');
   for(const record of expected.records){
@@ -171,23 +183,25 @@ async function authorizationCode(page,clientId){
   const client=await api(page,'open-applications',{
     clientId,displayName:clientId,applicationType:'web',clientType:'public',
     redirectUris:[callback],postLogoutRedirectUris:[],requirements:['ft:pkce'],sessionBound:true,
-    permissions:['ept:authorization','ept:token','gt:authorization_code','rst:code','scp:openid','scp:profile']
+    permissions:['ept:authorization','ept:token','gt:authorization_code','rst:code','scp:openid','scp:profile','scp:airelay-api']
   });
   const verifier=random(), state=random();
   const auth=new URLSearchParams({
-    client_id:client.clientId,redirect_uri:callback,response_type:'code',scope:'openid profile',
+    client_id:client.clientId,redirect_uri:callback,response_type:'code',scope:'openid profile airelay-api',
     code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state,
   });
   await page.route(callback+'*',route=>route.fulfill({body:'OK',contentType:'text/html'}));
   await page.goto('/connect/authorize?'+auth);
   const redirect=new URL(page.url());
   check(redirect.pathname==='/client/callback'&&redirect.searchParams.get('state')===state,'callback');
+  step('Exchange authorization code');
   const res=await page.context().request.post('/connect/token',{form:{
     grant_type:'authorization_code',client_id:client.clientId,code:redirect.searchParams.get('code'),redirect_uri:callback,code_verifier:verifier,
   }});
   check(res.ok(),'authorization code');
   const {access_token:access,id_token:identity}=await res.json();
   check(access&&identity,'tokens');
+  step('Userinfo');
   const info=await page.context().request.get('/connect/userinfo',{headers:{Authorization:'Bearer '+access}});
   check(info.ok()&&(await info.json()).sub,'user info');
 }
@@ -208,9 +222,14 @@ async function runProfile(browser,profile){
     accounts[provider]=await api(page,'account-tokens',{
       name:name+'-'+provider,provider,authMethod:'ApiKey',baseUrl:vendor,
       credential:random(),modelWhites:['relay-demo'],providerGroupIds:[group.id],
-      priority:1,weight:1,maxConcurrency:8,rateLimitScope:'Account',isCheckStreamHealth:false,
+      // OpenAI also supports chat via protocol conversion. Prefer the native chat fixture.
+      priority:provider==='OpenAI'?2:1,weight:1,maxConcurrency:8,rateLimitScope:'Account',isCheckStreamHealth:false,
     });
   }
+  step(id+' provider filter');
+  const filterGroup=await api(page,'provider-groups',{name:'Empty-'+id});
+  const filtered=await api(page,'provider-groups?provider=Gemini&limit=100');
+  check(filtered.items.some(g=>g.id===group.id)&&!filtered.items.some(g=>g.id===filterGroup.id),'group provider filter');
   step(id+' account list');
   await page.goto('/platform/accounts');
   await page.locator('app-accounts tbody tr').filter({hasText:name}).first().waitFor();
@@ -222,12 +241,15 @@ async function runProfile(browser,profile){
     await page.keyboard.press('Escape');
   });
   check(subscription.secret&&subscription.bindings.some(b=>b.providerGroupId===group.id),'subscription');
+  await verify(async()=>{
   const before=await api(page,totalsPath);
   const expected=await exerciseProtocols(page,subscription);
   await checkBilling(page,subscription,expected,before);
+  step(id+' usage table');
   await page.goto('/platform/usage');
   await page.locator('app-usage tbody tr').filter({hasText:'relay-demo'}).first().waitFor();
   await capture(page,id+'-usage');
+  step(id+' dashboard display');
   await page.goto('/platform');
   await page.getByTestId('relay-summary').waitFor();
   await expect(page.getByText('relay-demo',{exact:true}).first()).toBeVisible();
@@ -236,11 +258,13 @@ async function runProfile(browser,profile){
   for (const account of Object.values(accounts)) {
     const row=await api(page,'account-tokens/'+account.id);
     const records=(await api(page,'usage-records?limit=100')).items.filter(r=>r.accountTokenName===account.name&&r.apiKeyName===name);
-    check(row.usageTotal===records.length&&row.tokensTotal===records.reduce((sum,r)=>sum+r.totalTokens,0)&&close(row.costTotal,records.reduce((sum,r)=>sum+r.finalCost,0)),'account counters');
+    check(records.length===2&&row.usageTotal===records.length&&row.tokensTotal===records.reduce((sum,r)=>sum+r.totalTokens,0)&&close(row.costTotal,records.reduce((sum,r)=>sum+r.finalCost,0)),'account counters');
   }
+  });
   step(id+' member provisioning');
   await api(page,'users',{username:member,email:member+'@example.test',displayName:'Demo member',password,isActive:true,isEmailVerified:true,roleIds:[]});
-  await authorizationCode(page,'browser-'+member);
+  await verify(()=>authorizationCode(page,'browser-'+member));
+  await page.goto('/platform');
   step(id+' member isolation');
   const personal=await open(browser,profile,member,password);
   const mine=await api(personal,'workspace/api-keys',{name:'Personal-'+id,bindings:[{providerGroupId:group.id,priority:1}]});
@@ -249,9 +273,11 @@ async function runProfile(browser,profile){
   await api(personal,'workspace/api-keys/'+subscription.id,undefined,[403,404]);
   await api(personal,'account-tokens',undefined,[403]);
   check((await api(personal,'workspace/usage-records?limit=50')).totalCount===0,'usage isolation');
+  step(id+' platform route denied');
   await personal.goto('/platform/accounts');
   await personal.locator('app-forbidden').waitFor();
   await capture(personal,id+'-denied');
+  step(id+' member subscriptions');
   await personal.goto('/workspace/subscriptions');
   await expect(personal.getByText('Personal-'+id,{exact:true}).first()).toBeVisible();
   await capture(personal,id+'-member');
@@ -264,13 +290,35 @@ async function runProfile(browser,profile){
     await personal.getByTestId('chat-send').click();
   };
   const last=personal.getByTestId('chat-reply').last();
+  const sessionId=session.id.replaceAll('-','');
+  const usagePath='workspace/usage-records?source=WorkspaceChat&sessionId='+sessionId;
+  const waitSettled=async count=>{
+    await expect.poll(async()=>{
+      const rows=(await api(personal,usagePath)).items;
+      return rows.filter(r=>r.status!=='InProgress').length;
+    },{timeout:30000}).toBe(count);
+    return (await api(personal,usagePath)).items;
+  };
   await send('ok');
   await expect(last).toContainText('First part complete',{timeout:15000});
+  await personal.getByTestId('chat-send').waitFor();
+  step(id+' first chat settlement');
+  const first=await waitSettled(1);
+  check(first[0].status==='Success'&&first[0].totalTokens===16,'chat settlement');
   step(id+' stop stream');
   await send('hold');
   await expect(last).toContainText('First part');
   await personal.getByTestId('chat-stop').click();
   await expect(personal.getByTestId('chat-send')).toBeVisible();
+  step(id+' stopped stream settlement');
+  const afterStop=await waitSettled(2);
+  const stopped=afterStop.find(r=>r.id!==first[0].id);
+  check(stopped?.sessionId===sessionId&&stopped.source==='WorkspaceChat'&&['Failed','Success'].includes(stopped.status),'stopped request not finalized');
+  check(stopped.totalTokens===0&&Number(stopped.finalCost??0)===0,'stop before usage must not charge');
+  console.log('Settled stopped stream',stopped.status,stopped.totalTokens);
+  check((await api(personal,usagePath.slice(0,-1))).totalCount===0,'session exact match');
+  check((await api(page,usagePath)).totalCount===0,'cross-owner session');
+  check((await api(page,usagePath.replace('workspace/',''))).totalCount===2,'admin session filter');
   step(id+' retry after upstream error');
   await send('error');
   await last.getByTestId('retry-chat').waitFor();
@@ -280,6 +328,13 @@ async function runProfile(browser,profile){
   await expect(last).toContainText('First part complete',{timeout:15000});
   await expect(personal.getByTestId('retry-chat')).toHaveCount(0);
   await capture(personal,id+'-chat');
+  step(id+' retry settlement');
+  const final=await waitSettled(4);
+  check(final.filter(r=>r.status==='Success'&&r.totalTokens===16).length===2,'retry settlement');
+  check(final.every(r=>r.userId===mine.userId),'owner filter');
+  await personal.goto('/workspace/usage?sessionId='+sessionId);
+  await personal.locator('app-usage tbody tr').filter({hasText:'relay-demo'}).first().waitFor();
+  await capture(personal,id+'-chat-usage');
   await personal.context().close();
   await page.context().close();
 }
@@ -289,7 +344,7 @@ const browser=await chromium.launch();
 try {
   mkdirSync(shots,{recursive:true});
   for(const profile of [{lang:'zh-CN',width:1440},{lang:'en',width:390}])await runProfile(browser,profile);
-  console.log('Production checks passed');
+  if(!process.exitCode)console.log('Production checks passed');
 } catch(error) {
   console.error('Failure in',phase,error.name);
   process.exitCode=1;
