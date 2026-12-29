@@ -2,6 +2,12 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      update_latest:
+        description: Also move the latest image tag to this release
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -32,6 +38,10 @@ jobs:
             exit 1
           fi
           tag="v$version"
+          if [[ ! -s "docs/releases/$tag.md" ]]; then
+            echo "::error::Add release notes in docs/releases/$tag.md."
+            exit 1
+          fi
           if git show-ref --tags --verify --quiet "refs/tags/$tag"; then
             echo "::error::Release tag already exists."
             exit 1
@@ -58,6 +68,9 @@ jobs:
       TAG: ${{ needs.version.outputs.tag }}
       IMAGE: ${{ needs.version.outputs.image }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           name: verified-image
@@ -80,6 +93,10 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           docker tag relay-smoke:local "$IMAGE:$TAG"
           docker push "$IMAGE:$TAG"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file "docs/releases/$TAG.md"
+      - name: Update latest image tag
+        if: inputs.update_latest
+        run: |
+          set -euo pipefail
           docker tag relay-smoke:local "$IMAGE:latest"
           docker push "$IMAGE:latest"

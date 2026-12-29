@@ -30,6 +30,15 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 // 启动失败照常非零退出：宿主构建前的异常由运行时输出到标准错误，构建后由宿主日志记录
 var builder = WebApplication.CreateBuilder(args);
 
+// 原版 Compose 使用 Jwt:Issuer 占位值，直接换镜像时应先提示操作步骤，避免启动初始化。
+if (builder.Environment.IsProduction() && !string.IsNullOrWhiteSpace(builder.Configuration["Jwt:Issuer"]) &&
+    string.IsNullOrWhiteSpace(builder.Configuration["OAuth:Issuer"]))
+{
+    throw new InvalidOperationException(
+        "Detected 1.x configuration. Restore the previous image and follow the --upgrade-v1 runbook before starting 2.0: " +
+        "https://github.com/zengqinglei/ai-relay/blob/main/docs/operations/runbooks/relay-v2.md");
+}
+
 // 生产以外都校验作用域与构建期依赖：开发、集成测试宿主（Testing）、预发在启动时就暴露注册错误，
 // 只有生产为启动耗时省掉这一步
 var validateServiceProvider = !builder.Environment.IsProduction();
@@ -100,6 +109,7 @@ if (!app.Environment.IsDevelopment() && string.IsNullOrEmpty(app.Configuration.G
         cacheBackedState);
 }
 
+app.UseMiddleware<ForwardedHeaderDiagnosticsMiddleware>();
 app.UseForwardedHeaders();
 // 在所有读取当前区域性的中间件之前解析请求区域性。
 app.UseJsonRequestLocalization();

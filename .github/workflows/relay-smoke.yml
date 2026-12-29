@@ -33,6 +33,14 @@ jobs:
             APP_REVISION=${{ github.sha }}
           cache-from: type=gha,scope=relay-smoke
           cache-to: type=gha,mode=max,scope=relay-smoke
+      - name: Read official 1.13.2 compose for the image replacement check
+        uses: actions/checkout@v7
+        with:
+          ref: v1.13.2
+          sparse-checkout: deploy/docker-compose.yml
+          sparse-checkout-cone-mode: false
+          path: .legacy
+          persist-credentials: false
       - name: Fresh deployment and proxy
         id: fresh
         run: python3 scripts/relay-smoke.py fresh
@@ -42,6 +50,12 @@ jobs:
       - name: Upgrade, rollback and restore 1.13.2
         if: ${{ !cancelled() && steps.fresh.outcome != 'skipped' }}
         run: python3 scripts/relay-smoke.py v1.13.2
+      - name: TLS proxy on the host via the published loopback port
+        if: ${{ !cancelled() && steps.fresh.outcome != 'skipped' }}
+        run: python3 scripts/relay-smoke.py tls-host
+      - name: TLS proxy on the Compose network via a fixed peer address
+        if: ${{ !cancelled() && steps.fresh.outcome != 'skipped' }}
+        run: python3 scripts/relay-smoke.py tls-network
       - name: Preserve the verified image for release
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
         run: docker save relay-smoke:local | gzip -1 > "$RUNNER_TEMP/relay.tar.gz"
