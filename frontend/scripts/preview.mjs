@@ -119,6 +119,23 @@ try {
         .first()
         .waitFor();
       await shot('users');
+      await page.goto(base.href + '#/platform/accounts');
+      await page.locator('app-accounts tbody tr').filter({hasText:'Atlas'}).first().waitFor();
+      await shot('accounts');
+      const accountAction=async action=>{
+        if(width<640) await page.getByTestId('account-more').first().click();
+        await page.getByTestId('account-'+action).first().click();
+      };
+      await accountAction('edit');
+      const input=page.locator('#editor-name');
+      await expect(input).toHaveValue(/Atlas/);
+      await shot('account-edit');
+      await input.fill('Atlas review');
+      await page.getByTestId('account-save').click();
+      await page.getByText('Atlas review',{exact:true}).waitFor();
+      await accountAction('details');
+      await page.locator('[hlmSheetTitle]').waitFor();
+      await shot('account-details');
     } catch (error) {
       await page.screenshot({ path: 'screenshots/' + name + '-failure.png' });
       console.error(name, new URL(page.url()).hash.split('?')[0], issues);
