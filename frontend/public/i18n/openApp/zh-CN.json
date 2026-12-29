@@ -60,7 +60,9 @@
     "permissions": "权限",
     "requirements": "安全要求",
     "homeUrl": "首页地址",
-    "showInSwitcher": "显示在系统切换中"
+    "showInSwitcher": "显示在系统切换中",
+    "consentType": "同意方式",
+    "keepConsent": "保留原有设置"
   },
   "template": {
     "web": "Web PKCE 客户端",
@@ -297,5 +299,11 @@
     "serviceClient": "修改机器客户端会改变服务之间的调用权限。",
     "serviceApi": "修改服务 API 会影响哪些客户端能调用它。",
     "serviceAccess": "导入服务访问清单会批量改变服务之间的调用权限。"
+  },
+  "consent": {
+    "explicit": "显式同意",
+    "external": "外部同意",
+    "implicit": "隐式同意",
+    "systematic": "每次询问"
   }
 }

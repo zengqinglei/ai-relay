@@ -1,54 +1,49 @@
 {
   "nav": {
-    "label": "Sections",
+    "label": "Page sections",
     "features": "Features",
-    "stack": "Tech stack"
+    "stack": "Providers",
+    "docs": "Documentation"
   },
   "hero": {
-    "badgeTag": "New",
-    "badge": "Full-stack starter with admin console and workspace",
-    "titleLead": "Your team, permissions and data",
-    "titleAccent": "in one console",
-    "subtitle": "Sign-in, roles and permissions, auditing and notifications come wired end to end. Built on Angular and .NET 10 — trim what you do not need and ship from day one.",
-    "getStarted": "Get started",
+    "badgeTag": "Preview",
+    "badge": "AI Relay 2.0 in development",
+    "titleLead": "One gateway for your models",
+    "titleAccent": "A record of every request",
+    "subtitle": "Use OpenAI, Claude and Gemini in one workspace. Share access with your team and track requests, cache hits and costs.",
     "signIn": "Sign in",
-    "note": "Open source · Self-hosted · Front end and back end included",
-    "screenshotAlt": "Admin console dashboard"
+    "getStarted": "Register",
+    "note": "Available in English and Chinese, in light and dark themes"
   },
   "stack": {
-    "title": "Built on proven open-source technology"
+    "title": "Supported providers"
   },
   "features": {
     "eyebrow": "Features",
-    "title": "The back office essentials are already wired",
-    "subtitle": "You write the business logic. Sign-in, permissions and auditing come with a complete front end, back end and tests.",
-    "authTitle": "Sign-in & two-factor",
-    "authDesc": "Password and authenticator-app sign-in with lockout, recovery codes and re-authentication sharing one policy.",
-    "rbacTitle": "Roles & permissions",
-    "rbacDesc": "Permissions grouped by module; menus and buttons follow what each role is allowed to do.",
-    "tenantsTitle": "Multi-tenancy",
-    "tenantsDesc": "Tenants resolved by domain or chosen at sign-in, with data isolated per tenant.",
-    "auditTitle": "Operation records",
-    "auditDesc": "Who did what and when — every write is recorded, filterable and exportable.",
-    "notificationsTitle": "Real-time notifications",
-    "notificationsDesc": "Notifications pushed over SignalR, scaled across instances, with history after reconnecting.",
-    "openAppsTitle": "Open applications",
-    "openAppsDesc": "Issue client credentials to other systems through a standard OpenID Connect server.",
-    "i18nTitle": "Languages & themes",
-    "i18nDesc": "English and Chinese switch at runtime; light and dark themes follow the system without flicker.",
-    "themeTitle": "Light & dark themes",
-    "themeDesc": "Semantic color tokens with light and dark modes; rebrand by changing a few variables.",
-    "otpLabel": "Enter the verification code"
+    "title": "From setup to usage reports",
+    "subtitle": "Administrators configure accounts and groups. Members use their own subscriptions in the workspace.",
+    "routeTitle": "Keep your clients",
+    "routeDesc": "Use Chat Completions, Responses, Messages or Gemini with your gateway address and subscription.",
+    "groupTitle": "Allocate team resources",
+    "groupDesc": "Group accounts by project. Set access rules, priorities, concurrency limits and model mappings.",
+    "usageTitle": "Review individual requests",
+    "usageDesc": "Inspect retries, input, output and cached tokens. Compare spending across models and time periods.",
+    "chatTitle": "Chat with multiple models",
+    "chatDesc": "Choose a group and model, stream a reply and return to previous conversations in your workspace.",
+    "identityTitle": "Control access",
+    "identityDesc": "Grant read, create and update permissions separately. Use audit records to review changes.",
+    "subscriptionTitle": "Manage project subscriptions",
+    "subscriptionDesc": "Set up subscriptions for each project, order the groups they use and set optional expiry dates."
   },
   "stats": {
-    "capabilities": "Built-in capabilities",
-    "languages": "Interface languages, switched at runtime"
+    "capabilities": "Core features",
+    "languages": "Interface languages"
   },
   "cta": {
-    "title": "Start building your product",
-    "subtitle": "Sign in to explore the admin console and the workspace."
+    "title": "Open AI Relay",
+    "subtitle": "Manage your team’s resources or start a conversation."
   },
   "footer": {
-    "tagline": "Built with Angular, .NET and spartan/ui"
+    "tagline": "Open source model gateway and usage reporting"
   }
 }
