@@ -287,6 +287,7 @@ def legacy():
     if VERSION == "v1.11.0":
         docker("exec", "-i", "relay-db", "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
                "-U", "postgres", "-d", DATABASE, stdin=client_data)
+    compose_guard()
     sql("CREATE DATABASE original TEMPLATE fresh", "postgres")
     # 同一个旧库的第二条订阅由旧镜像按原回退方式签发。
     start(OLD, {"Encryption__Key": ""})
@@ -440,6 +441,47 @@ def legacy():
     stop()
 
 
+def compose_guard():
+    """用原项目的 PG15 卷运行普通 compose，确认它明确拒绝升级前的数据库。"""
+    env = {**os.environ, "BACKEND_IMAGE": IMAGE, "LEGACY_PGDATA_VOLUME": "relaylegacy_pgdata",
+           "DEFAULT_ADMIN_PASSWORD": PASSWORD, "ENCRYPTION_KEY": KEY, "OAUTH_ISSUER": URL + "/",
+           "MIGRATOR_DB_PASSWORD": secrets.token_hex(18), "APP_DB_PASSWORD": secrets.token_hex(18),
+           "APP_DB_USER": "relay_app", "SMTP_HOST": "localhost", "SMTP_PORT": "2525",
+           "SMTP_FROM_ADDRESS": "admin@example.test", "VERIFICATION_CODES_KEY": SETTINGS["Leistd__Security__VerificationCodes__Key"]}
+    for purpose in ("SIGNING", "ENCRYPTION"):
+        env["OAUTH_" + purpose + "_CERTIFICATE_FILE"] = "/dev/null"
+        env["OAUTH_" + purpose + "_CERTIFICATE_PASSWORD"] = secrets.token_hex(18)
+    base = ["compose", "-p", "relaylegacy", "-f", "deploy/docker-compose.yml"]
+    docker(*base, "-f", "deploy/docker-compose.pg18.yml", "config", "--quiet", env=env)
+    upgrade = [*base, "-f", "deploy/docker-compose.upgrade.yml"]
+    docker(*upgrade, "config", "--quiet", env=env)
+    docker("stop", "relay-db")
+    try:
+        docker(*base, "up", "-d", "--wait", "db", env=env)
+        volume = docker("inspect", "--format={{range .Mounts}}{{.Name}}{{end}}", "ai-relay-db")
+        require(b"relaylegacy_pgdata" in volume.stdout, "Compose selected a different volume")
+        result = docker(*base, "run", "--pull", "never", "--no-deps", "--rm", "-e",
+                        "ConnectionStrings__Default=Host=db;Database=fresh;Username=postgres",
+                        "db-migrator", env=env, check=False)
+        require(result.returncode != 0 and b"--upgrade-v1" in result.stderr + result.stdout,
+                "Default compose did not guard the original volume")
+        missing = docker(*upgrade, "up", "-d", "--no-recreate", "db",
+                         env={**env, "LEGACY_PGDATA_VOLUME": "missing-backup"}, check=False)
+        require(missing.returncode != 0, "Missing external volume accepted")
+    finally:
+        docker(*base, "down", env=env, check=False)
+        docker("start", "relay-db")
+        wait_database()
+
+
+def wait_database():
+    for _ in range(60):
+        if docker("exec", "relay-db", "pg_isready", "-U", "postgres", "-h", "127.0.0.1", check=False).returncode == 0:
+            return
+        time.sleep(1)
+    raise RuntimeError("PostgreSQL unavailable")
+
+
 def main():
     require(os.getenv("GITHUB_ACTIONS") == "true", "Requires an isolated Actions runner")
     require(VERSION in ("fresh", "v1.11.0", "v1.13.2"), "Unknown source")
@@ -448,12 +490,10 @@ def main():
     if VERSION != "fresh":
         docker("pull", OLD)
         docker("run", "-d", "--name", "relay-redis", "-p", "127.0.0.1:16379:6379", "redis:7-alpine")
-    docker("run", "-d", "--name", "relay-db", "-p", "127.0.0.1:15432:5432",
+    volume = [] if VERSION == "fresh" else ["-v", "relaylegacy_pgdata:/var/lib/postgresql/data"]
+    docker("run", "-d", "--name", "relay-db", "-p", "127.0.0.1:15432:5432", *volume,
            "-e", "POSTGRES_HOST_AUTH_METHOD=trust", f"postgres:{PG}-alpine")
-    for _ in range(60):
-        if docker("exec", "relay-db", "pg_isready", "-U", "postgres", "-h", "127.0.0.1", check=False).returncode == 0:
-            break
-        time.sleep(1)
+    wait_database()
     sql("CREATE ROLE relay_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE; CREATE DATABASE " + DATABASE, "postgres")
     upstream = ThreadingHTTPServer(("127.0.0.1", 18087), Upstream)
     threading.Thread(target=upstream.serve_forever, daemon=True).start()
@@ -469,5 +509,6 @@ if __name__ == "__main__" and os.getenv("GITHUB_ACTIONS") == "true":
         main()
     finally:
         docker("rm", "-f", "relay-app", "relay-db", "relay-redis", check=False)
+        docker("volume", "rm", "relaylegacy_pgdata", "relaylegacy_relay-data", check=False)
         for name in ("original", "fallback", "fresh", "clients"):
             docker("volume", "rm", "relay-" + name, check=False)

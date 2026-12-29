@@ -1,0 +1,9 @@
+# 全新 PostgreSQL 18 数据卷，禁止指向原 15 数据目录。
+services:
+  db:
+    image: postgres:18-alpine
+    volumes: !override
+      - pgdata-18:/var/lib/postgresql
+      - ./postgres/01-create-app-role.sh:/docker-entrypoint-initdb.d/01-create-app-role.sh:ro
+volumes:
+  pgdata-18:

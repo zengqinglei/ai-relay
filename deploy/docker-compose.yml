@@ -1,38 +1,69 @@
 services:
   db-migrator:
-    # 默认本地标签，`up --build` 即可；发布时经 MIGRATOR_IMAGE 传入仓库地址与版本
-    image: ${MIGRATOR_IMAGE:-airelay-migrator:latest}
+    image: ${BACKEND_IMAGE:-ai-relay:local}
     build:
       context: ..
       dockerfile: Dockerfile
-      target: migrator
-    # **必须显式传 --apply。**DbMigrator 默认只做只读预演（迁移是不可逆的生产数据变更，
-    # "跑一下看看"和"改掉生产库"不该是同一个动作）。不传的话它 dry-run 后以 0 退出，
-    # backend 的 service_completed_successfully 被满足、随即因 schema 未迁移而启动失败。
-    # 预演命令见 docs/deploy/README.md 的"本地验证"：以 --entrypoint 重新指定入口，这里的 --apply 不再附加
+      target: api
+    entrypoint: ["dotnet", "migrator/AiRelay.DbMigrator.dll"]
     command: ["--apply"]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - relay-data:/data
     environment:
+      - Encryption__Key=${ENCRYPTION_KEY:?Set ENCRYPTION_KEY before install. For an existing 1.x database use --upgrade-v1 first}
+      - Encryption__PreviousKey=${PREVIOUS_ENCRYPTION_KEY:-}
+      - Encryption__IncludeFallbackKey=${INCLUDE_LEGACY_FALLBACK:-false}
+      - Upgrade__ApplicationRole=${APP_DB_USER:?APP_DB_USER is required}
+      - DefaultAdmin__Username=${DEFAULT_ADMIN_USERNAME:-admin}
+      - OAuth__Issuer=${OAUTH_ISSUER:?OAUTH_ISSUER is required}
+      - OAuth__SigningCertificates__0__Path=/run/secrets/oauth-signing-certificate
+      - OAuth__EncryptionCertificates__0__Path=/run/secrets/oauth-encryption-certificate
+      - Leistd__Email__Smtp__Host=${SMTP_HOST:?SMTP_HOST is required}
+      - Leistd__Email__Smtp__Port=${SMTP_PORT:?SMTP_PORT is required}
+      - Leistd__Email__Smtp__DefaultFromAddress=${SMTP_FROM_ADDRESS:?SMTP_FROM_ADDRESS is required}
+      - Leistd__Security__VerificationCodes__Key=${VERIFICATION_CODES_KEY:?VERIFICATION_CODES_KEY is required}
+      - ProviderOAuth__GeminiSecret=${PROVIDER_GEMINI_SECRET:-}
+      - ProviderOAuth__AntigravitySecret=${PROVIDER_ANTIGRAVITY_SECRET:-}
+      - ExternalAuth__Github__Enabled=${GITHUB_LOGIN_ENABLED:-false}
+      - ExternalAuth__Github__ClientId=${GITHUB_CLIENT_ID:-}
+      - ExternalAuth__Github__ClientSecret=${GITHUB_CLIENT_SECRET:-}
+      - ExternalAuth__Google__Enabled=${GOOGLE_LOGIN_ENABLED:-false}
+      - ExternalAuth__Google__ClientId=${GOOGLE_CLIENT_ID:-}
+      - ExternalAuth__Google__ClientSecret=${GOOGLE_CLIENT_SECRET:-}
+      - ConnectionStrings__Redis=redis:6379,abortConnect=false
       - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=postgres;Password=${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is required};GSS Encryption Mode=Disable
     depends_on:
       db:
         condition: service_healthy
     restart: "no"
     networks:
-      - airelay-network
+      - ai-relay-network
 
   backend:
     # 默认本地标签，`up --build` 即可；发布时经 BACKEND_IMAGE 传入仓库地址与版本
-    image: ${BACKEND_IMAGE:-airelay:latest}
-    container_name: airelay
+    image: ${BACKEND_IMAGE:-ai-relay:local}
+    container_name: ai-relay
     build:
       context: ..
       dockerfile: Dockerfile
       target: api
     ports:
-      - "80:8080"
+      - "${RELAY_BIND:-127.0.0.1:8080}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - relay-data:/data
     environment:
       # Environment
       - ASPNETCORE_ENVIRONMENT=Production
+      - Encryption__Key=${ENCRYPTION_KEY:?ENCRYPTION_KEY is required}
+      - DefaultAdmin__Username=${DEFAULT_ADMIN_USERNAME:-admin}
+      - OAuth__Issuer=${OAUTH_ISSUER:?OAUTH_ISSUER is required}
+      - ForwardedHeaders__KnownProxies__0=${TRUSTED_PROXY:-127.0.0.1}
+      - ProviderOAuth__GeminiSecret=${PROVIDER_GEMINI_SECRET:-}
+      - ProviderOAuth__AntigravitySecret=${PROVIDER_ANTIGRAVITY_SECRET:-}
 
       # Database Configuration (PostgreSQL)
       - ConnectionStrings__Default=Host=db;Port=5432;Database=AiRelay;Username=${APP_DB_USER:?APP_DB_USER is required};Password=${APP_DB_PASSWORD:?APP_DB_PASSWORD is required};GSS Encryption Mode=Disable
@@ -122,12 +153,12 @@ services:
     restart: unless-stopped
 
     networks:
-      - airelay-network
+      - ai-relay-network
 
 
   db:
-    image: postgres:18-alpine
-    container_name: airelay-db
+    image: postgres:15-alpine
+    container_name: ai-relay-db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is required}
@@ -136,10 +167,9 @@ services:
       APP_DB_USER: ${APP_DB_USER:?APP_DB_USER is required}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
 
-    # PG18 起数据目录在 /var/lib/postgresql/18/docker，卷挂父目录；卷名带主版本号，
-    # 升级大版本时换新卷并导出导入（见 docs/operations/runbooks/postgres-redis-major-upgrade.md）
+    # 默认兼容 1.x 的 PostgreSQL 15 与数据卷，18 使用独立覆盖文件。
     volumes:
-      - pgdata-18:/var/lib/postgresql
+      - pgdata:/var/lib/postgresql/data
       - ./postgres/01-create-app-role.sh:/docker-entrypoint-initdb.d/01-create-app-role.sh:ro
 
     healthcheck:
@@ -152,11 +182,11 @@ services:
     restart: unless-stopped
 
     networks:
-      - airelay-network
+      - ai-relay-network
 
   redis:
-    image: redis:8-alpine
-    container_name: airelay-redis
+    image: redis:7-alpine
+    container_name: ai-relay-redis
     command: redis-server --appendonly yes
 
     volumes:
@@ -172,16 +202,17 @@ services:
     restart: unless-stopped
 
     networks:
-      - airelay-network
+      - ai-relay-network
 
 volumes:
-  pgdata-18:
+  relay-data:
+  pgdata:
     driver: local
   redis-data:
     driver: local
 
 networks:
-  airelay-network:
+  ai-relay-network:
     driver: bridge
 
 secrets:
