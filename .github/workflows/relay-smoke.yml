@@ -2,7 +2,7 @@ name: Relay image smoke
 
 on:
   push:
-    branches: [feature/2.0-backend]
+    branches: [feature/2.0-backend, feature/2.0-leistd]
   workflow_call:
     inputs:
       preserve_image:
