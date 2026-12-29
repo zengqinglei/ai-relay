@@ -1,7 +1,6 @@
 extern alias Migrator;
 using System.Security.Cryptography;
 using AiRelay.Domain.Shared.Security.Aes.Options;
-using AiRelay.Infrastructure.Persistence;
 using AiRelay.Infrastructure.Shared.Security.Aes;
 using Leistd.Authorization.Definitions;
 using Microsoft.Extensions.Configuration;
