@@ -14,7 +14,7 @@ public class CreateChatSessionInputDto
     public Guid? ProviderGroupId { get; set; }
 
     /// <summary>模型 ID</summary>
-    [Required]
+    [Required(ErrorMessage = "{0} is required.")]
     public string ModelId { get; set; } = string.Empty;
 
     /// <summary>固定账户 ID</summary>

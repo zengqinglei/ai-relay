@@ -25,7 +25,7 @@ public class ProxyModelsController(IModelRouteAppService modelRouteAppService) :
         var apiKeyIdClaim = User.FindFirst(AuthenticationConstants.ApiKeyIdClaimType);
         if (apiKeyIdClaim == null || !Guid.TryParse(apiKeyIdClaim.Value, out var apiKeyId))
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, "请求未经认证");
+            throw new BusinessException(RelayErrorCodes.Unauthenticated, "Authentication required");
         }
 
         var format = DetectResponseFormat(Request);

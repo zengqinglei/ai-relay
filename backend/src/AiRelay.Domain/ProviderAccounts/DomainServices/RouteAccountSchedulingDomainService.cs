@@ -77,7 +77,7 @@ public class RouteAccountSchedulingDomainService(
                 !await accountTokenDomainService.IsModelSupportedAsync(account, context.RequestedModel, cancellationToken))
             {
                 logger.LogDebug(
-                    "账号 '{Name}'({Provider}-{AuthMethod}) 不支持模型 {Model}，跳过",
+                    "Skipping '{Name}'({Provider}-{AuthMethod}), unsupported model {Model}",
                     account.Name,
                     account.Provider,
                     account.AuthMethod,
@@ -96,7 +96,7 @@ public class RouteAccountSchedulingDomainService(
                 if (!account.IsModelAvailable(upModelId))
                 {
                     logger.LogDebug(
-                        "账号 '{Name}'({Provider}-{AuthMethod}) 的上游模型 {Model} 处于模型级限流，跳过",
+                        "Skipping '{Name}'({Provider}-{AuthMethod}), rate limit for model {Model}",
                         account.Name,
                         account.Provider,
                         account.AuthMethod,
@@ -126,7 +126,7 @@ public class RouteAccountSchedulingDomainService(
                     if (stateSnapshot.RateLimitedAccountIds.Contains(stickyRelation.AccountTokenId))
                     {
                         logger.LogInformation(
-                            "粘性账号 '{Name}'({Provider}-{AuthMethod}) 已进入限流锁，清除粘性",
+                            "Clearing sticky account '{Name}'({Provider}-{AuthMethod}) after rate limit",
                             stickyRelation.AccountToken.Name,
                             stickyRelation.AccountToken.Provider,
                             stickyRelation.AccountToken.AuthMethod);

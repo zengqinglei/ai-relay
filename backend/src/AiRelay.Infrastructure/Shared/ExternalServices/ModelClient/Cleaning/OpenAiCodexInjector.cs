@@ -42,7 +42,7 @@ Guidelines:
             }
 
             requestJson["instructions"] = CodexInstructions;
-            logger.LogDebug("补充 Codex CLI instructions（原 instructions 为空）");
+            logger.LogDebug("Added missing Codex CLI instructions");
         }
         else
         {

@@ -199,7 +199,7 @@ public class OpenAiChatModelHandler(
             return Task.FromResult(new ModelErrorAnalysisResult
             {
                 RetryType = RetryType.UnsupportedEndpoint,
-                Description = $"端点 '{relativePath}' 在 OAuth 账号下不被平台支持，直接透传响应"
+                Description = $"Passing through unsupported OAuth endpoint '{relativePath}'"
             });
         }
 

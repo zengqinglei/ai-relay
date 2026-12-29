@@ -10,12 +10,12 @@ public record ChatMessageInputDto
     /// <summary>
     /// 模型 ID
     /// </summary>
-    [Required]
+    [Required(ErrorMessage = "{0} is required.")]
     public required string ModelId { get; init; }
 
     /// <summary>
     /// 消息内容
     /// </summary>
-    [Required]
+    [Required(ErrorMessage = "{0} is required.")]
     public required string Message { get; init; }
 }

@@ -426,7 +426,7 @@ public class AccountToken : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
         Status = AccountStatus.PartiallyRateLimited;
         RateLimitDurationSeconds = null;
         LockedUntil = null;
-        StatusDescription = $"部分模型限流中（{activeModels.Count}）";
+        StatusDescription = $"Rate limited models ({activeModels.Count})";
         LastStatusUpdateTime = now;
     }
 
@@ -551,7 +551,7 @@ public class AccountToken : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
             if (Status != AccountStatus.RateLimited)
             {
                 Status = AccountStatus.PartiallyRateLimited;
-                StatusDescription = $"部分模型限流中（{activeModels.Count}）";
+                StatusDescription = $"Rate limited models ({activeModels.Count})";
                 RateLimitDurationSeconds = null;
                 LockedUntil = null;
                 LastStatusUpdateTime = nowUtc;

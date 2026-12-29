@@ -70,7 +70,7 @@ public class ClaudeOAuthProvider(
         var tokenResponse = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(content);
         if (tokenResponse == null || !tokenResponse.TryGetValue("access_token", out var accessToken))
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "解析 Claude Token 响应失败");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Invalid Claude token response");
         }
 
         // 解析 account.uuid（用于 metadata.user_id 注入）

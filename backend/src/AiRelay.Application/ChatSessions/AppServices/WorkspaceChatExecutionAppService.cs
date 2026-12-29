@@ -159,7 +159,7 @@ public class WorkspaceChatExecutionAppService(
                 await channel.Writer.WriteAsync(new StreamEvent
                 {
                     Type = StreamEventType.Error,
-                    Content = $"系统内部执行异常: {ex.Message}",
+                    Content = $"Internal error",
                     IsComplete = true
                 }, CancellationToken.None);
             }

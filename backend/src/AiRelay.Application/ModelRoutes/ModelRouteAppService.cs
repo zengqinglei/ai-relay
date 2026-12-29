@@ -109,7 +109,7 @@ public class ModelRouteAppService(
         }
 
         var targetGroup = await providerGroupRepository.GetVisibleByIdAsync(input.ProviderGroupId.Value, input.UserId, cancellationToken)
-            ?? throw new BusinessException(RelayErrorCodes.NotFound, $"资源池不存在: {input.ProviderGroupId}");
+            ?? throw new BusinessException(RelayErrorCodes.NotFound, $"Group not found: {input.ProviderGroupId}");
 
         if (input.AccountId.HasValue)
         {
@@ -277,7 +277,7 @@ public class ModelRouteAppService(
                     baseDownContext.ResolvedModelId = failoverContext.CurrentModel;
                     excludedAccountIds.Clear();
 
-                    logger.LogWarning("模型 {OldModel} 所有账号已耗尽，切换至候选模型 {NewModel}",
+                    logger.LogWarning("No accounts left for {OldModel}, switching to {NewModel}",
                         oldModel, failoverContext.CurrentModel);
                     continue;
                 }
@@ -294,7 +294,7 @@ public class ModelRouteAppService(
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     var prepareFailureStatusCode = ResolveInternalExceptionStatusCode(ex);
-                    var prepareFailureDesc = $"账号 '{selectedAccount.AccountToken.Name}' 在发起上游请求前准备失败: {ex.Message}";
+                    var prepareFailureDesc = $"Preparation failed for '{selectedAccount.AccountToken.Name}' ({ex.GetType().Name})";
                     var prepareFailureBody = LoggingSubBody(ex.Message);
 
                     attemptNumber++;
@@ -364,7 +364,7 @@ public class ModelRouteAppService(
                     {
                         attemptNumber++;
                         var schedulingFailureDesc = slot.FailureDescription
-                            ?? $"账号 '{selectResult.AccountToken.Name}' 在发起上游请求前因调度失败被切换";
+                            ?? $"Scheduling failed for '{selectResult.AccountToken.Name}'";
                         EnqueueAttemptStart(
                             metadata.UsageRecordId,
                             attemptNumber,
@@ -474,7 +474,7 @@ public class ModelRouteAppService(
                                 finalStatus = UsageStatus.Failed;
                                 attemptStatusDesc = ex is IOException
                                     ? $"Upstream stream closed after partial delivery: {ex.Message}"
-                                    : $"流转发过程中发生意外异常: {ex.Message}";
+                                    : $"Stream forwarding failed: {ex.Message}";
                                 throw;
                             }
                             finally
@@ -501,7 +501,7 @@ public class ModelRouteAppService(
                             if (!string.IsNullOrEmpty(retryPolicy.Description))
                             {
                                 attemptStatusDesc = retryPolicy.Description;
-                                logger.LogDebug("错误分析结果: {Description}", retryPolicy.Description);
+                                logger.LogDebug("Retry decision {Action}", retryPolicy.GetType().Name);
                             }
 
                             var (instruction, retryAfter) = DetermineFailureInstruction(retryPolicy, currentAccountRetryCount, maxSameAccountRetries, excludedAccountIds.Count);
@@ -512,11 +512,11 @@ public class ModelRouteAppService(
                                     if (retryPolicy.RetryType == RetryType.RetrySameAccountWithDowngrade)
                                     {
                                         degradationLevel++;
-                                        attemptStatusDesc = $"Retry with fallback level {degradationLevel} (status: {httpStatusCode}, Retry {currentAccountRetryCount})" + (attemptStatusDesc != null ? $"：{attemptStatusDesc}" : "");
+                                        attemptStatusDesc = $"Retry with fallback level {degradationLevel} (status: {httpStatusCode}, Retry {currentAccountRetryCount})" + (attemptStatusDesc != null ? $": {attemptStatusDesc}" : "");
                                     }
                                     else
                                     {
-                                        attemptStatusDesc = $"Retry {currentAccountRetryCount} after {httpStatusCode} in {retryAfter.TotalMilliseconds}ms" + (attemptStatusDesc != null ? $"：{attemptStatusDesc}" : "");
+                                        attemptStatusDesc = $"Retry {currentAccountRetryCount} after {httpStatusCode} in {retryAfter.TotalMilliseconds}ms" + (attemptStatusDesc != null ? $": {attemptStatusDesc}" : "");
                                     }
                                     await Task.Delay(retryAfter, cancellationToken);
                                     currentAccountRetryCount++;
@@ -525,7 +525,7 @@ public class ModelRouteAppService(
                                 case FailureInstruction.SwitchAccount:
                                     await HandleFailureAsync(new HandleFailureInputDto(selectResult.AccountToken.Id, httpStatusCode!.Value, proxyResponse.ErrorBody, downContext.ResolvedModelId ?? downContext.ModelId, upContext.MappedModelId ?? downContext.ResolvedModelId ?? downContext.ModelId, retryPolicy), cancellationToken);
                                     shouldSwitchAccount = true;
-                                    attemptStatusDesc = $"账号 '{selectResult.AccountToken.Name}' 不可用 (状态码: {httpStatusCode})，尝试切换至其他资源进行重试" + (attemptStatusDesc != null ? $"：{attemptStatusDesc}" : "");
+                                    attemptStatusDesc = $"Switching unavailable account '{selectResult.AccountToken.Name}' after status {httpStatusCode}" + (attemptStatusDesc != null ? $": {attemptStatusDesc}" : "");
                                     break;
 
                                 case FailureInstruction.Fail:
@@ -534,8 +534,8 @@ public class ModelRouteAppService(
                                         await HandleFailureAsync(new HandleFailureInputDto(selectResult.AccountToken.Id, httpStatusCode!.Value, proxyResponse.ErrorBody, downContext.ResolvedModelId ?? downContext.ModelId, upContext.MappedModelId ?? downContext.ResolvedModelId ?? downContext.ModelId, retryPolicy), cancellationToken);
                                     }
                                     attemptStatusDesc = retryPolicy.RetryType == RetryType.UnsupportedEndpoint
-                                        ? $"端点不支持 (状态码: {httpStatusCode})，直接透传响应：{retryPolicy.Description}"
-                                        : $"请求最终失败 (状态码: {httpStatusCode})，不进行重试：{upResponseBody}";
+                                        ? $"Unsupported endpoint ({httpStatusCode}), forwarding response"
+                                        : $"Request failed ({httpStatusCode}), no retries remaining";
                                     finalStatusDescription = attemptStatusDesc;
                                     finalDownStatusCode = httpStatusCode;
                                     downResponseBody = LoggingSubBody(await responseHandler.OnTerminalErrorAsync(
@@ -582,7 +582,7 @@ public class ModelRouteAppService(
             finalStatus = UsageStatus.Failed;
             if (responseHandler.HasResponseStarted)
             {
-                finalStatusDescription = ex is IOException ? $"Upstream stream interrupted: {ex.Message}" : $"代理转发过程中发生意外异常: {ex.Message}";
+                finalStatusDescription = ex is IOException ? $"Upstream stream interrupted: {ex.Message}" : $"Proxy forwarding failed: {ex.Message}";
                 finalDownStatusCode ??= 200;
                 logger.LogWarning(ex, finalStatusDescription);
                 responseHandler.AbortConnection();
@@ -783,7 +783,7 @@ public class ModelRouteAppService(
                             isEmptyStream: false,
                             isHealthCheckError: true,
                             isIoException: false,
-                            detail: $"流健康检查到内部错误事件节点 '{evt.Content ?? "unknown"}'");
+                            detail: $"Stream error event '{evt.Content ?? "unknown"}'");
                         statusDesc = errorAnalysis.Description;
                         AppendBodyLog(tempUpBody, evt.OriginalBytes, forceBodyCapture);
                         break;
@@ -1027,8 +1027,8 @@ public class ModelRouteAppService(
         // 1. 熔断与限流检查
         if (await rateLimitDomainService.IsRateLimitedAsync(selectResult.AccountToken.Id, cancellationToken))
         {
-            var description = $"账号 '{selectResult.AccountToken.Name}' 已处于限流/熔断状态，未发起上游请求，切换其他账号";
-            logger.LogDebug("账号 {AccountName} 已被并发请求触发熔断，跳过并发槽位获取直接返回失败", selectResult.AccountToken.Name);
+            var description = $"Skipping rate limited account '{selectResult.AccountToken.Name}'";
+            logger.LogDebug("Skipping account {AccountName} after concurrent circuit break", selectResult.AccountToken.Name);
             return new ConcurrencySlot(false, failureDescription: description);
         }
 
@@ -1043,7 +1043,7 @@ public class ModelRouteAppService(
             waitTimedOut: false) == FailureInstruction.SwitchAccount)
         {
             return new ConcurrencySlot(false,
-                failureDescription: $"账号 '{selectResult.AccountToken.Name}' 当前无可用并发槽位，未进入等待直接切换其他账号");
+                failureDescription: $"No free slots on '{selectResult.AccountToken.Name}'");
         }
 
         // 3. 进入等待队列
@@ -1056,9 +1056,9 @@ public class ModelRouteAppService(
                 waitTimedOut: false);
             if (instruction == FailureInstruction.SwitchAccount)
             {
-                logger.LogDebug("账号 {AccountName} 等待队列已满，放弃当前账号并尝试切换其他账号", selectResult.AccountToken.Name);
+                logger.LogDebug("Switching account after queue filled on {AccountName}", selectResult.AccountToken.Name);
                 return new ConcurrencySlot(false,
-                    failureDescription: $"账号 '{selectResult.AccountToken.Name}' 等待队列已满，未发起上游请求，切换其他账号");
+                    failureDescription: $"Queue full for '{selectResult.AccountToken.Name}'");
             }
 
             throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("QueueFull"));
@@ -1086,9 +1086,9 @@ public class ModelRouteAppService(
                 waitTimedOut: true);
             if (instruction == FailureInstruction.SwitchAccount)
             {
-                logger.LogDebug("账号 {AccountName} 等待并发槽位超时，放弃当前账号并尝试切换其他账号", selectResult.AccountToken.Name);
+                logger.LogDebug("Switching account after slot timeout on {AccountName}", selectResult.AccountToken.Name);
                 return new ConcurrencySlot(false,
-                    failureDescription: $"账号 '{selectResult.AccountToken.Name}' 等待并发槽位超时，未发起上游请求，切换其他账号");
+                    failureDescription: $"Timed out waiting for '{selectResult.AccountToken.Name}'");
             }
 
             throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("QueueTimeout"));

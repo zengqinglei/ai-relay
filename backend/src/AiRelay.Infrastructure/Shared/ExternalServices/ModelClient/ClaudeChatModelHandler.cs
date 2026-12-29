@@ -139,7 +139,7 @@ public class ClaudeChatModelHandler(
                     content.Add(new JsonObject
                     {
                         ["type"] = "text",
-                        ["text"] = $"附件链接: {attachment.Url}"
+                        ["text"] = $"Attachment: {attachment.Url}"
                     });
                 }
             }
@@ -289,7 +289,7 @@ public class ClaudeChatModelHandler(
             return Task.FromResult(new ModelErrorAnalysisResult
             {
                 RetryType = RetryType.RetrySameAccountWithDowngrade,
-                Description = "检测到 Claude thinking 签名错误，启用降级重试"
+                Description = "Retrying invalid Claude thinking signature with fallback"
             });
         }
 
@@ -299,7 +299,7 @@ public class ClaudeChatModelHandler(
             return Task.FromResult(new ModelErrorAnalysisResult
             {
                 RetryType = RetryType.UnsupportedEndpoint,
-                Description = $"端点 '{relativePath}' 在 OAuth 账号下不被平台支持，直接透传响应"
+                Description = $"Passing through unsupported OAuth endpoint '{relativePath}'"
             });
         }
 

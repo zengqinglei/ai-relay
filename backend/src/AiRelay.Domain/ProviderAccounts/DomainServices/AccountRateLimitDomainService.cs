@@ -78,14 +78,14 @@ public class AccountRateLimitDomainService(
         var cached = await cache.GetStringAsync(GetAccountRateLimitKey(accountId), cancellationToken);
         if (TryReadActiveLock(cached, out var unlockAt))
         {
-            logger.LogDebug("账号 {AccountId} 仍在限流期 (Redis)，解锁时间: {UnlockAt}", accountId, unlockAt);
+            logger.LogDebug("Account {AccountId} rate limited in Redis until: {UnlockAt}", accountId, unlockAt);
             return true;
         }
 
         var account = await accountRepository.GetByIdAsync(accountId, cancellationToken);
         if (account != null && account.Status == AccountStatus.RateLimited && account.LockedUntil.HasValue && account.LockedUntil.Value > DateTime.UtcNow)
         {
-            logger.LogDebug("账号 {AccountId} 仍在限流期 (数据库)，解锁时间: {LockedUntil}", accountId, account.LockedUntil.Value);
+            logger.LogDebug("Account {AccountId} rate limited in database until: {LockedUntil}", accountId, account.LockedUntil.Value);
             return true;
         }
 
@@ -156,7 +156,7 @@ public class AccountRateLimitDomainService(
         if (account.ResetStatus())
         {
             await accountRepository.UpdateAsync(account, cancellationToken);
-            logger.LogInformation("账号 '{AccountName}' 状态已重置", account.Name);
+            logger.LogInformation("Reset account '{AccountName}'", account.Name);
         }
     }
 

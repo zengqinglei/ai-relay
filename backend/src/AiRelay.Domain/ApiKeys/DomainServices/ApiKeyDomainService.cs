@@ -47,7 +47,7 @@ public class ApiKeyDomainService(
         // 4. 校验密钥唯一性 (核心优化：数据库索引查询 O(1))
         if (await apiKeyRepository.CountAsync(k => k.SecretHash == secretHash, cancellationToken) > 0)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "此密钥已存在");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Key already in use");
         }
 
         // 5. 加密密钥（用于展示）
@@ -135,7 +135,7 @@ public class ApiKeyDomainService(
         await apiKeyRepository.UpdateAsync(apiKey, cancellationToken: cancellationToken);
 
         logger.LogInformation("Enabled API key: {Name} (ID: {Id}), expires: {ExpiresAt}",
-            apiKey.Name, id, apiKey.ExpiresAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "永不过期");
+            apiKey.Name, id, apiKey.ExpiresAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "never");
     }
 
     /// <summary>
@@ -149,7 +149,7 @@ public class ApiKeyDomainService(
         apiKey.Disable();
         await apiKeyRepository.UpdateAsync(apiKey, cancellationToken: cancellationToken);
 
-        logger.LogInformation("禁用 API Key: {Name} (ID: {Id})", apiKey.Name, id);
+        logger.LogInformation("Disabled API key: {Name} (ID: {Id})", apiKey.Name, id);
     }
 
     /// <summary>
@@ -171,14 +171,14 @@ public class ApiKeyDomainService(
 
         if (apiKey == null)
         {
-            logger.LogWarning("验证 API Key 失败: 密钥不存在");
+            logger.LogWarning("Missing API key");
             return null;
         }
 
         // 3. 验证是否有效（未过期、未删除、已启用）
         if (!apiKey.IsValid())
         {
-            logger.LogWarning("验证 API Key 失败: {Name} (ID: {Id}) - 已禁用、已过期或已删除",
+            logger.LogWarning("Disabled, expired or deleted API key {Name} (ID: {Id})",
                 apiKey.Name, apiKey.Id);
             return null;
         }
@@ -187,7 +187,7 @@ public class ApiKeyDomainService(
         apiKey.RecordUsage(DateTime.UtcNow);
         await apiKeyRepository.UpdateLastUsedAtAsync(apiKey, cancellationToken);
 
-        logger.LogInformation("验证 API Key 成功: {Name} (ID: {Id})", apiKey.Name, apiKey.Id);
+        logger.LogInformation("Validated API key: {Name} (ID: {Id})", apiKey.Name, apiKey.Id);
         return apiKey;
     }
 

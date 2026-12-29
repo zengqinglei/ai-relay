@@ -52,7 +52,7 @@ public class ChatRouteResponseHandler(Channel<StreamEvent> channel) : IRouteResp
     {
         var message = error.Kind == RouteTerminalErrorKind.UpstreamNormalized
             ? ErrorMessageExtractor.TryExtractMessage(error.ErrorBody) ?? "Service Temporarily Unavailable"
-            : error.Exception?.Message ?? error.ErrorBody ?? "未知错误";
+            : error.Exception?.Message ?? error.ErrorBody ?? "Unknown error";
 
         return error.Kind == RouteTerminalErrorKind.UpstreamNormalized
             ? message
@@ -63,6 +63,6 @@ public class ChatRouteResponseHandler(Channel<StreamEvent> channel) : IRouteResp
 
     public void AbortConnection()
     {
-        channel.Writer.Complete(new OperationCanceledException("连接被主动终止"));
+        channel.Writer.Complete(new OperationCanceledException("Connection aborted"));
     }
 }

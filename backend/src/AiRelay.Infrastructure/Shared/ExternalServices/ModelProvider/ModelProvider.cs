@@ -251,7 +251,7 @@ public sealed class ModelProvider(ILogger<ModelProvider> logger) : IModelProvide
         // 1. 精确匹配（最高优先级）
         if (allMappings.TryGetValue(requestedModel, out var exactMatch))
         {
-            logger.LogDebug("精确映射：{RequestedModel} -> {MappedModel}", requestedModel, exactMatch);
+            logger.LogDebug("Exact match: {RequestedModel} -> {MappedModel}", requestedModel, exactMatch);
             return exactMatch;
         }
 
@@ -275,7 +275,7 @@ public sealed class ModelProvider(ILogger<ModelProvider> logger) : IModelProvide
         if (bestMatchTarget is not null)
         {
             logger.LogDebug(
-                "通配符匹配：{RequestedModel} -> {MappedModel} (特异性: {Specificity})",
+                "Wildcard match: {RequestedModel} -> {MappedModel} (specificity: {Specificity})",
                 requestedModel,
                 bestMatchTarget,
                 bestSpecificity);
@@ -394,7 +394,7 @@ public sealed class ModelProvider(ILogger<ModelProvider> logger) : IModelProvide
         if (requestedModel.StartsWith("gemini-", StringComparison.Ordinal) ||
             requestedModel.Contains("thinking", StringComparison.Ordinal))
         {
-            logger.LogDebug("透传模型：{RequestedModel}", requestedModel);
+            logger.LogDebug("Pass through model: {RequestedModel}", requestedModel);
             return requestedModel;
         }
 
@@ -406,7 +406,7 @@ public sealed class ModelProvider(ILogger<ModelProvider> logger) : IModelProvide
         }
 
         // 3.3 默认降级：未知模型降级到 claude-sonnet-4-5
-        logger.LogWarning("未知模型，使用默认：{RequestedModel} -> claude-sonnet-4-5", requestedModel);
+        logger.LogWarning("Unknown model, using default: {RequestedModel} -> claude-sonnet-4-5", requestedModel);
         return "claude-sonnet-4-5";
     }
 

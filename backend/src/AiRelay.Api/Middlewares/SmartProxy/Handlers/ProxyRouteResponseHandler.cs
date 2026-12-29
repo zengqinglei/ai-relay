@@ -56,7 +56,7 @@ public class ProxyRouteResponseHandler(
         }
         else
         {
-            var errorResponse = formatter.Format(error.Exception ?? new Exception(error.ErrorBody ?? "未知错误"), error.StatusCode);
+            var errorResponse = formatter.Format(error.Exception ?? new Exception(error.ErrorBody ?? "Unknown error"), error.StatusCode);
             if (!context.Response.HasStarted)
             {
                 context.Response.StatusCode = errorResponse.StatusCode;

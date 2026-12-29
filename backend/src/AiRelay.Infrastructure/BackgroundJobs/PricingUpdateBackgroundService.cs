@@ -24,12 +24,12 @@ public class PricingUpdateBackgroundService(
     {
         try
         {
-            logger.LogInformation("开始更新模型价格表...");
+            logger.LogInformation("Updating model prices...");
             await pricingProvider.UpdatePricingCacheAsync(stoppingToken);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "后台任务更新模型价格表失败");
+            logger.LogError(ex, "Scheduled pricing update failed");
         }
     }
 }

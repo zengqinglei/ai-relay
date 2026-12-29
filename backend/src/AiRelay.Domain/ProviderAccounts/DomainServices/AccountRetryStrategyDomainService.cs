@@ -35,12 +35,12 @@ public class AccountRetryStrategyDomainService(IOptions<Options.ModelSchedulingO
         string? detail = null)
     {
         var description = isEmptyStream
-            ? "流健康检查未读取到包含有效文本，判定为空流或无响应"
+            ? "Stream contained no valid text"
             : isHealthCheckError
-                ? detail ?? "流健康检查到内部错误事件节点 'unknown'"
+                ? detail ?? "Stream error event 'unknown'"
                 : isIoException
                     ? $"Retrying stream interrupted before first packet: {detail}"
-                    : $"流尚未开始下发便中断异常，触发同号重试或切号重试机制: {detail}";
+                    : $"Retrying stream interrupted before delivery: {detail}";
 
         return new ModelErrorAnalysisResult
         {

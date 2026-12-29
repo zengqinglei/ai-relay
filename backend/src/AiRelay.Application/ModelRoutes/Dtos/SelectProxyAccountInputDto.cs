@@ -5,7 +5,7 @@ namespace AiRelay.Application.ModelRoutes.Dtos;
 
 public record SelectProxyAccountInputDto
 {
-    [Required]
+    [Required(ErrorMessage = "{0} is required.")]
     public Guid ApiKeyId { get; init; }
 
     public string? ApiKeyName { get; init; }

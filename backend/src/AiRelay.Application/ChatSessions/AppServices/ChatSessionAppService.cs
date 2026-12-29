@@ -157,7 +157,7 @@ public class ChatSessionAppService(
         session.Update(input.Title, input.ProviderGroupId, input.ModelId, input.AccountId, input.UseAutoProviderGroup);
         await chatSessionRepository.UpdateAsync(session, cancellationToken: cancellationToken);
 
-        logger.LogInformation("更新工作区聊天会话成功: SessionId={SessionId}", session.Id);
+        logger.LogInformation("Updated chat session: SessionId={SessionId}", session.Id);
         return objectMapper.Map<ChatSession, ChatSessionOutputDto>(session);
     }
 
@@ -198,7 +198,7 @@ public class ChatSessionAppService(
                 .ToList();
 
             var group = await providerGroupRepository.GetVisibleByIdAsync(providerGroupId.Value, currentUser.Id!.Value, cancellationToken)
-                ?? throw new BusinessException(RelayErrorCodes.NotFound, $"资源池不存在: {providerGroupId.Value}");
+                ?? throw new BusinessException(RelayErrorCodes.NotFound, $"Group not found: {providerGroupId.Value}");
             groupLookup = new Dictionary<Guid, ProviderGroup>(1) { [group.Id] = group };
         }
         else
@@ -353,7 +353,7 @@ public class ChatSessionAppService(
     {
         if (await providerGroupRepository.GetVisibleByIdAsync(providerGroupId, currentUser.Id!.Value, cancellationToken) == null)
         {
-            throw new BusinessException(RelayErrorCodes.NotFound, $"资源池不存在: {providerGroupId}");
+            throw new BusinessException(RelayErrorCodes.NotFound, $"Group not found: {providerGroupId}");
         }
     }
 
@@ -366,7 +366,7 @@ public class ChatSessionAppService(
 
         if (!exists)
         {
-            throw new BusinessException(RelayErrorCodes.NotFound, $"账户 {accountId} 未绑定到资源池 {providerGroupId}");
+            throw new BusinessException(RelayErrorCodes.NotFound, $"Account {accountId} is not bound to group {providerGroupId}");
         }
     }
 

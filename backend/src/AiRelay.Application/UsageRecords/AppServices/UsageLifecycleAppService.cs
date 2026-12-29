@@ -94,7 +94,7 @@ public class UsageLifecycleAppService(
 
         if (attempt == null)
         {
-            logger.LogWarning("未找到 UsageRecordAttempt: UsageId={UsageId}, Attempt={AttemptNumber}",
+            logger.LogWarning("Usage attempt not found: UsageId={UsageId}, Attempt={AttemptNumber}",
                 input.UsageRecordId, input.AttemptNumber);
             return;
         }
@@ -129,7 +129,7 @@ public class UsageLifecycleAppService(
 
         if (record == null)
         {
-            logger.LogWarning("未找到 Usage 记录: Id={UsageId}", input.UsageRecordId);
+            logger.LogWarning("Usage record not found: Id={UsageId}", input.UsageRecordId);
             return;
         }
 

@@ -33,7 +33,7 @@ public sealed class InMemorySignatureCache(
         _cache[sessionId] = new CachedSignature(signature, expiresAt);
 
         logger.LogDebug(
-            "缓存签名 - SessionId: {SessionId}, 长度: {Length}, expires: {ExpiresAt:yyyy-MM-dd HH:mm:ss}",
+            "Caching signature - SessionId: {SessionId}, length: {Length}, expires: {ExpiresAt:yyyy-MM-dd HH:mm:ss}",
             sessionId, signature.Length, expiresAt);
     }
 
@@ -50,7 +50,7 @@ public sealed class InMemorySignatureCache(
         if (DateTime.UtcNow > cached.ExpiresAt)
         {
             _cache.TryRemove(sessionId, out _);
-            logger.LogDebug("签名已过期 - SessionId: {SessionId}", sessionId);
+            logger.LogDebug("Expired signature - SessionId: {SessionId}", sessionId);
             return null;
         }
 
@@ -73,7 +73,7 @@ public sealed class InMemorySignatureCache(
 
         if (expiredKeys.Count > 0)
         {
-            logger.LogInformation("清理过期签名 {Count} 个", expiredKeys.Count);
+            logger.LogInformation("Deleted {Count} expired signatures", expiredKeys.Count);
         }
     }
 }

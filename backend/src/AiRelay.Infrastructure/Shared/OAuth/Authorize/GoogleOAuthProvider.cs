@@ -104,7 +104,7 @@ public class GoogleOAuthProvider(
 
         var userInfo = await response.Content.ReadFromJsonAsync<Dictionary<string, JsonElement>>(cancellationToken);
         if (userInfo == null)
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "获取 Google 用户信息失败");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Google user info request failed");
 
         return new ExternalUserInfo
         {
@@ -148,7 +148,7 @@ public class GoogleOAuthProvider(
         {
             var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
             logger.LogError("Token exchange failed with status {StatusCode}", response.StatusCode);
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"获取 Access Token 失败: {response.StatusCode}");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Failed to obtain access token: {response.StatusCode}");
         }
 
         var responseContent = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -157,7 +157,7 @@ public class GoogleOAuthProvider(
         if (tokenResponse == null || !tokenResponse.TryGetValue("access_token", out var accessTokenElement))
         {
             logger.LogError("Invalid token exchange response");
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "解析 Google Access Token 失败");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Invalid Google access token response");
         }
 
         return new OAuthTokenInfo

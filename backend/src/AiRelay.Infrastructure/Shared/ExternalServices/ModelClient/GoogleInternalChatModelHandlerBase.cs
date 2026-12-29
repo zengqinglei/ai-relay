@@ -209,11 +209,11 @@ public abstract class GoogleInternalChatModelHandlerBase(
                 return new ConnectionValidationResult(false,
                     $"Your account is registered for {result.AllowedTiers[0].Name ?? "Gemini Code Assist"}, but no project_id is configured.");
 
-            return new ConnectionValidationResult(false, "获取 Code Assist 项目失败：未返回 project_id");
+            return new ConnectionValidationResult(false, "Code Assist returned no project_id");
         }
         catch (Exception ex)
         {
-            return new ConnectionValidationResult(false, $"认证失败：{ex.Message}");
+            return new ConnectionValidationResult(false, $"Authentication failed ({ex.GetType().Name})");
         }
     }
 

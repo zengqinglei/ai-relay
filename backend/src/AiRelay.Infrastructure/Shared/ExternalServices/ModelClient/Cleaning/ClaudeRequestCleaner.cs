@@ -51,7 +51,7 @@ public class ClaudeRequestCleaner(ILogger<ClaudeRequestCleaner> logger)
                                 {
                                     shouldKeep = false;
                                     modified = true;
-                                    logger.LogDebug("过滤带前缀的 system 块: {Prefix}", prefix);
+                                    logger.LogDebug("Filtered prefixed system block: {Prefix}", prefix);
                                     break;
                                 }
                             }
@@ -79,7 +79,7 @@ public class ClaudeRequestCleaner(ILogger<ClaudeRequestCleaner> logger)
                     {
                         // 如果整个 system string 命中了黑名单，直接移除 system 字段或者置空
                         requestJson.Remove("system");
-                        logger.LogDebug("过滤带前缀的 system 字符串: {Prefix}", prefix);
+                        logger.LogDebug("Filtered prefixed system string: {Prefix}", prefix);
                         return true;
                     }
                 }
@@ -89,7 +89,7 @@ public class ClaudeRequestCleaner(ILogger<ClaudeRequestCleaner> logger)
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "过滤 system 块前缀失败");
+            logger.LogWarning(ex, "Failed to filter system block prefix");
             return false;
         }
     }

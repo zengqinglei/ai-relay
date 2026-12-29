@@ -3,6 +3,7 @@ using AiRelay.Api.Middlewares.SmartProxy.ErrorHandling;
 using AiRelay.Api.Middlewares.SmartProxy.Handlers;
 using AiRelay.Application.ModelRoutes;
 using AiRelay.Application.ModelRoutes.Dtos;
+using AiRelay.Application.ModelRoutes.Handlers;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Context;
@@ -28,6 +29,29 @@ public class SmartReverseProxyMiddleware(
     private readonly UsageLoggingOptions _loggingOptions = loggingOptions.Value;
 
     public async Task InvokeAsync(HttpContext context)
+    {
+        try
+        {
+            await ForwardAsync(context);
+        }
+        catch (BusinessException error) when (!context.Response.HasStarted &&
+            context.GetEndpoint()?.Metadata.GetMetadata<PlatformMetadata>() is { } metadata)
+        {
+            // 选号前的业务错误也必须使用所选厂商的响应格式。
+            var status = error.Code switch
+            {
+                RelayErrorCodes.Unauthenticated => StatusCodes.Status401Unauthorized,
+                RelayErrorCodes.Forbidden => StatusCodes.Status403Forbidden,
+                RelayErrorCodes.NotFound => StatusCodes.Status404NotFound,
+                RelayErrorCodes.Unavailable => StatusCodes.Status503ServiceUnavailable,
+                _ => StatusCodes.Status400BadRequest
+            };
+            var handler = new ProxyRouteResponseHandler(context, errorFormatterFactory, metadata.Profile);
+            await handler.OnTerminalErrorAsync(RouteTerminalError.InternalException(error, status), context.RequestAborted);
+        }
+    }
+
+    private async Task ForwardAsync(HttpContext context)
     {
         var (routeProfile, apiKeyId, apiKeyName, userId) = ValidateAndGetContext(context);
         var correlationId = correlationIdProvider.Get() ?? context.TraceIdentifier;
@@ -164,7 +188,7 @@ public class SmartReverseProxyMiddleware(
             apiKeyNameClaim == null ||
             userIdClaim == null || !Guid.TryParse(userIdClaim.Value, out var userId))
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, "请求未经认证");
+            throw new BusinessException(RelayErrorCodes.Unauthenticated, "Authentication required");
         }
 
         return (metadata.Profile, apiKeyId, apiKeyNameClaim.Value, userId);

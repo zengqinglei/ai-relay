@@ -49,7 +49,7 @@ public class GoogleCacheSignatureResponseProcessor(
                             if (!string.IsNullOrEmpty(signature))
                             {
                                 signatureCache.CacheSignature(sessionId, signature);
-                                logger.LogDebug("提取并缓存签名 Session: {Session}", sessionId);
+                                logger.LogDebug("Cached signature Session: {Session}", sessionId);
                                 return Task.CompletedTask;
                             }
                         }

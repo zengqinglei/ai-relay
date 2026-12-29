@@ -112,7 +112,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
                 var thoughtText = blockObj["thinking"]?.GetValue<string>();
                 if (!string.IsNullOrWhiteSpace(thoughtText))
                 {
-                    logger.LogDebug("正在合并思维块内容至主文本块");
+                    logger.LogDebug("Merging thinking blocks into text");
                     MergeIntoTextBlock(ref primaryTextBlock, $"[Original Thought]:\n{thoughtText}");
                 }
                 contentModified = true;
@@ -133,7 +133,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
                 {
                     var name = blockObj["name"]?.GetValue<string>() ?? "unknown";
                     var input = blockObj["input"]?.ToJsonString() ?? "{}";
-                    logger.LogDebug("正在降级工具调用块: {ToolName}", name);
+                    logger.LogDebug("Converting tool call: {ToolName}", name);
                     MergeIntoTextBlock(ref primaryTextBlock, $"[Tool Use: {name}]\nInput: {input}");
                     contentModified = true;
                     continue;
@@ -142,7 +142,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
                 {
                     var id = blockObj["tool_use_id"]?.GetValue<string>() ?? "unknown";
                     var output = blockObj["content"]?.ToJsonString() ?? "";
-                    logger.LogDebug("正在降级工具结果块: {ToolUseId}", id);
+                    logger.LogDebug("Converting tool result: {ToolUseId}", id);
                     MergeIntoTextBlock(ref primaryTextBlock, $"[Tool Result: {id}]\n{output}");
                     contentModified = true;
                     continue;

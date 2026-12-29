@@ -80,7 +80,7 @@ public class ApiKeyAppService(
             bindings!,
             cancellationToken);
 
-        logger.LogInformation("更新 ApiKey 成功 (ID: {Id})", id);
+        logger.LogInformation("Updated API key (ID: {Id})", id);
         return await GetAsync(id, cancellationToken);
     }
 
@@ -108,7 +108,7 @@ public class ApiKeyAppService(
 
         await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id, cancellationToken);
         await apiKeyDomainService.DisableAsync(id, cancellationToken);
-        logger.LogInformation("禁用 ApiKey 成功 (ID: {Id})", id);
+        logger.LogInformation("Disabled API key (ID: {Id})", id);
     }
 
     public async Task<ApiKeyOutputDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
@@ -207,13 +207,13 @@ public class ApiKeyAppService(
         var defaultGroup = await providerGroupRepository.GetFirstAsync(x => x.IsDefault, cancellationToken: cancellationToken);
         if (defaultGroup == null)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "默认供应商Group not found");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Default provider group not found");
         }
 
         return await apiKeyDomainService.CreateWithKeyAsync(
             userId,
             defaultApiKeyName,
-            "系统自动创建的默认 API Key",
+            "Default API key",
             null,
             null,
             [(1, defaultGroup.Id)],
@@ -244,7 +244,7 @@ public class ApiKeyAppService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "解密 API Key 失败");
+            logger.LogError(ex, "Failed to decrypt API key");
             return "***DECRYPT_ERROR***";
         }
     }

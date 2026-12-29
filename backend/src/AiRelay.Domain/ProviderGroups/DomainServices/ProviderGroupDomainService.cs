@@ -40,7 +40,7 @@ public class ProviderGroupDomainService(
 
         var group = new ProviderGroup(
             name: DefaultGroupName,
-            description: "系统默认分组",
+            description: "Default group",
             isDefault: true,
             enableStickySession: true,
             stickySessionExpirationHours: 1,
@@ -99,14 +99,14 @@ public class ProviderGroupDomainService(
 
         if (group.IsDefault && !string.Equals(name, DefaultGroupName, StringComparison.OrdinalIgnoreCase))
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "默认分组名称不可修改");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Cannot rename the default group");
         }
 
         var normalizedAssignedUserIds = NormalizeAssignedUserIds(assignedUserIds);
 
         if (group.IsDefault && normalizedAssignedUserIds.Count > 0)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "默认分组必须保持公开，不能分配给指定用户");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Default group must remain public");
         }
 
         if (!string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase) &&
@@ -133,7 +133,7 @@ public class ProviderGroupDomainService(
 
         if (group.IsDefault)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "默认分组不可删除");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Cannot delete the default group");
         }
 
         if (group.ApiKeyBindings.Any())
@@ -215,7 +215,7 @@ public class ProviderGroupDomainService(
             g => g.IsDefault,
             q => q.OrderBy(g => g.Id),
             cancellationToken)
-            ?? throw new BusinessException(RelayErrorCodes.NotFound, "默认Group not found");
+            ?? throw new BusinessException(RelayErrorCodes.NotFound, "Default group not found");
 
         return defaultGroup.Id;
     }
@@ -240,7 +240,7 @@ public class ProviderGroupDomainService(
         {
             var existingUserIds = existingUsers.Select(x => x.Id).ToHashSet();
             var missingUserIds = assignedUserIds.Where(x => !existingUserIds.Contains(x)).ToList();
-            throw new BusinessException(RelayErrorCodes.NotFound, $"用户不存在: {string.Join(", ", missingUserIds)}");
+            throw new BusinessException(RelayErrorCodes.NotFound, $"User not found: {string.Join(", ", missingUserIds)}");
         }
     }
 }

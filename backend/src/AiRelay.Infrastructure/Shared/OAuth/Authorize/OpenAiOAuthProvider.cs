@@ -46,7 +46,7 @@ public class OpenAiOAuthProvider(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "解析 JWT payload 失败");
+            logger.LogWarning(ex, "Invalid JWT payload");
             return null;
         }
     }
@@ -98,7 +98,7 @@ public class OpenAiOAuthProvider(
         var tokenResponse = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(content);
         if (tokenResponse == null || !tokenResponse.TryGetValue("access_token", out var accessToken))
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "解析 OpenAI Token 响应失败");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Invalid OpenAI token response");
         }
 
         var accessTokenString = accessToken.GetString()!;

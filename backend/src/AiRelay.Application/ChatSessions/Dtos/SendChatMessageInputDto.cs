@@ -9,7 +9,7 @@ namespace AiRelay.Application.ChatSessions.Dtos;
 public class SendChatMessageInputDto
 {
     /// <summary>文本内容</summary>
-    [Required]
+    [Required(ErrorMessage = "{0} is required.")]
     public string Content { get; set; } = string.Empty;
 
     /// <summary>附件列表</summary>

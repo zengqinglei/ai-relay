@@ -165,7 +165,7 @@ public class UsageRecordDomainService(
         }
 
         logger.LogInformation(
-            "清理完成：详情截止 {DetailCutoff:yyyy-MM-dd}，摘要截止 {SummaryCutoff:yyyy-MM-dd}，删除详情 {DeletedDetails} 条，删除摘要 {DeletedSummaries} 条",
+            "Deleted details before {DetailCutoff:yyyy-MM-dd} and summaries before {SummaryCutoff:yyyy-MM-dd}. Details {DeletedDetails}, summaries {DeletedSummaries}",
             detailCutoff,
             summaryCutoff,
             deletedUsageDetailCount + deletedAttemptDetailCount,

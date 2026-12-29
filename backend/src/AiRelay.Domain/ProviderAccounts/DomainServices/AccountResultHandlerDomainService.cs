@@ -40,7 +40,7 @@ public class AccountResultHandlerDomainService(
 
             if (alreadyLocked)
             {
-                logger.LogDebug("账号 {AccountName} 已在熔断期，跳过重复熔断处理", account.Name);
+                logger.LogDebug("Circuit already open for account {AccountName}", account.Name);
                 return;
             }
 
@@ -65,14 +65,14 @@ public class AccountResultHandlerDomainService(
                 var displayName = string.Equals(downModelId, upModelId, StringComparison.OrdinalIgnoreCase)
                     ? upModelId
                     : $"{downModelId} -> {upModelId}";
-                var errorMsg = $"模型 {displayName} 触发熔断 {(int)lockDuration.TotalSeconds}秒，状态码: {statusCode}";
+                var errorMsg = $"Circuit open for model {displayName} for {(int)lockDuration.TotalSeconds}s, status: {statusCode}";
                 account.MarkAsModelRateLimited(upModelId!, displayName, lockDuration, errorMsg);
                 logger.LogWarning(errorMsg);
                 return;
             }
 
             await rateLimitDomainService.LockAsync(account.Id, lockDuration, cancellationToken);
-            var accountErrorMsg = $"账号 {account.Name} 触发熔断 {(int)lockDuration.TotalSeconds}秒，状态码: {statusCode}";
+            var accountErrorMsg = $"Circuit open for account {account.Name} for {(int)lockDuration.TotalSeconds}s, status: {statusCode}";
             account.MarkAsRateLimited(lockDuration, accountErrorMsg);
             logger.LogWarning(accountErrorMsg);
             return;
@@ -81,8 +81,8 @@ public class AccountResultHandlerDomainService(
         // 2. 致命鉴权错误 -> 永久禁用
         if (isOfficialAccount && statusCode is 401 or 403)
         {
-            account.MarkAsError($"鉴权失败: HTTP {statusCode} {errorContent}");
-            logger.LogError("账号 {AccountName} 发生 {StatusCode} 鉴权失败", account.Name, statusCode);
+            account.MarkAsError($"Authentication failed with HTTP {statusCode}");
+            logger.LogError("Account {AccountName} authentication failed with status {StatusCode}", account.Name, statusCode);
         }
     }
 
@@ -115,7 +115,7 @@ public class AccountResultHandlerDomainService(
             var permanentThreshold = isOfficialAccount ? 8 : 11;
             if (newCount > permanentThreshold)
             {
-                var permanentMsg = $"账号 {account.Name} 连续失败次数过多，已永久禁用，状态码: {statusCode}";
+                var permanentMsg = $"Disabled account {account.Name} after repeated failures, status: {statusCode}";
                 account.MarkAsError(permanentMsg);
                 logger.LogError(permanentMsg);
                 return TimeSpan.Zero;

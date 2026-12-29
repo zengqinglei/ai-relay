@@ -28,7 +28,7 @@ public class ClaudeCacheControlCleaner(ILogger<ClaudeCacheControlCleaner> logger
                 return false; // 未超限，无需处理
             }
 
-            logger.LogWarning("检测到 {Count} 个 cache_control 块，超过限制 {Max}，开始移除", count, MaxCacheControlBlocks);
+            logger.LogWarning("Trimming {Count} cache_control blocks to {Max}", count, MaxCacheControlBlocks);
 
             // 3. 超限：优先从 messages 中移除，再从 system 中移除
             while (count > MaxCacheControlBlocks)
@@ -214,7 +214,7 @@ public class ClaudeCacheControlCleaner(ILogger<ClaudeCacheControlCleaner> logger
                     if (blockType == "thinking" && block.ContainsKey("cache_control"))
                     {
                         block.Remove("cache_control");
-                        logger.LogWarning("移除 system 中 thinking 块的非法 cache_control");
+                        logger.LogWarning("Removed invalid cache_control from system thinking block");
                     }
                 }
             }
@@ -241,7 +241,7 @@ public class ClaudeCacheControlCleaner(ILogger<ClaudeCacheControlCleaner> logger
                             if (blockType == "thinking" && block.ContainsKey("cache_control"))
                             {
                                 block.Remove("cache_control");
-                                logger.LogWarning("移除 messages[{MsgIdx}].content[{ContentIdx}] 中 thinking 块的非法 cache_control",
+                                logger.LogWarning("Removed invalid cache_control from messages[{MsgIdx}].content[{ContentIdx}]",
                                     msgIdx, contentIdx);
                             }
                         }

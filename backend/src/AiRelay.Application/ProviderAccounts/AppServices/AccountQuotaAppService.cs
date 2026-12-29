@@ -59,7 +59,7 @@ public class AccountQuotaAppService(
                         },
                         cancellationToken);
                     logger.LogDebug(
-                        "账户 {AccountName} ({Provider} {AuthMethod}) 配额详情: Model={Model}, Remaining={Remaining}, Tier={Tier}",
+                        "Quota for {AccountName} ({Provider} {AuthMethod}): Model={Model}, Remaining={Remaining}, Tier={Tier}",
                         accountToken.Name,
                         accountToken.Provider,
                         accountToken.AuthMethod,
@@ -78,7 +78,7 @@ public class AccountQuotaAppService(
         }
 
         logger.LogInformation(
-            "配额刷新完成: 成功={Success}, 失败={Failure}, 总计={Total}",
+            "Quota refresh completed. Succeeded={Success}, failed={Failure}, total={Total}",
             successCount,
             failureCount,
             accountTokens.Count());

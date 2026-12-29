@@ -35,7 +35,7 @@ public class GoogleSignatureCleaner(
                             if (!parts.Any(p => p?["thoughtSignature"] != null))
                             {
                                 parts.Insert(0, new JsonObject { ["thoughtSignature"] = cachedSignature });
-                                logger.LogDebug("注入签名 Session: {Session}", sessionId);
+                                logger.LogDebug("Injecting signature Session: {Session}", sessionId);
                             }
                         }
                         break;
@@ -96,7 +96,7 @@ public class GoogleSignatureCleaner(
                         var thoughtStr = thoughtVal.GetValue<string>();
                         if (!string.IsNullOrWhiteSpace(thoughtStr))
                         {
-                            logger.LogDebug("正在合并 Google Thought 文本至 Part");
+                            logger.LogDebug("Merging Google thought text into part");
                             if (partObj.TryGetPropertyValue("text", out var textVal) && textVal != null)
                             {
                                 var existingText = textVal.GetValue<string>();
@@ -109,7 +109,7 @@ public class GoogleSignatureCleaner(
                         }
                     }
 
-                    if (partObj.ContainsKey("thoughtSignature")) logger.LogDebug("已移除 thoughtSignature");
+                    if (partObj.ContainsKey("thoughtSignature")) logger.LogDebug("Removed thoughtSignature");
                     partObj.Remove("thoughtSignature");
                     partObj.Remove("thought");
                     cleanedPartCount++;
@@ -155,7 +155,7 @@ public class GoogleSignatureCleaner(
 
         if (cleanedPartCount > 0 || removedPartCount > 0)
         {
-            logger.LogInformation("执行深度清理 (Level {Level}): 清理了 {Cleaned} 个签名并降级思维块，移除了 {Removed} 个工具节点",
+            logger.LogInformation("Fallback level {Level}, cleared {Cleaned} signatures and removed {Removed} tool nodes",
                 degradationLevel, cleanedPartCount, removedPartCount);
         }
 
@@ -262,7 +262,7 @@ public class GoogleSignatureCleaner(
                     if (ExtractSignature(root, out var sig))
                     {
                         signatureCache.CacheSignature(sessionId, sig!);
-                        logger.LogDebug("提取并缓存签名 Session: {Session}, Len: {Len}", sessionId, sig!.Length);
+                        logger.LogDebug("Cached signature Session: {Session}, Len: {Len}", sessionId, sig!.Length);
                         _buffer.SetLength(0);
                         _signatureExtracted = true;
                         break;

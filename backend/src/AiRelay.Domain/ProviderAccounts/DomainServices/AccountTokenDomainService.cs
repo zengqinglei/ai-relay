@@ -121,12 +121,12 @@ public class AccountTokenDomainService(
                 {
                     accountToken.ExtraProperties["project_id"] = result.ProjectId;
                     accountToken.Update(accountToken.Name, accountToken.BaseUrl, accountToken.Description, accountToken.MaxConcurrency, accountToken.ExtraProperties);
-                    logger.LogInformation("自动获取 Project ID 成功: {ProjectId}", result.ProjectId);
+                    logger.LogInformation("Resolved project: {ProjectId}", result.ProjectId);
                 }
             }
             else
             {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"账户验证失败：{result.Error}");
+                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Account validation failed");
             }
         }
         return await accountTokenRepository.InsertAsync(accountToken, cancellationToken: cancellationToken);
@@ -176,11 +176,11 @@ public class AccountTokenDomainService(
                 accountToken.Name, accountToken.Provider, accountToken.AuthMethod, remainingMinutes ?? 0);
 
             if (string.IsNullOrEmpty(accountToken.RefreshToken))
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"账户 '{accountToken.Name}' 无可用的 RefreshToken");
+                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Missing refresh token for '{accountToken.Name}'");
 
             var authProvider = serviceProvider.GetKeyedService<IOAuthProvider>(accountToken.Provider);
             if (authProvider == null)
-                throw new BusinessException(RelayErrorCodes.NotFound, $"未找到 {accountToken.Provider} Token 刷新服务");
+                throw new BusinessException(RelayErrorCodes.NotFound, $"No token refresh service for {accountToken.Provider}");
 
             try
             {
@@ -209,11 +209,11 @@ public class AccountTokenDomainService(
                 // 重试没有意义，直接标记为 Error 状态并持久化阻止后续重试
                 var description = $"Invalid credential: {ex.Message}";
                 logger.LogError(ex,
-                    "检测到不可恢复凭证错误，标记账号为异常状态: Name={Name}, Provider={Provider}",
+                    "Marking account unavailable after a permanent credential error: Name={Name}, Provider={Provider}",
                     accountToken.Name, accountToken.Provider);
                 accountToken.MarkAsError(description);
                 try { await accountTokenRepository.UpdateAsync(accountToken, cancellationToken); }
-                catch (Exception saveEx) { logger.LogWarning(saveEx, "持久化账号 Error 状态失败: Name={Name}", accountToken.Name); }
+                catch (Exception saveEx) { logger.LogWarning(saveEx, "Failed to persist account error: Name={Name}", accountToken.Name); }
                 throw; // 上报调用方，差异化处理
             }
         }
@@ -261,7 +261,7 @@ public class AccountTokenDomainService(
         }
 
         // 5. 基准模型兜底 (Baseline)
-        logger.LogDebug("模型缓存未命中，降级静态匹配: AccountName={Name}, Provider={Provider}, Model={Model}",
+        logger.LogDebug("Cache miss, using static matching: AccountName={Name}, Provider={Provider}, Model={Model}",
             account.Name, account.Provider, requestedModel);
 
         var baselineModels = modelProvider.GetAvailableModels(account.Provider);
@@ -452,7 +452,7 @@ public class AccountTokenDomainService(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "更新上游模型缓存失败: Name={Name}, Provider={Provider}",
+                logger.LogWarning(ex, "Failed to update model cache: Name={Name}, Provider={Provider}",
                     account.Name, account.Provider);
             }
 

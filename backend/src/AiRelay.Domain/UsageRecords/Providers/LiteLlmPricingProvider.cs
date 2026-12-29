@@ -60,7 +60,7 @@ public class LiteLlmPricingProvider(
 
         if (shortNameMatch != null)
         {
-            logger.LogInformation("通过短模型名匹配找到模型定价: {Input} -> {Match}", modelName, shortNameMatch);
+            logger.LogInformation("Matched price by short model name: {Input} -> {Match}", modelName, shortNameMatch);
             return pricingData[shortNameMatch];
         }
 
@@ -88,12 +88,12 @@ public class LiteLlmPricingProvider(
 
             if (suffixMatch != null)
             {
-                logger.LogInformation("通过后缀匹配找到模型定价: {Input} -> {Match}", modelName, suffixMatch);
+                logger.LogInformation("Matched price by suffix: {Input} -> {Match}", modelName, suffixMatch);
                 return pricingData[suffixMatch];
             }
         }
 
-        logger.LogWarning("未找到模型定价: {ModelName}", modelName);
+        logger.LogWarning("Missing model price: {ModelName}", modelName);
         return null;
     }
 
@@ -124,7 +124,7 @@ public class LiteLlmPricingProvider(
         var url = _pricingOptions.RemoteUrl;
         if (string.IsNullOrWhiteSpace(url))
         {
-            logger.LogWarning("未配置 Pricing:RemoteUrl，尝试使用本地备份");
+            logger.LogWarning("No pricing URL, using local prices");
             await LoadLocalFileAsync(cancellationToken);
             return;
         }
@@ -162,13 +162,13 @@ public class LiteLlmPricingProvider(
                 var existing = await File.ReadAllTextAsync(path, cancellationToken);
                 if (existing == json)
                 {
-                    logger.LogDebug("本地备份文件内容无变化，跳过写入");
+                    logger.LogDebug("Local prices unchanged");
                     return;
                 }
             }
 
             await File.WriteAllTextAsync(path, json, cancellationToken);
-            logger.LogDebug("本地备份文件已更新: {Path}", path);
+            logger.LogDebug("Updated local prices: {Path}", path);
         }
         catch (Exception ex)
         {
@@ -183,7 +183,7 @@ public class LiteLlmPricingProvider(
             var path = _pricingOptions.LocalPath;
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             {
-                logger.LogError("本地备份文件不存在: {Path}", path);
+                logger.LogError("Local price file not found: {Path}", path);
                 return;
             }
 
@@ -219,7 +219,7 @@ public class LiteLlmPricingProvider(
             }
 
             cache.Set(CacheKey, pricingMap, CacheDuration);
-            logger.LogInformation("模型价格表已缓存，包含 {Count} 个模型", pricingMap.Count);
+            logger.LogInformation("Cached prices for {Count} models", pricingMap.Count);
         }
 
         return Task.CompletedTask;

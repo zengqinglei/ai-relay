@@ -18,7 +18,7 @@ public sealed class SignatureCacheCleanupBackgroundService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogInformation("签名缓存清理服务已启动，清理间隔: {Interval}", CleanupInterval);
+        logger.LogInformation("Started signature cleanup, interval: {Interval}", CleanupInterval);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -35,10 +35,10 @@ public sealed class SignatureCacheCleanupBackgroundService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "清理签名缓存时发生错误");
+                logger.LogError(ex, "Signature cleanup failed");
             }
         }
 
-        logger.LogInformation("签名缓存清理服务已停止");
+        logger.LogInformation("Stopped signature cleanup");
     }
 }

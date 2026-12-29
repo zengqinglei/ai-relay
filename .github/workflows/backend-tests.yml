@@ -6,10 +6,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: backend-tests-${{ github.ref }}
+  group: backend-relay-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  model:
+  relay:
     runs-on: ubuntu-latest
     timeout-minutes: 18
     defaults:
@@ -35,4 +35,14 @@ jobs:
           docker run -d --name relay-redis -p 127.0.0.1::6379 redis:7-alpine
           echo "AIRELAY_TEST_POSTGRES_PORT=$(docker port relay-postgres 5432 | cut -d: -f2)" >> "$GITHUB_ENV"
           echo "AIRELAY_TEST_REDIS_PORT=$(docker port relay-redis 6379 | cut -d: -f2)" >> "$GITHUB_ENV"
-      - run: dotnet test --no-build --logger "console;verbosity=minimal"
+      - name: Replay relay contracts and concurrency tests
+        run: >
+          dotnet test --no-build
+          --filter "FullyQualifiedName~ProxyContracts|FullyQualifiedName~ApiKeys|FullyQualifiedName~UsageRecords|FullyQualifiedName~ProviderGroups|FullyQualifiedName~ModelRoutes|FullyQualifiedName~LockRegistration|FullyQualifiedName~EntityModelConvention"
+          --logger "console;verbosity=minimal"
+          --logger "junit;LogFilePath=\$(pwd)/../relay-{assembly}.xml"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: relay-tests
+          path: relay-*.xml

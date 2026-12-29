@@ -97,7 +97,7 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
             var fallbackUrl = GetFallbackBaseUrl((int)response.StatusCode);
             if (fallbackUrl != null && !hasTriedFallback)
             {
-                Logger.LogWarning("端点异常 ({StatusCode})，切换备用端点", response.StatusCode);
+                Logger.LogWarning("Endpoint failed ({StatusCode}), switching endpoint", response.StatusCode);
                 response.Dispose();
                 hasTriedFallback = true;
                 up.BaseUrl = fallbackUrl;
@@ -136,7 +136,7 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
         catch (Exception ex) when (ex is HttpRequestException || ex is IOException || ex is System.Net.Sockets.SocketException)
         {
             // 网络传输层异常（SSL 握手失败、DNS 失败、连接重置等）→ 转译为 502，触发中间件重试/切号
-            var errorMsg = $"网络传输层异常 ({ex.GetType().Name}): {ex.Message}";
+            var errorMsg = $"Transport error ({ex.GetType().Name}): {ex.Message}";
             Logger.LogWarning(ex, errorMsg);
             return new ProxyResponse(false, 502, [], errorMsg, null);
         }

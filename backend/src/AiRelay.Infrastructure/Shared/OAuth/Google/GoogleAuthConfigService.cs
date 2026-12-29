@@ -40,7 +40,7 @@ public class GoogleAuthConfigService(Microsoft.Extensions.Options.IOptions<Provi
                          "https://www.googleapis.com/auth/userinfo.email " +
                          "https://www.googleapis.com/auth/userinfo.profile"
             },
-            _ => throw new BusinessException(RelayErrorCodes.InvalidRequest, $"提供商 {provider} 不支持 Google OAuth 配置")
+            _ => throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Google OAuth is not supported for {provider}")
         };
     }
 }

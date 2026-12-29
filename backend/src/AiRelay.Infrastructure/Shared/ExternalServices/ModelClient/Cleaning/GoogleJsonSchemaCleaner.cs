@@ -124,7 +124,7 @@ public class GoogleJsonSchemaCleaner(ILogger<GoogleJsonSchemaCleaner> logger)
                         // 无法解析的引用，降级为 string
                         obj["type"] = "string";
                         AppendDescription(obj, $"(Unresolved $ref: {refPath})");
-                        logger.LogWarning("无法解析的 schema 引用: {RefPath}", refPath);
+                        logger.LogWarning("Unresolved schema reference: {RefPath}", refPath);
                     }
                 }
             }

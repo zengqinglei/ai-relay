@@ -55,7 +55,7 @@ public class AccountFingerprintDomainService(
         // 保存到数据库
         await fingerprintRepository.InsertAsync(fingerprint, cancellationToken);
 
-        logger.LogInformation("Created account fingerprint，ClientId: {ClientId}, AccountTokenId: {AccountTokenId}",
+        logger.LogInformation("Created account fingerprint, ClientId: {ClientId}, AccountTokenId: {AccountTokenId}",
             fingerprint.ClientId, accountTokenId);
 
         return fingerprint;

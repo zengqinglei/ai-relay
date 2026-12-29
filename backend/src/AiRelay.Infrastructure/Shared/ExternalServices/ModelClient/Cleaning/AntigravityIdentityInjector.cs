@@ -96,7 +96,7 @@ public class AntigravityIdentityInjector(ILogger<AntigravityIdentityInjector> lo
                         {
                             shouldFilter = true;
                             modified = true;
-                            logger.LogDebug("过滤带前缀的 systemInstruction 部分: {Prefix}", prefix);
+                            logger.LogDebug("Filtered prefixed systemInstruction: {Prefix}", prefix);
                             break;
                         }
                     }
