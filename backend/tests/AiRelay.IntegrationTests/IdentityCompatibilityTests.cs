@@ -62,6 +62,24 @@ public sealed class IdentityCompatibilityTests(ProjectWebApplicationFactory fact
     }
 
     [Fact]
+    public async Task Refresh_token_from_an_unrecognized_session_returns_invalid_grant()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var (clientId, secret) = await CreateClientAsync(admin.Client, "profile");
+        using var client = CreateHttpsClient(Factory);
+        using var response = await client.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token",
+            ["client_id"] = clientId,
+            ["client_secret"] = secret,
+            ["refresh_token"] = Guid.NewGuid().ToString("N")
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("invalid_grant", error.GetProperty("error").GetString());
+    }
+
+    [Fact]
     public async Task Userinfo_preserves_subject_profile_email_and_role_fields_for_get_and_post()
     {
         using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);

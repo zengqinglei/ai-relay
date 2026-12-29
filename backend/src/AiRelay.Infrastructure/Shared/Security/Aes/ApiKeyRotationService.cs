@@ -81,7 +81,7 @@ public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> c
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         await using var tableLock = new NpgsqlCommand(
-            """LOCK TABLE airelay."AccountTokens", airelay."ApiKeys" IN SHARE ROW EXCLUSIVE MODE""", connection);
+            """LOCK TABLE airelay."ApiKeys", airelay."AccountTokens" IN SHARE ROW EXCLUSIVE MODE""", connection) { CommandTimeout = 0 };
         await tableLock.ExecuteNonQueryAsync(cancellationToken);
         var count = await RotateRowsAsync(db, current, previous, fallback, cancellationToken);
         if (await AccountCredentialStore.ProcessAsync(connection, options.Value, false, true, cancellationToken) != 0)
@@ -110,10 +110,7 @@ public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> c
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
         var tx = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
 
-        // 同一事务中的表锁排斥其他轮换和并发写入，等待前一个实例提交后再读取。
-        await using var tableLock = new NpgsqlCommand(
-            """LOCK TABLE airelay."ApiKeys" IN SHARE ROW EXCLUSIVE MODE""", connection, tx) { CommandTimeout = 0 };
-        await tableLock.ExecuteNonQueryAsync(cancellationToken);
+        // 轮换和升级入口都在同一事务中先锁定两张表，再读取并更新。
 
         var rows = db.ApiKeys.IgnoreQueryFilters().AsNoTracking().OrderBy(k => k.Id)
             .Select(k => new { k.Id, k.EncryptedSecret, k.SecretHash });

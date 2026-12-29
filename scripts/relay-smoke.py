@@ -96,6 +96,8 @@ def migrate(*args, success=True, contains=None, overrides=None):
                             r"Expected the complete 1.x history.*|Missing super administrator.*|"
                             r"Resolve the reported rows.*|Use a single Default connection.*)", line):
                 print(line, flush=True)
+        kinds = re.findall(r"(?:\b[A-Za-z.]{1,90}Exception\b|\b[0-9]{2}[0-9A-Z]{3}:|at AiRelay\.[A-Za-z.]{1,130}\()", text)
+        print("Exception types and frames", sorted(set(kinds))[:15], flush=True)
         raise RuntimeError("Unexpected migration result for " + " ".join(args))
 
 
@@ -159,7 +161,7 @@ def start(image, overrides=None):
     run_image(image, name="relay-app", overrides=overrides)
     for _ in range(90):
         try:
-            request("/api/health" if image == OLD else "/healthz/ready")
+            request("/healthz/ready" if image == IMAGE else "/api/health")
             return
         except (ConnectionError, OSError, RuntimeError, http.client.HTTPException):
             time.sleep(1)
@@ -277,8 +279,16 @@ def legacy():
         DATABASE = "fresh"
     start(OLD)
     admin, api_key, group_id = seed()
-    request("/api/v1/users", {"username": "member", "email": "member@example.test",
-            "password": PASSWORD, "roles": ["Member"]}, admin)
+    # 沿用原镜像生成的密码哈希，两版的管理端认证方式不同。
+    sql("""
+        INSERT INTO public."Users" ("Id", "Username", "Email", "EmailConfirmed", "PasswordHash",
+          "PhoneNumberConfirmed", "IsActive", "IsLocked", "AccessFailedCount", "CreationTime", "IsDeleted")
+        SELECT gen_random_uuid(), 'member', 'member@example.test', true, "PasswordHash", false, true, false, 0, now(), false
+        FROM public."Users" WHERE "Username"='admin';
+        INSERT INTO public."UserRoles" ("Id", "UserId", "RoleId", "CreationTime", "IsDeleted")
+        SELECT gen_random_uuid(), u."Id", r."Id", now(), false FROM public."Users" u
+        CROSS JOIN public."Roles" r WHERE u."Username"='member' AND r."Name"='Member';
+    """)
     login("member")
     if VERSION != "v1.11.0":
         secret = create_service(admin)
