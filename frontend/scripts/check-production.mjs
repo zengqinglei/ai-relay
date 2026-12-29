@@ -8,7 +8,9 @@ for await (const file of glob(root + '/browser/**/*.js.map')) {
 }
 if (
   !paths.size ||
-  [...paths].some((path) => /(^|\/)_mock\/(?!core\/providers\.ts$)|environment\.pages\.ts$/.test(path))
+  [...paths].some((path) =>
+    /(^|\/)_mock\/(?!core\/providers\.ts$)|environment\.pages\.ts$/.test(path),
+  )
 ) {
   throw new Error(
     'Expected a production build without mock implementations or preview configuration',
