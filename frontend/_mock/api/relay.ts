@@ -1,0 +1,91 @@
+import {PERMISSIONS} from '../../src/app/shared/constants/permission.constants';
+import {requirePermission} from './authorization';
+import {ProviderGroupOutputDto,CreateProviderGroupInputDto} from '../../src/app/features/platform/dtos/provider-group.dto';
+import {ApiKeyOutputDto,CreateApiKeyInputDto} from '../../src/app/features/platform/dtos/subscription.dto';
+import {UsageRecordOutputDto} from '../../src/app/features/platform/dtos/usage.dto';
+import {MockRequest,MockResponse,MockException} from '../core/models';
+import {USERS} from '../data/user';
+import {getCurrentUser} from '../utils/current-user';
+import {accounts} from './account-token';
+
+const now=Date.now();
+const iso=(offset:number)=>new Date(now+offset).toISOString();
+function page<T>(items:T[],req:MockRequest){
+ const start=Number(req.queryParams['offset']??0);
+ return {items:items.slice(start,start+Number(req.queryParams['limit']??20)),totalCount:items.length};
+}
+function find<T extends {id:string}>(items:T[],req:MockRequest){
+ const item=items.find(x=>x.id===req.params.id);
+ if(!item)throw new MockException(404,{message:'Record not found'});
+ return item;
+}
+function remove<T extends {id:string}>(items:T[],req:MockRequest){
+ items.splice(items.indexOf(find(items,req)),1);return new MockResponse({status:204});
+}
+function query(req:MockRequest,key:string){return String(req.queryParams[key]??'');}
+function matches(req:MockRequest,key:string,value:unknown){return !query(req,key)||query(req,key)===String(value);}
+function keyword(req:MockRequest,...fields:(string|undefined)[]){return fields.join(' ').toLowerCase().includes(query(req,'keyword').toLowerCase());}
+const groupData:ProviderGroupOutputDto[]=['Production','Research','Sandbox','Vision'].map((name,i)=>({id:'group-'+(i+1),name,description:['Core services','Experiments','Testing','Images'][i],isDefault:i===0,isPublic:i!==1,scopeType:i===1?'Private':'Public',assignedUserIds:i===1?[USERS[0]!.id]:[],enableStickySession:i!==2,stickySessionExpirationHours:12,rateMultiplier:[1,0.8,0.5,1.2][i]!,creationTime:iso(-86400000*(59-i)),supportedRouteProfiles:['ChatCompletions','OpenAiResponses','ClaudeMessages','GeminiBeta'],accountCount:6}));
+function groupView(group:ProviderGroupOutputDto){
+ return {...group,accountCount:accounts.filter(a=>a.providerGroupIds.includes(group.id)).length,assignedUsernames:group.assignedUserIds?.map(id=>USERS.find(u=>u.id===id)?.username??id)};
+}
+function saveGroup(input:CreateProviderGroupInputDto,current?:ProviderGroupOutputDto){
+ const isPublic=!input.assignedUserIds?.length;
+ const group:ProviderGroupOutputDto={id:crypto.randomUUID(),accountCount:0,supportedRouteProfiles:[],creationTime:new Date().toISOString(),...current,...input,isPublic,scopeType:isPublic?'Public':'Private'};
+ if(current)Object.assign(current,group);else groupData.unshift(group);
+ return groupView(group);
+}
+const keys:ApiKeyOutputDto[]=Array.from({length:32},(_,i)=>{
+ const owner=USERS[i%4===2?1:0]!;
+ const group=groupData[i%4]!;
+ const usageToday=900-i*18;
+ return {id:'sub-'+(i+1),name:['Atlas','Studio','Beacon','Orbit'][i%4]+(i<4?'':' '+(i+1)),userId:owner.id,isActive:i%8!==7,creationTime:iso(-86400000*(47-i)),expiresAt:i===7?iso(-86400000):i<3?iso((i+1)*86400000):undefined,lastUsedAt:iso(-63000*i),usageToday,usageTotal:usageToday*72,costToday:usageToday*0.011,costTotal:usageToday*0.762,tokensToday:usageToday*823,tokensTotal:usageToday*78920,bindings:[{priority:1,providerGroupId:group.id,providerGroupName:group.name,creationTime:iso(-86400000),supportedRouteProfiles:group.supportedRouteProfiles}]};
+});
+function keyView(item:ApiKeyOutputDto){
+ return {...item,username:USERS.find(u=>u.id===item.userId)?.username,bindings:item.bindings.map(b=>({...b,providerGroupName:groupData.find(g=>g.id===b.providerGroupId)?.name??'-'}))};
+}
+function saveKey({name,description,expiresAt,bindings}:CreateApiKeyInputDto,current?:ApiKeyOutputDto){
+ const item:ApiKeyOutputDto={id:crypto.randomUUID(),userId:getCurrentUser()?.id??'',creationTime:new Date().toISOString(),isActive:true,usageToday:0,usageTotal:0,costToday:0,costTotal:0,tokensToday:0,tokensTotal:0,...current,name,description,expiresAt,bindings:bindings.map(b=>({...b,providerGroupName:groupData.find(g=>g.id===b.providerGroupId)?.name??'-',creationTime:new Date().toISOString(),supportedRouteProfiles:[]}))};
+ if(current)Object.assign(current,item);else keys.unshift(item);
+ return keyView(item);
+}
+const history:UsageRecordOutputDto[]=Array.from({length:76},(_,i)=>{
+ const a=accounts[i%accounts.length]!;
+ const k=keys[i%keys.length]!;
+ const error=i%11===3,model=['gpt-4.1','claude-sonnet-4','gemini-2.5-pro','gemini-2.5-flash','deepseek-chat'][i%5]!;
+ const inputTokens=331+i*32,outputTokens=error?0:93+i*11,cacheReadTokens=96;
+ return {id:'request-'+(i+1),userId:k.userId,username:USERS.find(u=>u.id===k.userId)?.username,creationTime:iso(-120000-i*1500000),apiKeyName:k.name,sessionId:'session-'+Math.floor(i/3),provider:a.provider,authMethod:a.authMethod,providerGroupName:k.bindings[0]?.providerGroupName,accountTokenName:a.name,downModelId:model,upModelId:model,downRequestUrl:a.provider==='Claude'?'/v1/messages':'/v1/chat/completions',downRequestMethod:'POST',isStreaming:i%3!==0,downUserAgent:'Demo client',downClientIp:'192.0.2.'+(i+1),inputTokens,outputTokens,cacheReadTokens,totalTokens:inputTokens+outputTokens+(a.provider==='Claude'?cacheReadTokens:0),source:'ApiProxy',finalCost:error?0:(inputTokens+outputTokens)*0.000012,status:error?'Failed':'Success',upStatusCode:error?429:200,downStatusCode:error?429:200,durationMs:465+29*i,statusDescription:error?'HTTP 429':undefined,attemptCount:i%4===0?2:1};
+});
+function detail(req:MockRequest){
+ const row=find(history,req);
+ const response=JSON.stringify({model:row.upModelId,status:row.status});
+ const request=JSON.stringify({model:row.downModelId,stream:row.isStreaming});
+ return {usageRecordId:row.id,downRequestUrl:row.downRequestUrl,downRequestHeaders:'Content-Type: application/json',downRequestBody:request,downResponseBody:response,attempts:Array.from({length:row.attemptCount??1},(_,i)=>{
+ const retry=i+1!==(row.attemptCount??1);
+ return {attemptNumber:i+1,startTime:row.creationTime,endTime:new Date(Date.parse(row.creationTime)+(row.durationMs??0)).toISOString(),provider:row.provider,authMethod:row.authMethod,accountTokenName:row.accountTokenName,upModelId:row.upModelId,upRequestUrl:row.downRequestUrl,upStatusCode:retry?503:row.upStatusCode,durationMs:row.durationMs,status:retry?'Failed':row.status,upRequestBody:request,upResponseBody:retry?'HTTP 503':response};
+ })};
+}
+const routes={
+ 'GET /api/v1/provider-groups':(req:MockRequest)=>page(groupData.filter(g=>keyword(req,g.name,g.description)&&matches(req,'isPublic',g.isPublic)&&(!query(req,'assignedUserId')||g.assignedUserIds?.includes(query(req,'assignedUserId')))&&(!query(req,'provider')||accounts.some(a=>a.provider===query(req,'provider')&&a.providerGroupIds.includes(g.id)))).map(groupView),req),
+ 'GET /api/v1/provider-groups/visible':()=>groupData.filter(g=>g.isPublic||g.assignedUserIds?.includes(getCurrentUser()?.id??'')).map(groupView),
+ 'GET /api/v1/provider-groups/:id':(req:MockRequest)=>groupView(find(groupData,req)),
+ 'POST /api/v1/provider-groups':(req:MockRequest)=>saveGroup(req.body),
+ 'PUT /api/v1/provider-groups/:id':(req:MockRequest)=>saveGroup(req.body,find(groupData,req)),
+ 'DELETE /api/v1/provider-groups/:id':(req:MockRequest)=>remove(groupData,req),
+ 'GET /api/v1/api-keys':(req:MockRequest)=>page(keys.filter(k=>keyword(req,k.name,k.description)&&matches(req,'isActive',k.isActive)&&(query(req,'onlyCurrentUser')!=='true'||k.userId===getCurrentUser()?.id)).map(keyView),req),
+ 'GET /api/v1/api-keys/:id':(req:MockRequest)=>keyView(find(keys,req)),
+ 'POST /api/v1/api-keys':(req:MockRequest)=>saveKey(req.body),
+ 'PUT /api/v1/api-keys/:id':(req:MockRequest)=>saveKey(req.body,find(keys,req)),
+ 'DELETE /api/v1/api-keys/:id':(req:MockRequest)=>remove(keys,req),
+ 'PATCH /api/v1/api-keys/:id/enable':(req:MockRequest)=>{const key=find(keys,req);key.isActive=true;if(req.body.expiresAt)key.expiresAt=req.body.expiresAt;return new MockResponse({status:204});},
+ 'PATCH /api/v1/api-keys/:id/disable':(req:MockRequest)=>{find(keys,req).isActive=false;return new MockResponse({status:204});},
+ 'GET /api/v1/usage-records':(req:MockRequest)=>page(history.filter(r=>keyword(req,r.downModelId,r.apiKeyName,r.accountTokenName)&&matches(req,'sessionId',r.sessionId)&&matches(req,'provider',r.provider)&&matches(req,'status',r.status)&&matches(req,'authMethod',r.authMethod)&&(!query(req,'providerGroupId')||groupData.find(g=>g.id===query(req,'providerGroupId'))?.name===r.providerGroupName)&&(!query(req,'startTime')||r.creationTime>=query(req,'startTime'))&&(!query(req,'endTime')||r.creationTime<query(req,'endTime'))&&(query(req,'onlyCurrentUser')!=='true'||r.userId===getCurrentUser()?.id)),req),
+ 'GET /api/v1/usage-records/:id/detail':detail
+};
+
+export const RELAY_API=Object.fromEntries(Object.entries(routes).map(([key,handler])=>[key,(req:MockRequest)=>{
+ const action=key.startsWith('POST')?'create':key.startsWith('DELETE')?'delete':key.startsWith('GET')?'default':'update';
+ if(key.includes('/usage-records'))requirePermission(PERMISSIONS.usage.default);
+ else if(!key.endsWith('/visible'))requirePermission((key.includes('/api-keys')?PERMISSIONS.subscriptions:PERMISSIONS.groups)[action]);
+ return handler(req);
+}]));

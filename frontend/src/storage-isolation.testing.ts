@@ -6,4 +6,6 @@ import { beforeEach } from 'vitest';
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  // 模板测试默认装载英文词条。显式指定测试语言，防止首次渲染中途切换。
+  localStorage.setItem('app_lang', 'en');
 });

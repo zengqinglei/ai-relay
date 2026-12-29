@@ -1,0 +1,73 @@
+<ng-container *transloco="let t">
+<div class="@container flex h-full flex-col gap-6 overflow-y-auto p-4 sm:p-6 *:shrink-0">
+<app-page-header icon="lucideChartColumn"></app-page-header>
+
+<div appToolbarFit #fit="appToolbarFit" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+<div data-toolbar-left class="flex min-w-0 flex-auto flex-wrap items-center gap-3">
+<form class="w-full sm:w-52" (submit)="$event.preventDefault();list.navigate({keyword:search.value.trim()||null,page:1})"><input #search hlmInput type="search" class="w-full" autocomplete="off" [attr.aria-label]="t('usage.search')" [placeholder]="t('usage.search')" [value]="params().get('keyword')??''" (search)="list.navigate({keyword:search.value.trim()||null,page:1})"/></form>
+<app-status-segment-filter [label]="t('usage.status')" [value]="params().get('status')" [options]="[{label:t('usage.Success'),value:'Success'},{label:t('usage.Failed'),value:'Failed'},{label:t('usage.InProgress'),value:'InProgress'}]" (valueChange)="list.navigate({status:$event,page:1})"/>
+<app-faceted-filter [label]="t('usage.provider')" [value]="params().get('provider')" [options]="providers()" [clearLabel]="t('usage.clear')" [emptyLabel]="t('usage.empty')" (valueChange)="list.navigate({provider:$event,page:1})"/>
+
+<app-faceted-filter [label]="t('usage.auth')" [value]="params().get('authMethod')" [options]="methods()" [clearLabel]="t('usage.clear')" [emptyLabel]="t('usage.empty')" (valueChange)="list.navigate({authMethod:$event,page:1})"/><app-faceted-filter [label]="t('usage.group')" [value]="params().get('providerGroupId')" [options]="groups()" [clearLabel]="t('usage.clear')" [emptyLabel]="t('usage.empty')" (valueChange)="list.navigate({providerGroupId:$event,page:1})"/>
+</div>
+<div class="flex items-center gap-2">
+<app-list-filter-reset [active]="filtered()" (resetFilters)="reset();search.value=''" [rangeSelected]="!!selectedRange()" [rangeFormat]="formatRange()" [rangePlaceholder]="t('common.dateRangePlaceholder')">
+<ng-template #dateRange>
+<label class="sr-only" for="filter-date-range">{{t('usage.range')}}</label>
+<hlm-date-range-picker [class]="fit.collapsed() ? 'w-full' : 'w-(--toolbar-range-width)'" align="end" [date]="selectedRange()" [formatDates]="formatRange()" (dateChange)="onRangeChange($event)">
+<hlm-date-range-input class="w-full" inputId="filter-date-range" showClear [placeholder]="t('common.dateRangePlaceholder')" [clearAriaLabel]="t('common.clearFilter')" [calendarAriaLabel]="t('usage.range')" [parseDate]="parseRangeInput()" [formatInputDates]="formatRange()"/>
+</hlm-date-range-picker></ng-template></app-list-filter-reset>
+<button hlmBtn size="icon" variant="secondary" data-toolbar-action [attr.aria-label]="t('common.refresh')" [hlmTooltip]="t('common.refresh')" (click)="list.refresh.next()"><ng-icon name="lucideRefreshCw" [class.animate-spin]="list.loading()"/></button></div></div>
+<app-relay-table [rows]="list.rows()" [total]="list.total()" [columns]="columns" [labels]="labels" [pagination]="list.pagination()" (paginationChange)="list.paginate($event)" [error]="list.error()" [loading]="list.loading()" [filtered]="filtered()" (retry)="list.refresh.next()" (clearFilters)="reset();search.value=''">
+<ng-template [appColumnValue]="list.rows()" let-row let-id="id">
+@switch(id){
+@case('model'){ <button hlmBtn variant="link" class="min-w-0 flex-col items-start gap-0 p-0" (click)="list.navigate({detail:row.id})"><span class="max-w-full truncate">{{row.downModelId||row.upModelId}}</span><span class="text-muted-foreground text-xs">{{t('relay.labels.'+row.provider)}} · {{row.isStreaming?t('usage.stream'):t('usage.plain')}}</span></button> }
+@case('status'){ <span hlmBadge [variant]="row.status==='Failed'?'destructive':'outline'">{{row.downStatusCode}} · {{t('usage.'+row.status)}}</span> }
+@case('name'){ {{row.apiKeyName}} }
+@case('tokens'){ {{row.totalTokens|appNumber:'integer':locale()}} }
+@case('duration'){ {{row.durationMs|appNumber:'integer':locale()}} }
+@case('cost'){ {{row.finalCost|appNumber:'charge':locale()}} }
+@case('time'){ {{row.creationTime|appDate:'full':zone():locale()}} }
+@case('actions'){
+<div class="flex items-center justify-end gap-1">
+<button data-testid="usage-details" hlmBtn variant="ghost" size="icon-sm" [hlmTooltip]="t('common.details')" [attr.aria-label]="t('common.details')" (click)="list.navigate({detail:row.id})"><ng-icon name="lucideEye"/></button>
+</div>}
+}</ng-template></app-relay-table>
+
+<hlm-sheet side="right" [state]="params().get('detail')?'open':'closed'" (stateChanged)="$event==='closed'&&list.navigate({detail:null})">
+<hlm-sheet-content *hlmSheetPortal class="sm:max-w-xl">
+<div hlmSheetHeader><h2 hlmSheetTitle>{{t('usage.detail')}}</h2><p hlmSheetDescription>{{row()?.downModelId}} · {{row()?.provider?t('relay.labels.'+row()?.provider):'-'}}</p></div>
+<div class="flex flex-col gap-6 overflow-y-auto p-4" data-testid="usage-drawer">
+@if(detail();as trace){
+@if(row();as item){<dl class="field-panel grid grid-cols-[8rem_minmax(0,1fr)] gap-3 text-sm"><dt class="text-muted-foreground">{{t('usage.user')}}</dt><dd class="break-all">{{(item.username)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.name')}}</dt><dd class="break-all">{{(item.apiKeyName)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.model')}}</dt><dd class="break-all">{{(item.upModelId)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.sourceModel')}}</dt><dd class="break-all">{{(item.downModelId)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.account')}}</dt><dd class="break-all">{{(item.accountTokenName)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.group')}}</dt><dd class="break-all">{{(item.providerGroupName)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.auth')}}</dt><dd class="break-all">{{item.authMethod?t('relay.labels.'+item.authMethod):'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.session')}}</dt><dd class="break-all">{{(item.sessionId)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.time')}}</dt><dd class="break-all">{{(item.creationTime|appDate:'full':zone():locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.path')}}</dt><dd class="break-all">{{(item.downRequestUrl)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.client')}}</dt><dd class="break-all">{{(item.downClientIp)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.down')}}</dt><dd class="break-all">{{(item.downStatusCode)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.up')}}</dt><dd class="break-all">{{(item.upStatusCode)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.duration')}}</dt><dd class="break-all">{{(item.durationMs|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.input')}}</dt><dd class="break-all">{{(item.inputTokens|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.output')}}</dt><dd class="break-all">{{(item.outputTokens|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.read')}}</dt><dd class="break-all">{{(item.cacheReadTokens|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.write')}}</dt><dd class="break-all">{{(item.cacheCreationTokens|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.tokens')}}</dt><dd class="break-all">{{(item.totalTokens|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('usage.cost')}}</dt><dd class="break-all">{{(item.finalCost|appNumber:'charge':locale())||'-'}}</dd></dl>}
+<section class="flex flex-col gap-3">
+@if(trace.downRequestHeaders;as value){<h4 class="text-muted-foreground text-xs">{{t('usage.headers')}}</h4><pre class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all">{{value}}</pre>}@if(trace.downRequestBody;as value){<h4 class="text-muted-foreground text-xs">{{t('usage.request')}}</h4><pre class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all">{{value}}</pre>}@if(trace.downResponseBody;as value){<h4 class="text-muted-foreground text-xs">{{t('usage.response')}}</h4><pre class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all">{{value}}</pre>}
+</section>
+<h3 class="text-sm font-semibold">{{t('usage.attempts')}}</h3>
+@for(a of trace.attempts;track a.attemptNumber){
+<details class="rounded-lg border p-3 text-sm"><summary class="cursor-pointer">{{t('usage.attempt',{n:a.attemptNumber})}} · {{a.accountTokenName}} · {{a.upStatusCode}}</summary>
+<div class="mt-3 flex flex-col gap-3"><p>{{a.startTime | appDate:'full':zone():locale()}} · {{a.upModelId}} · {{a.durationMs}} ms</p><p class="break-all">{{a.upRequestUrl}}</p>
+@if(a.upRequestHeaders;as value){<h4 class="text-muted-foreground text-xs">{{t('usage.headers')}}</h4><pre class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all">{{value}}</pre>}@if(a.upRequestBody;as value){<h4 class="text-muted-foreground text-xs">{{t('usage.request')}}</h4><pre class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all">{{value}}</pre>}@if(a.upResponseBody;as value){<h4 class="text-muted-foreground text-xs">{{t('usage.response')}}</h4><pre class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all">{{value}}</pre>}
+</div></details>}
+}@else if(detail()===null){<p>{{t('common.requestError')}}</p>}
+</div></hlm-sheet-content></hlm-sheet>
+</div></ng-container>

@@ -299,6 +299,23 @@
   "relay": {
     "empty": "No records yet",
     "expand": "Expand or collapse",
-    "records": "{{total}} records"
+    "records": "{{total}} records",
+    "labels": {
+      "Gemini": "Gemini",
+      "Claude": "Claude",
+      "OpenAI": "OpenAI",
+      "Antigravity": "Antigravity",
+      "OpenAICompatible": "OpenAI compatible",
+      "OAuth": "OAuth",
+      "ApiKey": "API key",
+      "Account": "Account",
+      "Model": "Model",
+      "GeminiInternal": "Gemini internal",
+      "GeminiBeta": "Gemini beta",
+      "OpenAiResponses": "OpenAI Responses",
+      "OpenAiCodex": "OpenAI Codex",
+      "ChatCompletions": "Chat completions",
+      "ClaudeMessages": "Claude Messages"
+    }
   }
 }

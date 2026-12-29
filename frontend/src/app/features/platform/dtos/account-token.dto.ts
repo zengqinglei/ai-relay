@@ -41,9 +41,6 @@ export interface AccountTokenOutputDto {
   weight: number;
   providerGroupIds: string[];
   supportedRouteProfiles: RouteProfile[];
-  fullToken?: string;
-  accessToken?: string;
-  refreshToken?: string;
   creationTime: string;
   tokenObtainedTime?: string;
   expiresIn?: number | null;

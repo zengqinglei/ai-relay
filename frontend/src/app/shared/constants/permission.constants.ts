@@ -14,9 +14,9 @@ export const PERMISSIONS = {
   dashboard: {
     default: 'App.Dashboard',
   },
-  accounts: { default: 'App.AccountTokens', manage: 'App.AccountTokens.Manage' },
-  groups: { default: 'App.ProviderGroups', manage: 'App.ProviderGroups.Manage' },
-  subscriptions: { default: 'App.ApiKeys', manage: 'App.ApiKeys.Manage' },
+  accounts: { default: 'App.AccountTokens', create: 'App.AccountTokens.Create',update: 'App.AccountTokens.Update',delete: 'App.AccountTokens.Delete',test: 'App.AccountTokens.Test' },
+  groups: { default: 'App.ProviderGroups', create: 'App.ProviderGroups.Create',update: 'App.ProviderGroups.Update',delete: 'App.ProviderGroups.Delete' },
+  subscriptions: { default: 'App.ApiKeys', create: 'App.ApiKeys.Create',update: 'App.ApiKeys.Update',delete: 'App.ApiKeys.Delete' },
   usage: { default: 'App.UsageRecords' },
   users: {
     default: 'App.Users',

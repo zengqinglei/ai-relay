@@ -30,30 +30,30 @@
             }
           </hlm-field>
           @if (account(); as row) {
-            <p class="text-muted-foreground text-sm">{{ row.provider }} · {{ row.authMethod }}</p>
+            <p class="text-muted-foreground text-sm">{{t('relay.labels.'+row.provider)}} · {{t('relay.labels.'+row.authMethod)}}</p>
           } @else {
             <div class="grid gap-4 sm:grid-cols-2">
               <hlm-field
                 ><label hlmFieldLabel for="editor-provider">{{ t('accounts.provider') }}</label>
-                <hlm-select [formField]="fields.provider"
+                <hlm-select [itemToString]="display" [formField]="fields.provider"
                   ><hlm-select-trigger buttonId="editor-provider" class="w-full"
                     ><hlm-select-value
                   /></hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
                     @for (item of providers; track item) {
-                      <hlm-select-item [value]="item">{{ item }}</hlm-select-item>
+                      <hlm-select-item [value]="item">{{ t('relay.labels.'+item) }}</hlm-select-item>
                     }
                   </hlm-select-content></hlm-select
                 > </hlm-field
               ><hlm-field
                 ><label hlmFieldLabel for="editor-authMethod">{{ t('accounts.authMethod') }}</label>
-                <hlm-select [formField]="fields.authMethod"
+                <hlm-select [itemToString]="display" [formField]="fields.authMethod"
                   ><hlm-select-trigger buttonId="editor-authMethod" class="w-full"
                     ><hlm-select-value
                   /></hlm-select-trigger>
                   <hlm-select-content *hlmSelectPortal>
                     @for (item of methods; track item) {
-                      <hlm-select-item [value]="item">{{ item }}</hlm-select-item>
+                      <hlm-select-item [value]="item">{{ t('relay.labels.'+item) }}</hlm-select-item>
                     }
                   </hlm-select-content></hlm-select
                 >
@@ -76,13 +76,14 @@
               }}</hlm-field-error>
             }
           </hlm-field>
+@if(draft().provider==='Gemini'||draft().provider==='Antigravity'){
+ <hlm-field><label hlmFieldLabel for="editor-project">{{t('accounts.project')}}</label><input hlmInput autocomplete="off" id="editor-project" [formField]="fields.project"/></hlm-field>}
           @if (draft().authMethod === 'OAuth') {
             <button type="button" hlmBtn variant="secondary" disabled>
               {{ t('accounts.authorized') }} · {{ t('accounts.later') }}
             </button>
-          } @else if (demo) {
-            <p class="text-muted-foreground text-sm">{{ t('accounts.preview') }}</p>
           } @else {
+@if(demo){<p class="text-muted-foreground text-sm">{{t('accounts.preview')}}</p>}
             <hlm-field>
               <label hlmFieldLabel for="editor-credential">{{ t('accounts.credential') }}</label>
               <input
@@ -94,6 +95,7 @@
                 [formField]="fields.credential"
                 [placeholder]="account() ? t('accounts.keep') : ''"
               />
+@if(account()){<p class="text-muted-foreground text-xs">{{t('accounts.keep')}}</p>}
               @for (error of fields.credential().errors(); track error.kind) {
                 <hlm-field-error [validator]="error.kind">{{
                   error.message ?? t('validation.' + error.kind, error)
@@ -204,7 +206,7 @@
           </hlm-field>
           <hlm-field
             ><label hlmFieldLabel for="editor-rate">{{ t('accounts.limitScope') }}</label>
-            <hlm-select [formField]="fields.rateLimitScope"
+            <hlm-select [itemToString]="display" [formField]="fields.rateLimitScope"
               ><hlm-select-trigger buttonId="editor-rate"><hlm-select-value /></hlm-select-trigger>
               <hlm-select-content *hlmSelectPortal
                 ><hlm-select-item value="Account">{{ t('accounts.account') }}</hlm-select-item
