@@ -126,11 +126,11 @@
             <button
               hlmBtn
               variant="link"
-              class="min-w-0 flex-col items-start gap-0 p-0"
+              class="h-auto max-w-full min-w-0 flex-col items-start gap-0 p-0"
               (click)="list.navigate({ detail: row.id })"
             >
               <span class="max-w-full truncate">{{ row.downModelId || row.upModelId }}</span><span
-                class="text-muted-foreground text-xs"
+                class="text-muted-foreground max-w-full text-start text-xs whitespace-normal"
                 >{{ t('relay.labels.' + row.provider) }} ·
                 {{ row.isStreaming ? t('usage.stream') : t('usage.plain') }}</span
               >
