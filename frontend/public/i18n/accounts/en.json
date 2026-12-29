@@ -55,5 +55,9 @@
   "input": "Input tokens",
   "failed": "Failed requests",
   "csv": "Comma-separated model names",
-  "pairs": "source=target, separated by commas"
+  "pairs": "source=target, separated by commas",
+  "groups": "Groups",
+  "project": "Project ID",
+  "delete": "Delete account",
+  "reset": "Reset status"
 }

@@ -87,6 +87,15 @@ describe('LanguageService', () => {
     });
   }
 
+  it('starts in Chinese on the first visit without a saved preference', async () => {
+    localStorage.removeItem(LanguageService.STORAGE_KEY);
+    configure();
+    const service = TestBed.inject(LanguageService);
+    loader.resolve('zh-CN', {});
+    await service.initialized;
+    expect(service.activeLang()).toBe('zh-CN');
+  });
+
   /** 以英文起步且英文词条已到位，与首帧之后的应用状态一致。 */
   async function startInEnglish(): Promise<{
     service: LanguageService;

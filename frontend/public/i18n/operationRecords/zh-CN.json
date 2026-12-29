@@ -91,7 +91,21 @@
     "tenant.connection-removed": "删除了租户 {{target}} 的数据库连接登记",
     "resource.admin-granted": "将 {{target}} 加入管理员角色",
     "resource.admin-restored": "恢复了 {{target}} 的管理员访问",
-    "tenant.admin-restored": "恢复了租户管理员 {{target}}"
+    "tenant.admin-restored": "恢复了租户管理员 {{target}}",
+    "account-token.created": "创建了上游账号 {{target}}",
+    "account-token.updated": "更新了上游账号 {{target}}",
+    "account-token.deleted": "删除了上游账号 {{target}}",
+    "account-token.enabled": "启用了上游账号 {{target}}",
+    "account-token.disabled": "禁用了上游账号 {{target}}",
+    "account-token.reset": "重置了上游账号 {{target}}",
+    "api-key.created": "创建了订阅 {{target}}",
+    "api-key.updated": "更新了订阅 {{target}}",
+    "api-key.deleted": "删除了订阅 {{target}}",
+    "api-key.enabled": "启用了订阅 {{target}}",
+    "api-key.disabled": "禁用了订阅 {{target}}",
+    "provider-group.created": "创建了分组 {{target}}",
+    "provider-group.updated": "更新了分组 {{target}}",
+    "provider-group.deleted": "删除了分组 {{target}}"
   },
   "actionsNoTarget": {
     "operation-records.exported": "导出了操作记录",

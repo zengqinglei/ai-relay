@@ -111,6 +111,7 @@ export class NavigationService {
       items: [
         {
           label: 'layout.sidebar.accounts',
+          hostLabel: 'layout.sidebar.accounts',
           side: 'both',
           icon: 'lucideServer',
           route: '/platform/accounts',
@@ -118,6 +119,7 @@ export class NavigationService {
         },
         {
           label: 'layout.sidebar.groups',
+          hostLabel: 'layout.sidebar.groups',
           side: 'both',
           icon: 'lucideLayers',
           route: '/platform/groups',
@@ -125,6 +127,7 @@ export class NavigationService {
         },
         {
           label: 'layout.sidebar.subscriptions',
+          hostLabel: 'layout.sidebar.subscriptions',
           side: 'both',
           icon: 'lucideKeyRound',
           route: '/platform/subscriptions',
@@ -132,6 +135,7 @@ export class NavigationService {
         },
         {
           label: 'layout.sidebar.usage',
+          hostLabel: 'layout.sidebar.usage',
           side: 'both',
           icon: 'lucideChartColumn',
           route: '/platform/usage',

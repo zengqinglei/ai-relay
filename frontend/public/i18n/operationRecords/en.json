@@ -91,7 +91,21 @@
     "tenant.connection-removed": "Removed the database connection of tenant {{target}}",
     "resource.admin-granted": "Added {{target}} to the administrator role",
     "resource.admin-restored": "Restored administrator access for {{target}}",
-    "tenant.admin-restored": "Restored tenant administrator {{target}}"
+    "tenant.admin-restored": "Restored tenant administrator {{target}}",
+    "account-token.created": "Created account {{target}}",
+    "account-token.updated": "Updated account {{target}}",
+    "account-token.deleted": "Deleted account {{target}}",
+    "account-token.enabled": "Enabled account {{target}}",
+    "account-token.disabled": "Disabled account {{target}}",
+    "account-token.reset": "Reset account {{target}}",
+    "api-key.created": "Created subscription {{target}}",
+    "api-key.updated": "Updated subscription {{target}}",
+    "api-key.deleted": "Deleted subscription {{target}}",
+    "api-key.enabled": "Enabled subscription {{target}}",
+    "api-key.disabled": "Disabled subscription {{target}}",
+    "provider-group.created": "Created group {{target}}",
+    "provider-group.updated": "Updated group {{target}}",
+    "provider-group.deleted": "Deleted group {{target}}"
   },
   "actionsNoTarget": {
     "operation-records.exported": "Exported operation records",

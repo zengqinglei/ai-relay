@@ -26,24 +26,30 @@ export const PLATFORM_ROUTES: Routes = [
   },
   {
     path: 'groups',
-    canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.groups.default, titleKey: 'groups' },
-    loadComponent: () =>
-      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+    providers:[provideTranslocoScope('groups')],
+    resolve:{translations:resolveTranslationScopes},
+    canActivate:[permissionGuard],
+    data:{permission:PERMISSIONS.groups.default},
+    ...guardUnsavedDialogs,
+    loadComponent:()=>import('./components/groups/groups').then(m=>m.Groups),
   },
   {
     path: 'subscriptions',
-    canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.subscriptions.default, titleKey: 'subscriptions' },
-    loadComponent: () =>
-      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+    providers:[provideTranslocoScope('subscriptions')],
+    resolve:{translations:resolveTranslationScopes},
+    canActivate:[permissionGuard],
+    data:{permission:PERMISSIONS.subscriptions.default},
+    ...guardUnsavedDialogs,
+    loadComponent:()=>import('./components/subscriptions/subscriptions').then(m=>m.Subscriptions),
   },
   {
     path: 'usage',
-    canActivate: [permissionGuard],
-    data: { permission: PERMISSIONS.usage.default, titleKey: 'usage' },
-    loadComponent: () =>
-      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+    providers:[provideTranslocoScope('usage')],
+    resolve:{translations:resolveTranslationScopes},
+    canActivate:[permissionGuard],
+    data:{permission:PERMISSIONS.usage.default},
+    ...guardUnsavedDialogs,
+    loadComponent:()=>import('./components/usage/usage').then(m=>m.UsageRecords),
   },
   {
     path: 'sign-ins',

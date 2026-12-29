@@ -1,0 +1,65 @@
+<ng-container *transloco="let t">
+<div class="@container flex h-full flex-col gap-6 overflow-y-auto p-4 sm:p-6 *:shrink-0">
+<app-page-header icon="lucideKeyRound">@if(canCreate()){<button hlmBtn data-testid="subscriptions-new" (click)="editing.set(null)"><ng-icon name="lucidePlus"/>{{t('subscriptions.new')}}</button>}</app-page-header>
+@if(metrics();as stats){<div class="grid grid-cols-2 gap-4 @[54rem]:grid-cols-4">
+<app-stat-panel [panelTitle]="t('subscriptions.total')"><p class="p-4 text-2xl font-semibold tabular-nums">{{stats.totalSubscriptions|appNumber:'integer':locale()}}</p></app-stat-panel>
+<app-stat-panel [panelTitle]="t('subscriptions.active')"><p class="p-4 text-2xl font-semibold tabular-nums">{{stats.activeSubscriptions|appNumber:'integer':locale()}}</p></app-stat-panel>
+<app-stat-panel [panelTitle]="t('subscriptions.expiring')"><p class="p-4 text-2xl font-semibold tabular-nums">{{stats.expiringSoon|appNumber:'integer':locale()}}</p></app-stat-panel>
+<app-stat-panel [panelTitle]="t('subscriptions.today')"><p class="p-4 text-2xl font-semibold tabular-nums">{{stats.totalUsageToday|appNumber:'integer':locale()}}</p></app-stat-panel></div>}
+<div appToolbarFit #fit="appToolbarFit" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+<div data-toolbar-left class="flex min-w-0 flex-auto flex-wrap items-center gap-3">
+<form class="w-full sm:w-52" (submit)="$event.preventDefault();list.navigate({keyword:search.value.trim()||null,page:1})"><input #search hlmInput type="search" class="w-full" autocomplete="off" [attr.aria-label]="t('subscriptions.search')" [placeholder]="t('subscriptions.search')" [value]="params().get('keyword')??''" (search)="list.navigate({keyword:search.value.trim()||null,page:1})"/></form>
+<app-status-segment-filter [label]="t('subscriptions.status')" [value]="params().get('isActive')" [options]="[{label:t('subscriptions.enabled'),value:'true'},{label:t('subscriptions.disabled'),value:'false'}]" (valueChange)="list.navigate({isActive:$event,page:1})"/>
+
+
+
+</div>
+<div class="flex items-center gap-2">
+<app-list-filter-reset [active]="filtered()" (resetFilters)="reset();search.value=''" />
+<button hlmBtn size="icon" variant="secondary" data-toolbar-action [attr.aria-label]="t('common.refresh')" [hlmTooltip]="t('common.refresh')" (click)="list.refresh.next()"><ng-icon name="lucideRefreshCw" [class.animate-spin]="list.loading()"/></button></div></div>
+<app-relay-table [rows]="list.rows()" [total]="list.total()" [columns]="columns" [labels]="labels" [pagination]="list.pagination()" (paginationChange)="list.paginate($event)" [error]="list.error()" [loading]="list.loading()" [filtered]="filtered()" (retry)="list.refresh.next()" (clearFilters)="reset();search.value=''">
+<ng-template [appColumnValue]="list.rows()" let-row let-id="id">
+@switch(id){
+@case('name'){ <div class="flex min-w-0 flex-col"><span class="truncate font-medium">{{row.name}}</span><span class="text-muted-foreground truncate text-xs">{{row.description||row.username}}</span></div> }
+@case('status'){ <span hlmBadge [variant]="expired(row)?'destructive':row.isActive?'outline':'secondary'">{{expired(row)?t('subscriptions.expired'):row.isActive?t('subscriptions.enabled'):t('subscriptions.disabled')}}</span> }
+@case('owner'){ {{row.username||'-'}} }
+@case('bindings'){ @for(b of row.bindings;track b.providerGroupId){<span class="me-1">{{b.providerGroupName}}</span>} }
+@case('cost'){ {{row.costToday|appNumber:'cost':locale()}} }
+@case('today'){ {{row.usageToday|appNumber:'integer':locale()}} }
+@case('expires'){ {{row.expiresAt?(row.expiresAt|appDate:'short':zone():locale()):t('subscriptions.never')}} }
+@case('actions'){
+<div class="flex items-center justify-end gap-1">
+@if(desktop()){<button data-testid="subscriptions-details" hlmBtn variant="ghost" size="icon-sm" [hlmTooltip]="t('common.details')" [attr.aria-label]="t('common.details')" (click)="list.navigate({detail:row.id})"><ng-icon name="lucideEye"/></button>@if(canUpdate()){<button data-testid="subscriptions-edit" hlmBtn variant="ghost" size="icon-sm" [hlmTooltip]="t('common.edit')" [attr.aria-label]="t('common.edit')" (click)="editing.set(row)"><ng-icon name="lucidePencil"/></button>}}
+@if(canDelete()||canUpdate()||!desktop()){
+<button data-testid="subscriptions-more" hlmBtn variant="ghost" size="icon-sm" align="end" [attr.aria-label]="t('common.actions')" [hlmTooltip]="t('common.actions')" [hlmDropdownMenuTrigger]="rowMenu"><ng-icon name="lucideEllipsis"/></button>
+<ng-template #rowMenu><hlm-dropdown-menu>
+@if(!desktop()){<button data-testid="subscriptions-details" hlmDropdownMenuItem (click)="list.navigate({detail:row.id})">{{t('common.details')}}</button>@if(canUpdate()){<button data-testid="subscriptions-edit" hlmDropdownMenuItem (click)="editing.set(row)">{{t('common.edit')}}</button>}}
+@if(canUpdate()){<button hlmDropdownMenuItem [variant]="row.isActive?'destructive':'default'" (click)="change(row,row.isActive?'disable':'enable')">{{row.isActive?t('subscriptions.disable'):t('subscriptions.enable')}}</button>}
+@if(canDelete()&&canUpdate()){<hlm-dropdown-menu-separator/>}
+@if(canDelete()){<button hlmDropdownMenuItem variant="destructive" (click)="change(row,'delete')">{{t('subscriptions.delete')}}</button>}
+</hlm-dropdown-menu></ng-template>}
+</div>}
+}</ng-template></app-relay-table>
+@if(editing()!==undefined){<app-subscriptions-editor [item]="editing()??null" (closed)="editing.set(undefined)" (saved)="list.refresh.next()"/>}
+<hlm-sheet side="right" [state]="params().get('detail')?'open':'closed'" (stateChanged)="$event==='closed'&&list.navigate({detail:null})">
+<hlm-sheet-content *hlmSheetPortal class="sm:max-w-xl">
+<div hlmSheetHeader><h2 hlmSheetTitle>{{detail()?.name??t('subscriptions.title')}}</h2><p hlmSheetDescription>{{detail()?.description||detail()?.username}}</p></div>
+<div class="flex flex-col gap-6 overflow-y-auto p-4" data-testid="subscriptions-drawer">
+@if(detail();as item){
+<dl class="field-panel grid grid-cols-[8rem_minmax(0,1fr)] gap-3 text-sm"><dt class="text-muted-foreground">{{t('subscriptions.owner')}}</dt><dd class="break-all">{{(item.username)||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('subscriptions.created')}}</dt><dd class="break-all">{{(item.creationTime|appDate:'full':zone():locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('subscriptions.last')}}</dt><dd class="break-all">{{(item.lastUsedAt|appDate:'full':zone():locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('subscriptions.expires')}}</dt><dd class="break-all">{{(item.expiresAt?(item.expiresAt|appDate:'full':zone():locale()):t('subscriptions.never'))||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('subscriptions.usage')}}</dt><dd class="break-all">{{(item.usageTotal|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('subscriptions.tokens')}}</dt><dd class="break-all">{{(item.tokensTotal|appNumber:'integer':locale())||'-'}}</dd>
+<dt class="text-muted-foreground">{{t('subscriptions.totalCost')}}</dt><dd class="break-all">{{(item.costTotal|appNumber:'cost':locale())||'-'}}</dd></dl>
+<div class="flex flex-wrap items-center gap-2">
+@if(item.secret;as key){<button hlmBtn variant="outline" (click)="reveal.set(!reveal())">{{reveal()?t('subscriptions.hide'):t('subscriptions.reveal')}}</button>
+<button hlmBtn variant="secondary" (click)="copy(key)">{{copied()?t('subscriptions.copied'):t('subscriptions.copy')}}</button>
+@if(reveal()){<code class="break-all">{{key}}</code>}}
+@else{<p class="text-muted-foreground text-sm">{{t('subscriptions.demo')}}</p>}</div>
+<section class="flex flex-col gap-3"><h3 class="text-sm font-semibold">{{t('subscriptions.bindings')}}</h3>
+@for(binding of item.bindings;track binding.providerGroupId){<p class="text-sm">{{binding.priority}} · {{binding.providerGroupName}}</p>}</section>
+}@else if(detail()===null){<p>{{t('common.requestError')}}</p>}
+</div></hlm-sheet-content></hlm-sheet>
+</div></ng-container>

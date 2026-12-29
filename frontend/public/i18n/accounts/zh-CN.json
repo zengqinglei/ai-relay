@@ -55,5 +55,9 @@
   "input": "输入 Token",
   "failed": "异常请求",
   "csv": "用逗号分隔模型名",
-  "pairs": "来源=目标，用逗号分隔"
+  "pairs": "来源=目标，用逗号分隔",
+  "groups": "所属分组",
+  "project": "项目 ID",
+  "delete": "删除账号",
+  "reset": "重置状态"
 }
