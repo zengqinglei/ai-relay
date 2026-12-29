@@ -261,10 +261,16 @@ def fresh():
 
 
 def create_service(admin):
-    service = request("/api/v1/open-applications", {
-        "clientId": "smoke-service", "displayName": "Smoke service",
-        "applicationType": "web", "clientType": "confidential", "consentType": "implicit",
-        "permissions": ["ept:token", "gt:client_credentials", "scp:s2s"]}, admin)
+    if VERSION.startswith("tls-"):
+        # 2.0 的机器客户端由独立目录管理，浏览器应用不能申请客户端凭据授权。
+        service = request("/api/v1/open-applications/service-clients", {
+            "clientId": "smoke-service", "displayName": "Smoke service", "kind": "internal",
+            "clientCredentials": True, "scopes": ["s2s"], "tokenExchange": False, "exchangeTargets": []}, admin)
+    else:
+        service = request("/api/v1/open-applications", {
+            "clientId": "smoke-service", "displayName": "Smoke service",
+            "applicationType": "web", "clientType": "confidential", "consentType": "implicit",
+            "permissions": ["ept:token", "gt:client_credentials", "scp:s2s"]}, admin)
     secret = service["clientSecret"]
     service_token(secret)
     return secret
@@ -275,7 +281,8 @@ def issue_refresh_token(admin, client_secret=None):
     if client_secret is None:
         application = request("/api/v1/open-applications", {
             "clientId": "smoke-web", "displayName": "Smoke web", "applicationType": "web",
-            "clientType": "confidential", "consentType": "implicit", "redirectUris": [redirect],
+            "clientType": "confidential", "redirectUris": [redirect],
+            **({"sessionBound": True} if VERSION.startswith("tls-") else {"consentType": "implicit"}),
             "permissions": ["ept:authorization", "ept:token", "gt:authorization_code", "gt:refresh_token",
                             "rst:code", "scp:openid", "scp:offline_access", "scp:profile"]}, admin)
         client_secret = application["clientSecret"]

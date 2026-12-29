@@ -65,7 +65,9 @@ internal sealed class ContractReplay(RelayFixture fixture)
     private static async Task AssertResponseAsync(HttpResponseMessage response, Contract contract, Scenario scenario,
         CancellationToken ct, Func<Task>? afterFirstChunk = null)
     {
-        Assert.Equal(contract.Expect.Status, (int)response.StatusCode);
+        Assert.True(contract.Expect.Status == (int)response.StatusCode,
+            $"Expected HTTP {contract.Expect.Status}, received HTTP {(int)response.StatusCode}. " +
+            $"Upstream calls observed: {scenario.Plan.Received.Count} of {contract.Upstream.Length}.");
         foreach (var (name, expected) in contract.Expect.Headers)
         {
             var actual = response.Headers.Concat(response.Content.Headers)
