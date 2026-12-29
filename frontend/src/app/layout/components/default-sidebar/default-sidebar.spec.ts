@@ -77,7 +77,12 @@ describe('DefaultSidebar menu groups', () => {
     const sidebar = build({ platform: false });
 
     expect(groupsOf(sidebar)).toEqual([WORK, BUSINESS]);
-    expect(routesOf(sidebar)).toEqual(['/workspace/dashboard', '/workspace/chat', '/workspace/subscriptions', '/workspace/usage']);
+    expect(routesOf(sidebar)).toEqual([
+      '/workspace/dashboard',
+      '/workspace/chat',
+      '/workspace/subscriptions',
+      '/workspace/usage',
+    ]);
   });
 
   // 个人设置只有头像菜单一个入口；工作空间侧由上一条的精确 toEqual 覆盖，这里只查平台侧。

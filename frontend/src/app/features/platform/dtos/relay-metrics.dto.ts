@@ -52,6 +52,5 @@ export interface SubscriptionMetricsOutputDto {
   expiringSoon: number; // 7天内过期
   totalUsageToday: number;
   usageGrowthRate: number;
-  topUsageKeys: Array<{ name: string; usage: number; unit?: string }>;
+  topUsageKeys: { name: string; usage: number; unit?: string }[];
 }
-

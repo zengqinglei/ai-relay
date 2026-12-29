@@ -56,4 +56,22 @@ export const WORKSPACE_ROUTES: Routes = [
       },
     ],
   },
-{path:'chat',data:{titleKey:'chat'},loadComponent:()=>import('../../shared/components/migration-page/migration-page').then(m=>m.MigrationPage)},{path:'subscriptions',data:{titleKey:'myKeys'},loadComponent:()=>import('../../shared/components/migration-page/migration-page').then(m=>m.MigrationPage)},{path:'usage',data:{titleKey:'myUsage'},loadComponent:()=>import('../../shared/components/migration-page/migration-page').then(m=>m.MigrationPage)},];
+  {
+    path: 'chat',
+    data: { titleKey: 'chat' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'subscriptions',
+    data: { titleKey: 'myKeys' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'usage',
+    data: { titleKey: 'myUsage' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+];

@@ -72,6 +72,9 @@ try {
     );
     const shot = async (id) => {
       await page.waitForLoadState('networkidle');
+      const pending=page.locator('[data-slot="skeleton"]:visible,[aria-busy="true"]:visible,[data-sonner-toast]:visible,[role="status"][data-toast]:visible');
+      await expect(pending).toHaveCount(0,{timeout:15000});
+      await expect(page.getByTestId('system-switcher')).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await page.screenshot({
         path: 'screenshots/' + name + '-' + id + '.png',
@@ -99,12 +102,14 @@ try {
       await demo.click();
       await page.waitForURL(/#\/platform/);
       await page.getByTestId('relay-summary').waitFor();
-      await shot('dashboard');
-await page.getByTestId('dashboard-range').locator('button').last().click();
-await page.waitForURL(/startDate=/);
+      await expect(page.locator('app-relay-dashboard tanstack-chart:not([aria-hidden])').first()).toBeVisible();
+await expect(page.getByText('Gemini 2.5 Pro',{exact:true})).toBeVisible();
+await shot('dashboard');
+      await page.getByTestId('dashboard-range').locator('button').last().click();
+      await page.waitForURL(/startDate=/);
       await page.goto(base.href + '#/platform/users');
       await page.reload();
-      await page.locator('app-user-table').waitFor();
+      await page.locator('app-user-table tbody').getByText('Demo 01',{exact:true}).first().waitFor();
       await shot('users');
     } catch (error) {
       await page.screenshot({ path: 'screenshots/' + name + '-failure.png' });

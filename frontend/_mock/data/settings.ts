@@ -1,6 +1,6 @@
-import { environment } from '../../src/environments/environment';
 import { SUPPORTED_LANGS } from '../../src/app/core/services/language-service';
 import { THEME_MODES } from '../../src/app/core/services/theme-service';
+import { environment } from '../../src/environments/environment';
 import { StoredMap } from '../utils/stored-map';
 
 /** 设置的 Mock 数据。覆盖值按主体键控，键形状对齐真实 Store 的 `ScopeKey`，用户级也带租户。 */

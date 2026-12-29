@@ -106,7 +106,39 @@ export class NavigationService {
         },
       ],
     },
-{label:'layout.sidebar.groupBusiness',items:[{label:'layout.sidebar.accounts',side:'both',icon:'lucideServer',route:'/platform/accounts',permissions:[PERMISSIONS.accounts.default],},{label:'layout.sidebar.groups',side:'both',icon:'lucideLayers',route:'/platform/groups',permissions:[PERMISSIONS.groups.default],},{label:'layout.sidebar.subscriptions',side:'both',icon:'lucideKeyRound',route:'/platform/subscriptions',permissions:[PERMISSIONS.subscriptions.default],},{label:'layout.sidebar.usage',side:'both',icon:'lucideChartColumn',route:'/platform/usage',permissions:[PERMISSIONS.usage.default],},]},
+    {
+      label: 'layout.sidebar.groupBusiness',
+      items: [
+        {
+          label: 'layout.sidebar.accounts',
+          side: 'both',
+          icon: 'lucideServer',
+          route: '/platform/accounts',
+          permissions: [PERMISSIONS.accounts.default],
+        },
+        {
+          label: 'layout.sidebar.groups',
+          side: 'both',
+          icon: 'lucideLayers',
+          route: '/platform/groups',
+          permissions: [PERMISSIONS.groups.default],
+        },
+        {
+          label: 'layout.sidebar.subscriptions',
+          side: 'both',
+          icon: 'lucideKeyRound',
+          route: '/platform/subscriptions',
+          permissions: [PERMISSIONS.subscriptions.default],
+        },
+        {
+          label: 'layout.sidebar.usage',
+          side: 'both',
+          icon: 'lucideChartColumn',
+          route: '/platform/usage',
+          permissions: [PERMISSIONS.usage.default],
+        },
+      ],
+    },
     {
       label: 'layout.sidebar.groupIdentity',
       items: [
@@ -182,7 +214,29 @@ export class NavigationService {
         },
       ],
     },
-{label:'layout.sidebar.groupBusiness',items:[{label:'layout.sidebar.chat',side:'tenant',icon:'lucideMessagesSquare',route:'/workspace/chat',},{label:'layout.sidebar.myKeys',side:'tenant',icon:'lucideKeyRound',route:'/workspace/subscriptions',},{label:'layout.sidebar.myUsage',side:'tenant',icon:'lucideChartColumn',route:'/workspace/usage',},]},
+    {
+      label: 'layout.sidebar.groupBusiness',
+      items: [
+        {
+          label: 'layout.sidebar.chat',
+          side: 'tenant',
+          icon: 'lucideMessagesSquare',
+          route: '/workspace/chat',
+        },
+        {
+          label: 'layout.sidebar.myKeys',
+          side: 'tenant',
+          icon: 'lucideKeyRound',
+          route: '/workspace/subscriptions',
+        },
+        {
+          label: 'layout.sidebar.myUsage',
+          side: 'tenant',
+          icon: 'lucideChartColumn',
+          route: '/workspace/usage',
+        },
+      ],
+    },
   ];
 
   /** 可去的区域；只有一个时（无平台权限）品牌块退回普通链接，不给只有当前项的下拉。 */

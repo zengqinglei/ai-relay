@@ -14,10 +14,10 @@ export const PERMISSIONS = {
   dashboard: {
     default: 'App.Dashboard',
   },
-  accounts: {default:'App.AccountTokens',manage:'App.AccountTokens.Manage',},
-  groups: {default:'App.ProviderGroups',manage:'App.ProviderGroups.Manage',},
-  subscriptions: {default:'App.ApiKeys',manage:'App.ApiKeys.Manage',},
-  usage: {default:'App.UsageRecords',},
+  accounts: { default: 'App.AccountTokens', manage: 'App.AccountTokens.Manage' },
+  groups: { default: 'App.ProviderGroups', manage: 'App.ProviderGroups.Manage' },
+  subscriptions: { default: 'App.ApiKeys', manage: 'App.ApiKeys.Manage' },
+  usage: { default: 'App.UsageRecords' },
   users: {
     default: 'App.Users',
     create: 'App.Users.Create',

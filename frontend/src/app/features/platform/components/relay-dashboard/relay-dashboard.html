@@ -1,90 +1,276 @@
 <ng-container *transloco="let t">
-<div class="@container flex flex-col gap-6 p-4 sm:p-6">
- <div class="flex flex-wrap items-center justify-between gap-3">
- <h2 class="text-2xl font-semibold tracking-tight">{{ t('platform.relay.title') }}</h2>
- @if (allowed()) {
- <div class="flex flex-wrap items-center gap-2">
- <hlm-toggle-group type="single" variant="outline" size="sm" [nullable]="false" [value]="preset()" [attr.aria-label]="t('platform.dashboard.rangeLabel')" data-testid="dashboard-range" (valueChange)="setPreset($event)">
- <button hlmToggleGroupItem value="today">{{ t('platform.dashboard.range.today') }}</button>
- <button hlmToggleGroupItem value="7d">{{ t('platform.dashboard.range.days7') }}</button>
- <button hlmToggleGroupItem value="30d">{{ t('platform.dashboard.range.days30') }}</button>
- </hlm-toggle-group>
- <hlm-date-range-picker align="end" [date]="pickerRange()" [maxDate]="maxPickerDate()" [formatDates]="formatPickerRange()" (dateChange)="onRangePicked($event)">
- <hlm-date-picker-trigger variant="outline" class="h-8 text-sm tabular-nums"><ng-icon name="lucideCalendar" data-icon="inline-start"/>{{ t('platform.dashboard.range.custom') }}</hlm-date-picker-trigger>
- </hlm-date-range-picker>
- <button hlmBtn size="icon-sm" variant="secondary" [attr.aria-label]="t('platform.relay.refresh')" [hlmTooltip]="t('platform.relay.refresh')" (click)="refresh.set(refresh()+1)"><ng-icon name="lucideRefreshCw"/></button>
- </div>}
- </div>
- @if (!allowed()) {<app-list-empty icon="lucideChartLine" [title]="t('platform.relay.denied')"/>}
- @else if(data();as stats){
- <div class="grid grid-cols-2 gap-4 @[54rem]:grid-cols-4" data-testid="relay-summary">
- <app-stat-panel [panelTitle]="t('platform.relay.requests')">
- <button statPanelAction hlmBtn variant="ghost" size="icon-xs" [attr.aria-label]="t('platform.relay.requestInfo')" [hlmTooltip]="t('platform.relay.requestInfo')"><ng-icon name="lucideInfo"/></button>
- <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
- <div class="flex items-center justify-between gap-2"><span class="text-xl font-semibold tracking-tight sm:text-2xl">{{ stats.usage.totalRequests | appNumber:'integer' : locale() }}</span>
- @if(sparkline();as line){<tanstack-chart hlmChart class="hidden w-20 min-w-0 shrink @3xl:block" aria-hidden="true" [options]="line"/>}</div>
- <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
- <span class="text-foreground">{{stats.usage.requestsTrend/100|appNumber:'change':locale()}} {{t('platform.relay.previous')}}</span><span>{{stats.usage.currentRps | appNumber:'decimal':locale()}} {{t('platform.relay.rps')}}</span>
- </div></div></app-stat-panel>
-<app-stat-panel [panelTitle]="t('platform.relay.cost')">
- <button statPanelAction hlmBtn variant="ghost" size="icon-xs" [attr.aria-label]="t('platform.relay.costInfo')" [hlmTooltip]="t('platform.relay.costInfo')"><ng-icon name="lucideInfo"/></button>
- <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
- <div class="flex items-center justify-between gap-2"><span class="text-xl font-semibold tracking-tight sm:text-2xl">{{ stats.usage.totalCost | appNumber:'cost' : locale() }}</span>
- </div>
- <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
- <span>{{t('platform.relay.input')}} {{stats.usage.totalInputTokens|appNumber:'compact':locale()}}</span><span>{{t('platform.relay.output')}} {{stats.usage.totalOutputTokens|appNumber:'compact':locale()}}</span>
- </div></div></app-stat-panel>
-<app-stat-panel [panelTitle]="t('platform.relay.active')">
- <button statPanelAction hlmBtn variant="ghost" size="icon-xs" [attr.aria-label]="t('platform.relay.activeInfo')" [hlmTooltip]="t('platform.relay.activeInfo')"><ng-icon name="lucideInfo"/></button>
- <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
- <div class="flex items-center justify-between gap-2"><span class="text-xl font-semibold tracking-tight sm:text-2xl">{{ stats.subscriptions.activeSubscriptions | appNumber:'integer' : locale() }}</span>
- <span class="text-muted-foreground text-sm">/ {{stats.subscriptions.totalSubscriptions|appNumber:'integer':locale()}}</span></div>
- <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
- {{t('platform.relay.expires')}} {{stats.subscriptions.expiringSoon|appNumber:'integer':locale()}}
- </div></div></app-stat-panel>
-<app-stat-panel [panelTitle]="t('platform.relay.health')">
- <button statPanelAction hlmBtn variant="ghost" size="icon-xs" [attr.aria-label]="t('platform.relay.healthInfo')" [hlmTooltip]="t('platform.relay.healthInfo')"><ng-icon name="lucideInfo"/></button>
- <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
- <div class="flex items-center justify-between gap-2"><span class="text-xl font-semibold tracking-tight sm:text-2xl">{{ stats.accounts.averageSuccessRate / 100 | appNumber:'percent' : locale() }}</span>
- </div>
- <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
- {{t('platform.relay.failed')}} <span [class.text-destructive]="stats.accounts.abnormalRequests24h>0">{{stats.accounts.abnormalRequests24h|appNumber:'integer':locale()}}</span>
- </div></div></app-stat-panel>
- </div>
- <div class="grid gap-4 @4xl:grid-cols-3">
- @for(chart of charts();track $index){
- <app-stat-panel [class]="$first?'@4xl:col-span-2':'@4xl:col-span-3'" [panelTitle]="$first?t('platform.relay.usage'):t('platform.relay.byKey')">
- <div statPanelAction>
- @if($first){
- <hlm-toggle-group type="single" size="sm" variant="outline" [nullable]="false" [value]="tokens()?'tokens':'requests'" [attr.aria-label]="t('platform.relay.units')" (valueChange)="tokens.set($event==='tokens')">
- <button hlmToggleGroupItem value="requests">{{t('platform.relay.requests')}}</button>
- <button hlmToggleGroupItem value="tokens">{{t('platform.relay.tokens')}}</button>
- </hlm-toggle-group>}
- </div>
- @if(chart){
- <div class="flex flex-col gap-3 p-4">
- <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
- @for(line of chart.lines;track $index){<span class="flex items-center gap-2"><span class="size-2.5 rounded-[2px]" [style.background]="line.color"></span>{{line.label}}</span>}
- </div><tanstack-chart hlmChart [options]="chart.options"/>
- </div>}@else{<app-list-empty icon="lucideChartLine" [title]="t('platform.relay.empty')"/>}
- </app-stat-panel>
- @if($first){
- <app-stat-panel [panelTitle]="t('platform.relay.models')">
- <div class="flex flex-col gap-4 p-4">
- @for(model of stats.models;track model.model){
- <div class="flex flex-col gap-2 text-sm tabular-nums">
- <div class="flex flex-wrap justify-between gap-x-2"><span class="break-all font-medium">{{model.model}}</span><span class="text-muted-foreground">{{ model.requestCount | appNumber:'integer':locale() }} · {{model.percentage/100|appNumber:'percent':locale()}}</span></div>
- <div class="bg-muted h-1.5 overflow-hidden rounded-full"><div class="h-full rounded-full" [style.width.%]="model.percentage" [style.background]="'var(--chart-'+($index%5+1)+')'"></div></div>
- </div>}@empty{<app-list-empty icon="lucideChartLine" [title]="t('platform.relay.empty')"/>}
- </div></app-stat-panel>}
- }
- </div>
- <div class="flex flex-wrap items-center justify-between gap-2">
- <a hlmBtn variant="outline" size="sm" routerLink="/platform/sign-ins">{{t('platform.relay.identity')}}</a>
- <div class="flex flex-wrap items-center gap-2 text-sm">{{t('platform.relay.auto')}}
- <hlm-toggle-group type="single" size="sm" variant="outline" [nullable]="false" [value]="period()" (valueChange)="setPeriod($event)" [attr.aria-label]="t('platform.relay.auto')">
- @for(delay of [0,10,30,60];track delay){<button hlmToggleGroupItem [value]="delay">{{delay?t('platform.relay.seconds',{value:delay}):t('platform.relay.off')}}</button>}
- </hlm-toggle-group></div></div>
- }@else if(data()===null){<app-list-empty icon="lucideChartLine" failed [title]="t('platform.relay.empty')" (retry)="refresh.set(refresh()+1)"/>}
- @else{<hlm-skeleton class="h-32"/><hlm-skeleton class="h-80"/>}
- </div></ng-container>
+  <div class="@container flex flex-col gap-6 p-4 sm:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-2xl font-semibold tracking-tight">{{ t('platform.relay.title') }}</h2>
+      @if (allowed()) {
+        <div class="flex flex-wrap items-center gap-2">
+          <hlm-toggle-group
+            type="single"
+            variant="outline"
+            size="sm"
+            [nullable]="false"
+            [value]="preset()"
+            [attr.aria-label]="t('platform.dashboard.rangeLabel')"
+            data-testid="dashboard-range"
+            (valueChange)="setPreset($event)"
+          >
+            <button hlmToggleGroupItem value="today">
+              {{ t('platform.dashboard.range.today') }}
+            </button>
+            <button hlmToggleGroupItem value="7d">{{ t('platform.dashboard.range.days7') }}</button>
+            <button hlmToggleGroupItem value="30d">
+              {{ t('platform.dashboard.range.days30') }}
+            </button>
+          </hlm-toggle-group>
+          <hlm-date-range-picker
+            align="end"
+            [date]="pickerRange()"
+            [maxDate]="maxPickerDate()"
+            [formatDates]="formatPickerRange()"
+            (dateChange)="onRangePicked($event)"
+          >
+            <hlm-date-picker-trigger variant="outline" class="h-8 text-sm tabular-nums"
+              ><ng-icon name="lucideCalendar" data-icon="inline-start" />{{
+                t('platform.dashboard.range.custom')
+              }}</hlm-date-picker-trigger
+            >
+          </hlm-date-range-picker>
+          <button
+            hlmBtn
+            size="icon-sm"
+            variant="secondary"
+            [attr.aria-label]="t('platform.relay.refresh')"
+            [hlmTooltip]="t('platform.relay.refresh')"
+            (click)="refresh.set(refresh() + 1)"
+          >
+            <ng-icon name="lucideRefreshCw" />
+          </button>
+        </div>
+      }
+    </div>
+    @if (!allowed()) {
+      <app-list-empty icon="lucideChartLine" [title]="t('platform.relay.denied')" />
+    } @else if (data(); as stats) {
+      <div class="grid grid-cols-2 gap-4 @[54rem]:grid-cols-4" data-testid="relay-summary">
+        <app-stat-panel [panelTitle]="t('platform.relay.requests')">
+          <button
+            statPanelAction
+            hlmBtn
+            variant="ghost"
+            size="icon-xs"
+            [attr.aria-label]="t('platform.relay.requestInfo')"
+            [hlmTooltip]="t('platform.relay.requestInfo')"
+          >
+            <ng-icon name="lucideInfo" />
+          </button>
+          <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
+                stats.usage.totalRequests | appNumber: 'integer' : locale()
+              }}</span>
+              @if (sparkline(); as line) {
+                <tanstack-chart
+                  hlmChart
+                  class="hidden w-20 min-w-0 shrink @3xl:block"
+                  aria-hidden="true"
+                  [options]="line"
+                />
+              }
+            </div>
+            <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
+              <span class="text-foreground"
+                >{{ stats.usage.requestsTrend / 100 | appNumber: 'change' : locale() }}
+                {{ t('platform.relay.previous') }}</span
+              ><span
+                >{{ stats.usage.currentRps | appNumber: 'decimal' : locale() }}
+                {{ t('platform.relay.rps') }}</span
+              >
+            </div>
+          </div></app-stat-panel
+        >
+        <app-stat-panel [panelTitle]="t('platform.relay.cost')">
+          <button
+            statPanelAction
+            hlmBtn
+            variant="ghost"
+            size="icon-xs"
+            [attr.aria-label]="t('platform.relay.costInfo')"
+            [hlmTooltip]="t('platform.relay.costInfo')"
+          >
+            <ng-icon name="lucideInfo" />
+          </button>
+          <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
+                stats.usage.totalCost | appNumber: 'cost' : locale()
+              }}</span>
+            </div>
+            <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
+              <span
+                >{{ t('platform.relay.input') }}
+                {{ stats.usage.totalInputTokens | appNumber: 'compact' : locale() }}</span
+              ><span
+                >{{ t('platform.relay.output') }}
+                {{ stats.usage.totalOutputTokens | appNumber: 'compact' : locale() }}</span
+              >
+            </div>
+          </div></app-stat-panel
+        >
+        <app-stat-panel [panelTitle]="t('platform.relay.active')">
+          <button
+            statPanelAction
+            hlmBtn
+            variant="ghost"
+            size="icon-xs"
+            [attr.aria-label]="t('platform.relay.activeInfo')"
+            [hlmTooltip]="t('platform.relay.activeInfo')"
+          >
+            <ng-icon name="lucideInfo" />
+          </button>
+          <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
+                stats.subscriptions.activeSubscriptions | appNumber: 'integer' : locale()
+              }}</span>
+              <span class="text-muted-foreground text-sm"
+                >/
+                {{ stats.subscriptions.totalSubscriptions | appNumber: 'integer' : locale() }}</span
+              >
+            </div>
+            <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
+              {{ t('platform.relay.expires') }}
+              {{ stats.subscriptions.expiringSoon | appNumber: 'integer' : locale() }}
+            </div>
+          </div></app-stat-panel
+        >
+        <app-stat-panel [panelTitle]="t('platform.relay.health')">
+          <button
+            statPanelAction
+            hlmBtn
+            variant="ghost"
+            size="icon-xs"
+            [attr.aria-label]="t('platform.relay.healthInfo')"
+            [hlmTooltip]="t('platform.relay.healthInfo')"
+          >
+            <ng-icon name="lucideInfo" />
+          </button>
+          <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
+                stats.accounts.averageSuccessRate / 100 | appNumber: 'percent' : locale()
+              }}</span>
+            </div>
+            <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
+              {{ t('platform.relay.failed') }}
+              <span [class.text-destructive]="stats.accounts.abnormalRequests24h > 0">{{
+                stats.accounts.abnormalRequests24h | appNumber: 'integer' : locale()
+              }}</span>
+            </div>
+          </div></app-stat-panel
+        >
+      </div>
+      <div class="grid gap-4 @4xl:grid-cols-3">
+        @for (chart of charts(); track $index) {
+          <app-stat-panel
+            [class]="$first ? '@4xl:col-span-2' : '@4xl:col-span-3'"
+            [panelTitle]="$first ? t('platform.relay.usage') : t('platform.relay.byKey')"
+          >
+            <div statPanelAction>
+              @if ($first) {
+                <hlm-toggle-group
+                  type="single"
+                  size="sm"
+                  variant="outline"
+                  [nullable]="false"
+                  [value]="tokens() ? 'tokens' : 'requests'"
+                  [attr.aria-label]="t('platform.relay.units')"
+                  (valueChange)="tokens.set($event === 'tokens')"
+                >
+                  <button hlmToggleGroupItem value="requests">
+                    {{ t('platform.relay.requests') }}
+                  </button>
+                  <button hlmToggleGroupItem value="tokens">
+                    {{ t('platform.relay.tokens') }}
+                  </button>
+                </hlm-toggle-group>
+              }
+            </div>
+            @if (chart) {
+              <div class="flex flex-col gap-3 p-4">
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  @for (line of chart.lines; track $index) {
+                    <span class="flex items-center gap-2"
+                      ><span class="size-2.5 rounded-[2px]" [style.background]="line.color"></span
+                      >{{ line.label }}</span
+                    >
+                  }
+                </div>
+                <tanstack-chart hlmChart [options]="chart.options" />
+              </div>
+            } @else {
+              <app-list-empty icon="lucideChartLine" [title]="t('platform.relay.empty')" />
+            }
+          </app-stat-panel>
+          @if ($first) {
+            <app-stat-panel [panelTitle]="t('platform.relay.models')">
+              <div class="flex flex-col gap-4 p-4">
+                @for (model of stats.models; track model.model) {
+                  <div class="flex flex-col gap-2 text-sm tabular-nums">
+                    <div class="flex flex-wrap justify-between gap-x-2">
+                      <span class="break-all font-medium">{{ model.model }}</span
+                      ><span class="text-muted-foreground"
+                        >{{ model.requestCount | appNumber: 'integer' : locale() }} ·
+                        {{ model.percentage / 100 | appNumber: 'percent' : locale() }}</span
+                      >
+                    </div>
+                    <div class="bg-muted h-1.5 overflow-hidden rounded-full">
+                      <div
+                        class="h-full rounded-full"
+                        [style.width.%]="model.percentage"
+                        [style.background]="'var(--chart-' + (($index % 5) + 1) + ')'"
+                      ></div>
+                    </div>
+                  </div>
+                } @empty {
+                  <app-list-empty icon="lucideChartLine" [title]="t('platform.relay.empty')" />
+                }</div
+            ></app-stat-panel>
+          }
+        }
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <a hlmBtn variant="outline" size="sm" routerLink="/platform/sign-ins">{{
+          t('platform.relay.identity')
+        }}</a>
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          {{ t('platform.relay.auto') }}
+          <hlm-toggle-group
+            type="single"
+            size="sm"
+            variant="outline"
+            [nullable]="false"
+            [value]="period()"
+            (valueChange)="setPeriod($event)"
+            [attr.aria-label]="t('platform.relay.auto')"
+          >
+            @for (delay of [0, 10, 30, 60]; track delay) {
+              <button hlmToggleGroupItem [value]="delay">
+                {{
+                  delay ? t('platform.relay.seconds', { value: delay }) : t('platform.relay.off')
+                }}
+              </button>
+            }
+          </hlm-toggle-group>
+        </div>
+      </div>
+    } @else if (data() === null) {
+      <app-list-empty
+        icon="lucideChartLine"
+        failed
+        [title]="t('platform.relay.empty')"
+        (retry)="refresh.set(refresh() + 1)"
+      />
+    } @else {
+      <hlm-skeleton class="h-32" /><hlm-skeleton class="h-80" />
+    }</div
+></ng-container>
