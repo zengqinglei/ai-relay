@@ -1,4 +1,3 @@
-import {translateObjectSignal} from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +10,7 @@ import {
   OnInit,
 } from '@angular/core';
 import { form, FormField, required, maxLength, min, validate } from '@angular/forms/signals';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { translateObjectSignal, TranslocoDirective } from '@jsverse/transloco';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
@@ -61,15 +60,16 @@ export class AccountEditor implements OnInit {
   private readonly submitForm = injectFormSubmission();
   private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
   protected readonly demo = !!inject(PREVIEW_ACCOUNT, { optional: true });
-  private readonly enumNames=translateObjectSignal('relay.labels');
- protected readonly display=(value:string)=>this.enumNames()[value]??'';
- protected readonly providers = providers;
+  private readonly enumNames = translateObjectSignal('relay.labels');
+  protected readonly display = (value: string) => this.enumNames()[value] ?? '';
+  protected readonly providers = providers;
   protected readonly methods = authMethods;
   protected readonly draft = signal({
     name: '',
     baseUrl: '',
     description: '',
-    project: '',credential: '',
+    project: '',
+    credential: '',
     provider: 'OpenAI' as Provider,
     authMethod: 'ApiKey' as AuthMethod,
     priority: 1,
@@ -102,7 +102,8 @@ export class AccountEditor implements OnInit {
     const row = this.account();
     if (!row) return;
     this.draft.set({
-      project:row.extraProperties?.['project_id']??'',name: row.name,
+      project: row.extraProperties?.['project_id'] ?? '',
+      name: row.name,
       provider: row.provider,
       authMethod: row.authMethod,
       credential: '',
@@ -125,10 +126,13 @@ export class AccountEditor implements OnInit {
     this.draft.update((d) => ({ ...d, name: d.name.trim() }));
     await this.submitForm(this.fields, this.root().nativeElement, async () => {
       const row = this.account();
-      const { provider, authMethod, models, mapping, project,credential, ...settings } = this.draft();
-      const extraProperties={...row?.extraProperties};
- if(project.trim())extraProperties['project_id']=project.trim();else delete extraProperties['project_id'];
- const input = {extraProperties,
+      const { provider, authMethod, models, mapping, project, credential, ...settings } =
+        this.draft();
+      const extraProperties = { ...row?.extraProperties };
+      if (project.trim()) extraProperties['project_id'] = project.trim();
+      else delete extraProperties['project_id'];
+      const input = {
+        extraProperties,
         ...settings,
         providerGroupIds: row?.providerGroupIds ?? [],
         modelWhites: models
@@ -141,7 +145,7 @@ export class AccountEditor implements OnInit {
             .filter((m) => m.trim())
             .map((m) => m.split('=').map((v) => v.trim())),
         ),
-        ...(!this.demo&&credential ? { credential } : {}),
+        ...(!this.demo && credential ? { credential } : {}),
       };
       await firstValueFrom(
         row

@@ -1,5 +1,5 @@
-import {PagedRequestDto} from '../../../shared/dtos/paged-request.dto';
-import {Provider,RouteProfile} from './account-token.dto';
+import { PagedRequestDto } from '../../../shared/dtos/paged-request.dto';
+import { Provider, RouteProfile } from './account-token.dto';
 
 export interface ProviderGroupOutputDto {
   id: string;

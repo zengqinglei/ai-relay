@@ -30,8 +30,12 @@ export class AccountTokenService {
   update(id: string, input: UpdateAccountTokenInputDto) {
     return this.http.put<AccountTokenOutputDto>(`${this.url}/${encodeURIComponent(id)}`, input);
   }
-  reset(id:string){return this.http.post<void>(this.url+'/'+encodeURIComponent(id)+'/reset-status',{});}
-  remove(id:string){return this.http.delete<void>(this.url+'/'+encodeURIComponent(id));}
+  reset(id: string) {
+    return this.http.post<void>(`${this.url}/${encodeURIComponent(id)}/reset-status`, {});
+  }
+  remove(id: string) {
+    return this.http.delete<void>(`${this.url}/${encodeURIComponent(id)}`);
+  }
   toggle(account: AccountTokenOutputDto) {
     return this.http.patch<void>(
       `${this.url}/${encodeURIComponent(account.id)}${account.isActive ? '/disable' : '/enable'}`,

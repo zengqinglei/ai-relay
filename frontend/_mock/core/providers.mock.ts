@@ -33,7 +33,11 @@ export function provideMock(config: boolean | MockConfig): Provider[] {
           {
             provide: PREVIEW_ACCOUNT,
             useFactory: () => {
-              const user = USERS.find((entry) => entry.username === (sessionStorage.getItem('previewRole')==='viewer'?'viewer':'admin'));
+              const user = USERS.find(
+                (entry) =>
+                  entry.username ===
+                  (sessionStorage.getItem('previewRole') === 'viewer' ? 'viewer' : 'admin'),
+              );
               return user?.password
                 ? { usernameOrEmail: user.username, password: user.password, label }
                 : null;

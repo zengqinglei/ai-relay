@@ -1,4 +1,3 @@
-import {translateObjectSignal} from '@jsverse/transloco';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,7 +9,12 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, Params } from '@angular/router';
-import { TranslocoDirective, TranslocoService, translateSignal } from '@jsverse/transloco';
+import {
+  translateObjectSignal,
+  TranslocoDirective,
+  TranslocoService,
+  translateSignal,
+} from '@jsverse/transloco';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucidePlus,
@@ -20,8 +24,6 @@ import {
   lucideEye,
   lucideRefreshCw,
 } from '@ng-icons/lucide';
-import {StatusBadge} from '../../../../shared/components/status-badge/status-badge';
-import {ProviderGroupService} from '../../services/relay-service';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -52,6 +54,7 @@ import { LayoutService } from '../../../../core/services/layout-service';
 import { FacetedFilter } from '../../../../shared/components/faceted-filter/faceted-filter';
 import { ListFilterReset } from '../../../../shared/components/list-filter-reset/list-filter-reset';
 import { StatPanel } from '../../../../shared/components/stat-panel/stat-panel';
+import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { StatusSegmentFilter } from '../../../../shared/components/status-segment-filter/status-segment-filter';
 import { PERMISSIONS } from '../../../../shared/constants/permission.constants';
 import { ColumnValue } from '../../../../shared/directives/column-value';
@@ -69,6 +72,7 @@ import {
 import { smViewportSignal } from '../../../../shared/utils/table-viewport';
 import { AccountTokenOutputDto, providers, authMethods } from '../../dtos/account-token.dto';
 import { AccountTokenService } from '../../services/account-token-service';
+import { ProviderGroupService } from '../../services/relay-service';
 import { AccountEditor } from './widgets/account-editor/account-editor';
 
 @Component({
@@ -108,8 +112,8 @@ import { AccountEditor } from './widgets/account-editor/account-editor';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Accounts {
-  protected readonly enumNames=translateObjectSignal('relay.labels');
- private readonly route = inject(ActivatedRoute);
+  protected readonly enumNames = translateObjectSignal('relay.labels');
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(AccountTokenService);
   private readonly layout = inject(LayoutService);
@@ -118,22 +122,38 @@ export class Accounts {
   private readonly destroyRef = inject(DestroyRef);
   private readonly translate = inject(TranslocoService);
   protected readonly preferences = inject(AccountPreferencesService);
-  protected readonly canCreate=computed(()=>this.auth.has(PERMISSIONS.accounts.create));
-protected readonly canUpdate=computed(()=>this.auth.has(PERMISSIONS.accounts.update));
-protected readonly canDelete=computed(()=>this.auth.has(PERMISSIONS.accounts.delete));
-protected readonly canTest=computed(()=>this.auth.has(PERMISSIONS.accounts.test));
+  protected readonly canCreate = computed(() => this.auth.has(PERMISSIONS.accounts.create));
+  protected readonly canUpdate = computed(() => this.auth.has(PERMISSIONS.accounts.update));
+  protected readonly canDelete = computed(() => this.auth.has(PERMISSIONS.accounts.delete));
+  protected readonly canTest = computed(() => this.auth.has(PERMISSIONS.accounts.test));
   protected readonly desktop = smViewportSignal();
   protected readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
   protected readonly pagination = computed(() => paginationFromQuery(this.params()));
-  protected readonly groups=toSignal(inject(ProviderGroupService).visible().pipe(map(groups=>groups.map(g=>({value:g.id,label:g.name}))),catchError(()=>of([]))),{initialValue:[]});
- protected groupNames(ids:string[]){return ids.map(id=>this.groups().find(g=>g.value===id)?.label??id).join(', ');}
- protected readonly filtered = computed(() =>
-    ['keyword', 'providerGroupIds','provider', 'authMethod', 'isActive'].some((k) => this.params().has(k)),
+  protected readonly groups = toSignal(
+    inject(ProviderGroupService)
+      .visible()
+      .pipe(
+        map((groups) => groups.map((g) => ({ value: g.id, label: g.name }))),
+        catchError(() => of([])),
+      ),
+    { initialValue: [] },
   );
-  protected readonly providers=computed(()=>providers.map(value=>({value,label:this.enumNames()[value]??''})));
-  protected readonly methods=computed(()=>authMethods.map(value=>({value,label:this.enumNames()[value]??''})));
+  protected groupNames(ids: string[]) {
+    return ids.map((id) => this.groups().find((g) => g.value === id)?.label ?? id).join(', ');
+  }
+  protected readonly filtered = computed(() =>
+    ['keyword', 'providerGroupIds', 'provider', 'authMethod', 'isActive'].some((k) =>
+      this.params().has(k),
+    ),
+  );
+  protected readonly providers = computed(() =>
+    providers.map((value) => ({ value, label: this.enumNames()[value] ?? '' })),
+  );
+  protected readonly methods = computed(() =>
+    authMethods.map((value) => ({ value, label: this.enumNames()[value] ?? '' })),
+  );
   protected readonly refresh = new Subject<void>();
   protected readonly metrics = toSignal(
     this.refresh.pipe(
@@ -162,7 +182,9 @@ protected readonly canTest=computed(()=>this.auth.has(PERMISSIONS.accounts.test)
   );
   protected readonly labels: Record<string, string> = {
     name: 'accounts.name',
-    groups:'accounts.groups',created:'accounts.created',provider: 'accounts.provider',
+    groups: 'accounts.groups',
+    created: 'accounts.created',
+    provider: 'accounts.provider',
     authMethod: 'accounts.authMethod',
     status: 'accounts.status',
     concurrency: 'accounts.concurrency',
@@ -172,7 +194,9 @@ protected readonly canTest=computed(()=>this.auth.has(PERMISSIONS.accounts.test)
   protected readonly columns: ColumnDef<AppTableFeatures, AccountTokenOutputDto>[] = [
     { id: 'name', ...columnType('title') },
     { id: 'provider', ...columnType('text', { priority: 'secondary', detail: true }) },
-    {id:'groups',...columnType('text',{priority:'secondary',detail:true})},{id:'created',...columnType('datetime',{priority:'tertiary',detail:true})},{ id: 'authMethod', ...columnType('text', { priority: 'tertiary', detail: true }) },
+    { id: 'groups', ...columnType('text', { priority: 'secondary', detail: true }) },
+    { id: 'created', ...columnType('datetime', { priority: 'tertiary', detail: true }) },
+    { id: 'authMethod', ...columnType('text', { priority: 'tertiary', detail: true }) },
     { id: 'status', ...columnType('status', { priority: 'primary', locked: true }) },
     { id: 'concurrency', ...columnType('count', { priority: 'tertiary', detail: true }) },
     { id: 'usage', ...columnType('count', { priority: 'secondary', detail: true }) },
@@ -186,15 +210,16 @@ protected readonly canTest=computed(()=>this.auth.has(PERMISSIONS.accounts.test)
       listRequests(this.route.queryParamMap, (p) => {
         const { pageIndex, pageSize } = paginationFromQuery(p);
         const keyword = p.get('keyword')?.trim();
-        const providerGroupIds=p.getAll('providerGroupIds');
-const provider = providers.find((v) => v === p.get('provider'));
+        const providerGroupIds = p.getAll('providerGroupIds');
+        const provider = providers.find((v) => v === p.get('provider'));
         const authMethod = authMethods.find((v) => v === p.get('authMethod'));
         const enabled = p.get('isActive');
         return {
           offset: pageIndex * pageSize,
           limit: pageSize,
           ...(keyword ? { keyword } : {}),
-          ...(providerGroupIds.length?{providerGroupIds}:{}),...(provider ? { provider } : {}),
+          ...(providerGroupIds.length ? { providerGroupIds } : {}),
+          ...(provider ? { provider } : {}),
           ...(authMethod ? { authMethod } : {}),
           ...(enabled === 'true' || enabled === 'false' ? { isActive: enabled === 'true' } : {}),
         };
@@ -240,11 +265,28 @@ const provider = providers.find((v) => v === p.get('provider'));
     this.navigate(tableStateToQuery(state, []));
   }
   protected reset() {
-    this.navigate({ keyword: null,providerGroupIds:null, provider: null, authMethod: null, isActive: null, page: 1 });
+    this.navigate({
+      keyword: null,
+      providerGroupIds: null,
+      provider: null,
+      authMethod: null,
+      isActive: null,
+      page: 1,
+    });
   }
-  protected async command(row:AccountTokenOutputDto,action:'delete'|'reset'){
-    const header=this.translate.translate('accounts.'+action);
-    if(await this.confirm.open({owner:this.destroyRef,header,message:this.translate.translate('accounts.switch',{name:row.name,action:header}),variant:action==='delete'?'destructive':'default',action:()=>action==='delete'?this.service.remove(row.id):this.service.reset(row.id)}))this.refresh.next();
+  protected async command(row: AccountTokenOutputDto, action: 'delete' | 'reset') {
+    const header = this.translate.translate(`accounts.${action}`);
+    if (
+      await this.confirm.open({
+        owner: this.destroyRef,
+        header,
+        message: this.translate.translate('accounts.switch', { name: row.name, action: header }),
+        variant: action === 'delete' ? 'destructive' : 'default',
+        action: () =>
+          action === 'delete' ? this.service.remove(row.id) : this.service.reset(row.id),
+      })
+    )
+      this.refresh.next();
   }
   protected async toggle(row: AccountTokenOutputDto) {
     const action = this.translate.translate(row.isActive ? 'accounts.disable' : 'accounts.enable');

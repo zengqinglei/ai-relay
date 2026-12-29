@@ -18,7 +18,7 @@ const variants = [
   ['dark', 1440, 1000, 'dark', 'zh-CN'],
   ['mobile', 390, 844, 'light', 'zh-CN'],
   ['english', 1440, 1000, 'light', 'en'],
-  ['viewer',1440,1000,'light','zh-CN'],
+  ['viewer', 1440, 1000, 'light', 'zh-CN'],
 ];
 
 await mkdir('screenshots', { recursive: true });
@@ -98,21 +98,42 @@ try {
       if (!valid) issue('layout, language or theme ' + id);
     };
     try {
-      if(name==='viewer')await page.addInitScript(()=>sessionStorage.setItem('previewRole','viewer'));
+      if (name === 'viewer')
+        await page.addInitScript(() => sessionStorage.setItem('previewRole', 'viewer'));
       await page.goto(base.href + '#/auth/login');
       const demo = page.getByTestId('login-test-account');
       await expect(demo).toBeVisible({ timeout: 15000 });
       await shot('login');
       await demo.click();
       await page.waitForURL(/#\/platform/);
-      if(name==='viewer'){
-        for(const section of ['accounts','groups','subscriptions','usage']){
-          await page.goto(base.href+'#/platform/'+section);
-          await page.locator('app-'+section+' tbody tr').first().waitFor();
-          await page.locator('app-'+section+' tbody td').first().waitFor();
-          await page.getByText(section==='accounts'?'Atlas · OpenAI 1':section==='groups'?'Production':section==='subscriptions'?'Atlas':'gpt-4.1',{exact:true}).first().waitFor();
-          await shot('readonly-'+section);
-          await expect(page.locator('[data-testid$="-new"], [data-testid$="-edit"], [data-testid$="-toggle"]')).toHaveCount(0);
+      if (name === 'viewer') {
+        for (const section of ['accounts', 'groups', 'subscriptions', 'usage']) {
+          await page.goto(base.href + '#/platform/' + section);
+          await page
+            .locator('app-' + section + ' tbody tr')
+            .first()
+            .waitFor();
+          await page
+            .locator('app-' + section + ' tbody td')
+            .first()
+            .waitFor();
+          await page
+            .getByText(
+              section === 'accounts'
+                ? 'Atlas · OpenAI 1'
+                : section === 'groups'
+                  ? 'Production'
+                  : section === 'subscriptions'
+                    ? 'Atlas'
+                    : 'gpt-4.1',
+              { exact: true },
+            )
+            .first()
+            .waitFor();
+          await shot('readonly-' + section);
+          await expect(
+            page.locator('[data-testid$="-new"], [data-testid$="-edit"], [data-testid$="-toggle"]'),
+          ).toHaveCount(0);
         }
         continue;
       }
@@ -146,40 +167,57 @@ try {
       const input = page.locator('#editor-name');
       await expect(input).toHaveValue(/Atlas/);
       await shot('account-edit');
-      const originalName=await input.inputValue();await input.fill('Atlas review');
+      const originalName = await input.inputValue();
+      await input.fill('Atlas review');
       await page.getByTestId('account-save').click();
       await page.getByText('Atlas review', { exact: true }).waitFor();
       await accountAction('edit');
       await input.fill(originalName);
       await page.getByTestId('account-save').click();
-      await page.getByText(originalName,{exact:true}).first().waitFor();
+      await page.getByText(originalName, { exact: true }).first().waitFor();
       await accountAction('details');
       await page.locator('[hlmSheetTitle]').waitFor();
       await shot('account-details');
       await page.keyboard.press('Escape');
       await page.waitForURL(/accounts$/);
-      for(const section of ['groups','subscriptions','usage']){
-        await page.goto(base.href+'#/platform/'+section);
-        await page.locator('app-'+section+' tbody tr').first().waitFor();
-        const open=async action=>{
-          if(width<640&&section!=='usage') await page.getByTestId(section+'-more').first().click();
-          await page.getByTestId(section+'-'+action).first().click();
+      for (const section of ['groups', 'subscriptions', 'usage']) {
+        await page.goto(base.href + '#/platform/' + section);
+        await page
+          .locator('app-' + section + ' tbody tr')
+          .first()
+          .waitFor();
+        const open = async (action) => {
+          if (width < 640 && section !== 'usage')
+            await page
+              .getByTestId(section + '-more')
+              .first()
+              .click();
+          await page
+            .getByTestId(section + '-' + action)
+            .first()
+            .click();
         };
-        await page.locator('app-'+section+' tbody button').first().waitFor();
+        await page
+          .locator('app-' + section + ' tbody button')
+          .first()
+          .waitFor();
         await shot(section);
-        if(section!=='usage'){
+        if (section !== 'usage') {
           await open('edit');
           await page.locator('#editor-name').waitFor();
-          await shot(section+'-edit');
+          await shot(section + '-edit');
           await page.keyboard.press('Escape');
-          await page.locator('#editor-name').waitFor({state:'hidden'});
+          await page.locator('#editor-name').waitFor({ state: 'hidden' });
         }
-        if(section!=='groups'){
+        if (section !== 'groups') {
           await open('details');
-          await page.getByTestId(section+'-drawer').locator('dl').waitFor();
-          await shot(section+'-details');
+          await page
+            .getByTestId(section + '-drawer')
+            .locator('dl')
+            .waitFor();
+          await shot(section + '-details');
           await page.keyboard.press('Escape');
-          await page.waitForURL(url=>url.hash.endsWith('/'+section));
+          await page.waitForURL((url) => url.hash.endsWith('/' + section));
         }
       }
     } catch (error) {

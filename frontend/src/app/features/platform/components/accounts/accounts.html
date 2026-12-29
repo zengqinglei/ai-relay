@@ -88,7 +88,15 @@
           ]"
           (valueChange)="navigate({ isActive: $event, page: 1 })"
         />
-        <app-faceted-filter multiple [label]="t('accounts.groups')" [options]="groups()" [values]="params().getAll('providerGroupIds')" [clearLabel]="t('accounts.clear')" [emptyLabel]="t('accounts.empty')" (valuesChange)="navigate({providerGroupIds:$event,page:1})"/><app-faceted-filter
+        <app-faceted-filter
+          multiple
+          [label]="t('accounts.groups')"
+          [options]="groups()"
+          [values]="params().getAll('providerGroupIds')"
+          [clearLabel]="t('accounts.clear')"
+          [emptyLabel]="t('accounts.empty')"
+          (valuesChange)="navigate({ providerGroupIds: $event, page: 1 })"
+        /><app-faceted-filter
           [label]="t('accounts.provider')"
           [value]="params().get('provider')"
           [options]="providers()"
@@ -137,22 +145,51 @@
         @switch (id) {
           @case ('name') {
             <div class="flex min-w-0 flex-col">
-              <span class="truncate font-medium">{{row.name}}</span>
-<span class="text-muted-foreground truncate text-xs">{{row.description||(t('accounts.priority')+' '+row.priority)}}</span></div>
+              <span class="truncate font-medium">{{ row.name }}</span>
+              <span class="text-muted-foreground truncate text-xs">{{
+                row.description || t('accounts.priority') + ' ' + row.priority
+              }}</span>
+            </div>
           }
           @case ('provider') {
-            {{ t('relay.labels.'+row.provider) }}
+            {{ t('relay.labels.' + row.provider) }}
           }
           @case ('authMethod') {
-            {{ t('relay.labels.'+row.authMethod) }}
+            {{ t('relay.labels.' + row.authMethod) }}
           }
-          @case('groups'){ {{groupNames(row.providerGroupIds)||'-'}} }
-@case('created'){ {{row.creationTime|appDate:'short':preferences.timeZone():preferences.displayLocale()}} }
-@case('status'){
-<app-status-badge [label]="row.isActive?t('accounts.'+row.status):t('accounts.disabled')" [tone]="!row.isActive?'muted':row.status==='Error'?'destructive':row.status==='Normal'?'neutral':'warning'"
-[reason]="row.statusDescription ? row.statusDescription+' '+((row.lockedUntil||row.limitedModels?.[0]?.lockedUntil|appDate:'full':preferences.timeZone():preferences.displayLocale())||''):null"/>
-}
-@case ('usage') {
+          @case ('groups') {
+            {{ groupNames(row.providerGroupIds) || '-' }}
+          }
+          @case ('created') {
+            {{
+              row.creationTime
+                | appDate: 'short' : preferences.timeZone() : preferences.displayLocale()
+            }}
+          }
+          @case ('status') {
+            <app-status-badge
+              [label]="row.isActive ? t('accounts.' + row.status) : t('accounts.disabled')"
+              [tone]="
+                !row.isActive
+                  ? 'muted'
+                  : row.status === 'Error'
+                    ? 'destructive'
+                    : row.status === 'Normal'
+                      ? 'neutral'
+                      : 'warning'
+              "
+              [reason]="
+                row.statusDescription
+                  ? row.statusDescription +
+                    ' ' +
+                    ((row.lockedUntil || row.limitedModels?.[0]?.lockedUntil
+                      | appDate: 'full' : preferences.timeZone() : preferences.displayLocale()) ||
+                      '')
+                  : null
+              "
+            />
+          }
+          @case ('usage') {
             {{ row.usageToday | appNumber: 'integer' : preferences.displayLocale() }}
           }
           @case ('concurrency') {
@@ -189,19 +226,21 @@
                   </button>
                 }
               }
-              @if(!desktop()||canUpdate()||canTest()||canDelete()){<button
-                data-testid="account-more"
-                hlmBtn
-                variant="ghost"
-                size="icon-sm"
-                align="end"
-                [attr.aria-label]="t('common.actions')"
-                [hlmTooltip]="t('common.actions')"
-                [hlmDropdownMenuTrigger]="rowMenu"
-              >
-                <ng-icon name="lucideEllipsis" />
-              </button>
-              }<ng-template #rowMenu>
+              @if (!desktop() || canUpdate() || canTest() || canDelete()) {
+                <button
+                  data-testid="account-more"
+                  hlmBtn
+                  variant="ghost"
+                  size="icon-sm"
+                  align="end"
+                  [attr.aria-label]="t('common.actions')"
+                  [hlmTooltip]="t('common.actions')"
+                  [hlmDropdownMenuTrigger]="rowMenu"
+                >
+                  <ng-icon name="lucideEllipsis" />
+                </button>
+              }
+              <ng-template #rowMenu>
                 <hlm-dropdown-menu>
                   @if (!desktop()) {
                     <button
@@ -221,9 +260,11 @@
                       </button>
                     }
                   }
-                  @if(canTest()){<button hlmDropdownMenuItem disabled>
-                    {{ t('accounts.test') }} · {{ t('accounts.later') }}
-                  </button>}
+                  @if (canTest()) {
+                    <button hlmDropdownMenuItem disabled>
+                      {{ t('accounts.test') }} · {{ t('accounts.later') }}
+                    </button>
+                  }
                   @if (canUpdate()) {
                     <hlm-dropdown-menu-separator />
                     <button
@@ -235,9 +276,21 @@
                       {{ row.isActive ? t('accounts.disable') : t('accounts.enable') }}
                     </button>
                   }
-                @if(canUpdate()&&row.status!=='Normal'){<button hlmDropdownMenuItem (click)="command(row,'reset')">{{t('accounts.reset')}}</button>}
-@if(canDelete()){<hlm-dropdown-menu-separator/><button hlmDropdownMenuItem variant="destructive" (click)="command(row,'delete')">{{t('accounts.delete')}}</button>}
-</hlm-dropdown-menu></ng-template
+                  @if (canUpdate() && row.status !== 'Normal') {
+                    <button hlmDropdownMenuItem (click)="command(row, 'reset')">
+                      {{ t('accounts.reset') }}
+                    </button>
+                  }
+                  @if (canDelete()) {
+                    <hlm-dropdown-menu-separator /><button
+                      hlmDropdownMenuItem
+                      variant="destructive"
+                      (click)="command(row, 'delete')"
+                    >
+                      {{ t('accounts.delete') }}
+                    </button>
+                  }
+                </hlm-dropdown-menu></ng-template
               >
             </div>
           }
@@ -259,7 +312,12 @@
       <hlm-sheet-content *hlmSheetPortal class="sm:max-w-lg">
         <div hlmSheetHeader>
           <h2 hlmSheetTitle>{{ details()?.name ?? t('accounts.details') }}</h2>
-          <p hlmSheetDescription>@if(details();as account){ {{ t('relay.labels.'+account.provider) }} · {{ t('relay.labels.'+account.authMethod) }} }</p>
+          <p hlmSheetDescription>
+            @if (details(); as account) {
+              {{ t('relay.labels.' + account.provider) }} ·
+              {{ t('relay.labels.' + account.authMethod) }}
+            }
+          </p>
         </div>
         @if (details(); as item) {
           <div class="flex flex-col gap-8 overflow-y-auto p-4">

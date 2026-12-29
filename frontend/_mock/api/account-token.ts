@@ -69,7 +69,8 @@ function toggle(req: MockRequest, isActive: boolean) {
 
 function fields(body: CreateAccountTokenInputDto) {
   const {
-    name,extraProperties,
+    name,
+    extraProperties,
     description,
     baseUrl,
     priority,
@@ -83,7 +84,8 @@ function fields(body: CreateAccountTokenInputDto) {
     isCheckStreamHealth,
   } = body;
   return {
-    name,extraProperties,
+    name,
+    extraProperties,
     description,
     baseUrl,
     priority,
@@ -103,7 +105,8 @@ export const ACCOUNT_API = {
     requirePermission(PERMISSIONS.accounts.default);
     const items = accounts.filter(
       (a) =>
-        (!q['providerGroupIds'] || a.providerGroupIds.some(id=>q['providerGroupIds'].includes(id))) &&
+        (!q['providerGroupIds'] ||
+          a.providerGroupIds.some((id) => q['providerGroupIds'].includes(id))) &&
         (!q['keyword'] || a.name.toLowerCase().includes(String(q['keyword']).toLowerCase())) &&
         (!q['provider'] || String(q['provider']) === a.provider) &&
         (!q['authMethod'] || String(q['authMethod']) === a.authMethod) &&
@@ -116,13 +119,20 @@ export const ACCOUNT_API = {
     };
   },
   'GET /api/v1/account-tokens/:id': (req: MockRequest) => ({ ...find(req) }),
-  'DELETE /api/v1/account-tokens/:id':(req:MockRequest)=>{
+  'DELETE /api/v1/account-tokens/:id': (req: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.delete);
-    const row=find(req);accounts.splice(accounts.indexOf(row),1);return new MockResponse({status:204});
+    const row = find(req);
+    accounts.splice(accounts.indexOf(row), 1);
+    return new MockResponse({ status: 204 });
   },
-  'POST /api/v1/account-tokens/:id/reset-status':(req:MockRequest)=>{
-    Object.assign(find(req,true),{status:'Normal',lockedUntil:undefined,statusDescription:undefined,limitedModels:[]});
-    return new MockResponse({status:204});
+  'POST /api/v1/account-tokens/:id/reset-status': (req: MockRequest) => {
+    Object.assign(find(req, true), {
+      status: 'Normal',
+      lockedUntil: undefined,
+      statusDescription: undefined,
+      limitedModels: [],
+    });
+    return new MockResponse({ status: 204 });
   },
   'POST /api/v1/account-tokens': ({ body }: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.create);

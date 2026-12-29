@@ -219,11 +219,18 @@ const DELETED_USERS_STORAGE_KEY = 'mock_deleted_users';
 /** 用本页 sessionStorage 里上次的用户数据替换初始数据；没有存过时保持初始数据。 */
 export function restoreMockUsers(): void {
   if (environment.preview) {
-    if(!USERS.some(user=>user.username==='viewer')) USERS.push({...USERS[0]!,id:'user_viewer',username:'viewer',isSuperAdmin:false,roles:['Member']});
+    if (!USERS.some((user) => user.username === 'viewer'))
+      USERS.push({
+        ...USERS[0]!,
+        id: 'user_viewer',
+        username: 'viewer',
+        isSuperAdmin: false,
+        roles: ['Member'],
+      });
     USERS.forEach((user, index) => {
       const serial = String(index + 1).padStart(2, '0');
       user.displayName = `Demo ${serial}`;
-      if (index > 1 && user.username!=='viewer') user.username = `demo${serial}`;
+      if (index > 1 && user.username !== 'viewer') user.username = `demo${serial}`;
       user.email = `demo${serial}@example.invalid`;
     });
   }
