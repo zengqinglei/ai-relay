@@ -1,3 +1,5 @@
+using AiRelay.Application.ProviderAccounts.AppServices;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
 
 namespace AiRelay.IntegrationTests.ProxyContracts;
@@ -62,6 +64,28 @@ public sealed class ProxyConnectionReuseTests(RelayFixture fixture, ITestOutputH
                 await replay.ReplayAfterInterruptionAsync(fault, billing);
             }
         }
+    }
+}
+
+[Collection("Proxy HTTP")]
+public sealed class QuotaTrafficTests(RelayFixture fixture, ITestOutputHelper output) : IClassFixture<RelayFixture>
+{
+    [Fact]
+    public async Task A_quota_refresh_reaches_the_same_origin_without_repeating_the_billed_request()
+    {
+        var billing = Contract.Read("billing").Single(c => c.Id == "bill-internal-json");
+        var scenario = await fixture.SeedAsync(billing);
+        await new ContractReplay(fixture, output).SendAsync(billing, scenario);
+        Assert.Single(scenario.Plan.Received);
+
+        // 在只有一份计费应答的脚本上重现额外请求。第二次访问应来自独立的配额查询。
+        await using var scope = fixture.CreateScope();
+        var quotas = scope.ServiceProvider.GetRequiredService<IAccountQuotaAppService>();
+        await quotas.RefreshAllQuotasAsync();
+        Assert.Collection(scenario.Plan.Received,
+            first => Assert.Equal(billing.Upstream.Single().Target, first.Target),
+            second => Assert.Equal("/v1internal:retrieveUserQuota", second.Target));
+        Assert.Equal(new[] { "HTTP 200", "HTTP 400" }, scenario.Plan.Transport.ToArray());
     }
 }
 

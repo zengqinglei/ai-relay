@@ -8,6 +8,7 @@ using AiRelay.Domain.ProviderGroups.DomainServices.SchedulingStrategy.AccountCon
 using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.Shared.Security.Aes;
 using AiRelay.Infrastructure.Persistence;
+using Leistd.BackgroundJobs.Options;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -199,6 +200,8 @@ public class RelayFixture : IAsyncLifetime
             builder.UseSetting("OAuth:UseDevelopmentCertificates", "true");
             builder.ConfigureServices(services =>
             {
+                // 周期配额刷新随机在启动后 30 秒内运行。隔离计费脚本，另由用例显式触发同一刷新服务。
+                services.PostConfigure<BackgroundJobOptions>(options => options.DisabledJobs.Add("relay.accounts.quota"));
                 services.RemoveAll<ILoggerFactory>();
                 services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
                 services.PostConfigureAll<HttpClientFactoryOptions>(options =>

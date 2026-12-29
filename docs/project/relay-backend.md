@@ -15,6 +15,8 @@
 
 普通断流样本与计费样本按监听端口分隔。另用独立夹具强制复用同一个客户端、上游端口与 HTTP 处理管线。提前准备数据，在上游中断与客户端关闭后直接发送内部协议计费请求，每类 20 次。断言计费请求只触达上游一次且金额和用量正确。失败时记录各次 HTTP 状态、传输异常类型与套接字错误枚举、实际接收数和用量尝试状态，不记录请求内容、头值、URL 或异常消息。CI 逐轮重放，不用失败重试替代稳定性验证。
 
+[47701cb 的第二轮回放](https://github.com/zengqinglei/ai-relay/actions/runs/52455465853/job/162271490054)另观察到计费成功且只有一次用量尝试，模拟上游收到两次请求，依次返回 200、400。该日志没有记录路径，无法由此认定发生了传输重试。Leistd [周期任务调度器](https://github.com/zengqinglei/leistd-net/blob/v2.1.0-beta.284/framework/components/background-jobs/Leistd.BackgroundJobs.InProcess/Recurring/RecurringJobScheduler.cs)对首次执行加入随机延迟，周期 5 分钟的配额任务可在启动后 30 秒内访问同一 Gemini 账号，消耗只有一份应答的测试脚本。代理夹具通过 BackgroundJobOptions.DisabledJobs 仅停用 relay.accounts.quota 的定时触发。单独的 QuotaTrafficTests 在同一地址显式调用实际配额服务，检查计费及配额路径和各自的响应。生产调度与连接池配置不变，同池断流测试仍统计该脚本收到的全部请求，不按路径排除任何流量。
+
 ## 资源访问与用量
 
 - 根据权限目录和 [接口对照](../api-contract.md) 对平台操作分别授权。只有明确标注平台范围且有权限的动作可跨用户查询。工作区从当前身份取用户标识，即使调用者是管理员也只查本人数据。可见分组接口隐藏成员清单，聊天按当前分组和模型授权校验，不缓存用户的授权结果。

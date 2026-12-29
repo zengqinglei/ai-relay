@@ -50,7 +50,8 @@ internal sealed class ContractReplay(RelayFixture fixture, ITestOutputHelper out
         }
         catch
         {
-            output.WriteLine($"Transport: {string.Join(", ", scenario.Plan.Transport)}. Received: {scenario.Plan.Received.Count}.");
+            var quotaCount = scenario.Plan.Received.Count(r => r.Target == "/v1internal:retrieveUserQuota");
+            output.WriteLine($"Transport: {string.Join(", ", scenario.Plan.Transport)}. Received: {scenario.Plan.Received.Count}. Quota: {quotaCount}.");
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
