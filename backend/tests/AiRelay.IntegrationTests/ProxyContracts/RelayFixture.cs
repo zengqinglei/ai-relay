@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using AiRelay.Api.Controllers;
 using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ProviderAccounts.DomainServices;
 using AiRelay.Domain.ProviderAccounts.Entities;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.ProviderGroups.DomainServices.SchedulingStrategy.AccountConcurrencyStrategy;
@@ -88,9 +89,28 @@ public class RelayFixture : IAsyncLifetime
         }, plan);
     }
 
+    internal async Task AssertHealthyAsync(Scenario scenario, CancellationToken ct)
+    {
+        await using var db = OpenDatabase();
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var limits = scope.ServiceProvider.GetRequiredService<AccountRateLimitDomainService>();
+        foreach (var id in scenario.AccountIds)
+        {
+            var account = await db.AccountTokens.SingleAsync(a => a.Id == id, ct);
+            Assert.True(account.IsActive);
+            Assert.Equal(AccountStatus.Normal, account.Status);
+            Assert.Null(account.LockedUntil);
+            Assert.Null(account.RateLimitDurationSeconds);
+            Assert.Equal(0, await limits.GetBackoffCountAsync(id, ct));
+            Assert.False(await limits.IsRateLimitedAsync(id, ct));
+        }
+    }
+
     internal async Task<Scenario> SeedAsync(Contract contract)
     {
-        var exchanges = contract.Concurrency == null ? contract.Upstream
+        var exchanges = contract.Concurrency == null
+            ? Enumerable.Repeat(contract.Upstream, contract.Repetitions).SelectMany(x => x)
+                .Concat(contract.FollowUp?.Upstream ?? []).ToArray()
             : contract.Upstream.Concat(contract.Concurrency.Competitor.Upstream).ToArray();
         var plan = new ExchangePlan(exchanges);
         await using var db = OpenDatabase();
@@ -129,9 +149,7 @@ public class RelayFixture : IAsyncLifetime
         for (var i = 0; i < count; i++)
         {
             credentials[i] = RandomValue();
-            var origin = i == 0 && contract.RefusePrimaryConnection
-                ? _upstream.RefusedOrigin.AbsoluteUri
-                : _upstream.Register(plan, credentials[i]);
+            var origin = _upstream.Register(plan, credentials[i], i == 0 && contract.RefusePrimaryConnection);
             var account = new AccountToken(provider, auth, $"account-{i + 1}-{suffix}", contract.Concurrency?.Limit ?? 10,
                 priority: i + 1, accessToken: credentials[i], expiresIn: 3600, baseUrl: origin,
                 modelWhites: [contract.AccountModel], modelMapping: contract.ModelMapping,
@@ -244,10 +262,24 @@ public class RelayFixture : IAsyncLifetime
     // 仅允许请求测试的回环端口，避免凭据刷新、备用域名或定价更新访问外部网络。
     private sealed class LocalOnlyHandler(FakeUpstream upstream) : DelegatingHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            upstream.RequireLocalEndpoint(request);
-            return base.SendAsync(request, ct);
+            var plan = upstream.RequireLocalEndpoint(request);
+            try
+            {
+                var response = await base.SendAsync(request, ct);
+                plan?.Transport.Enqueue($"HTTP {(int)response.StatusCode}");
+                return response;
+            }
+            catch (Exception error)
+            {
+                // 仅允许异常类型和枚举值，不能输出 Uri、头、消息或异常栈上的业务参数。
+                var reason = error is HttpRequestException http ? http.HttpRequestError.ToString() : error.GetType().Name;
+                var detail = error.GetBaseException() is System.Net.Sockets.SocketException socket
+                    ? socket.SocketErrorCode.ToString() : error.GetBaseException().GetType().Name;
+                plan?.Transport.Enqueue($"{reason}/{detail}");
+                throw;
+            }
         }
     }
 }
@@ -262,6 +294,7 @@ internal sealed class Scenario(Guid keyId, Guid[] accountIds, string clientKey, 
 {
     private readonly string _invalid = RelayFixture.RandomValue();
     public Guid KeyId => keyId;
+    public IReadOnlyList<Guid> AccountIds => accountIds;
     public Guid AccountId(int account = 1) => accountIds[account - 1];
     public ExchangePlan Plan => plan;
     public bool ContainsClientKey(string? text) =>

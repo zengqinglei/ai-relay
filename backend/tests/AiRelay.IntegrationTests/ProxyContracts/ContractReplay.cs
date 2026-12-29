@@ -3,14 +3,53 @@ using System.Text.Json.Nodes;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.UsageRecords.Entities;
 using Microsoft.EntityFrameworkCore;
+using Xunit.Abstractions;
 
 namespace AiRelay.IntegrationTests.ProxyContracts;
 
-internal sealed class ContractReplay(RelayFixture fixture)
+internal sealed class ContractReplay(RelayFixture fixture, ITestOutputHelper output)
 {
-    public async Task ReplayAsync(Contract contract)
+    public Task ReplayAsync(Contract contract) => WithDiagnosticsAsync(contract, async scenario =>
+    {
+        for (var i = 0; i < contract.Repetitions; i++)
+            await SendAsync(contract, scenario);
+        if (contract.FollowUp != null)
+            await SendAsync(contract.FollowUp, scenario);
+    });
+
+    private async Task WithDiagnosticsAsync(Contract contract, Func<Scenario, Task> run)
     {
         var scenario = await fixture.SeedAsync(contract);
+        try
+        {
+            await run(scenario);
+        }
+        catch
+        {
+            output.WriteLine($"Transport: {string.Join(", ", scenario.Plan.Transport)}. Received: {scenario.Plan.Received.Count}.");
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                await using var db = fixture.OpenDatabase();
+                var attempts = await db.UsageRecordAttempts.AsNoTracking()
+                    .Where(a => db.UsageRecords.Any(u => u.Id == a.UsageRecordId && u.ApiKeyId == scenario.KeyId))
+                    .OrderBy(a => a.StartTime)
+                    .Select(a => new { a.AttemptNumber, a.UpStatusCode, a.Status, a.DurationMs })
+                    .ToListAsync(timeout.Token);
+                foreach (var attempt in attempts)
+                    output.WriteLine($"Attempt {attempt.AttemptNumber}: {attempt.Status}, HTTP {attempt.UpStatusCode}, {attempt.DurationMs}ms.");
+            }
+            catch (Exception error)
+            {
+                output.WriteLine($"Attempt details unavailable: {error.GetType().Name}.");
+            }
+            throw;
+        }
+    }
+
+    private async Task SendAsync(Contract contract, Scenario scenario)
+    {
+        var received = scenario.Plan.Received.Count;
         // 聚合或转换后逐事件比对的样本不要求上下游分块一一对应。
         var chunks = contract.Upstream.LastOrDefault()?.Reply.Chunks.Length ?? 0;
         if (chunks > 1 && (contract.Expect.Body is JsonObject or JsonArray || contract.Expect.DataEvents != null))
@@ -20,16 +59,17 @@ internal sealed class ContractReplay(RelayFixture fixture)
         using var request = BuildRequest(contract.Request, scenario);
         using var response = await fixture.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         await AssertResponseAsync(response, contract, scenario, ct);
-        AssertUpstream(contract, scenario, scenario.Plan.Received.ToArray());
+        AssertUpstream(contract, scenario, scenario.Plan.Received.ToArray()[received..]);
+        if (contract.ExpectHealthyAccounts)
+            await fixture.AssertHealthyAsync(scenario, ct);
         if (contract.Expect.Usage != null)
             await AssertUsageAsync(contract, scenario, ct);
     }
 
-    public async Task ReplayConcurrencyAsync(Contract first)
+    public Task ReplayConcurrencyAsync(Contract first) => WithDiagnosticsAsync(first, async scenario =>
     {
         var settings = first.Concurrency!;
         var second = settings.Competitor;
-        var scenario = await fixture.SeedAsync(first);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
         var ct = timeout.Token;
         using var firstRequest = BuildRequest(first.Request, scenario);
@@ -60,7 +100,7 @@ internal sealed class ContractReplay(RelayFixture fixture)
         AssertUpstream(second, scenario, requests[first.Upstream.Length..]);
         await AssertUsageAsync(first, scenario, ct, distinguishStreams: true);
         await AssertUsageAsync(second, scenario, ct, distinguishStreams: true);
-    }
+    });
 
     private static async Task AssertResponseAsync(HttpResponseMessage response, Contract contract, Scenario scenario,
         CancellationToken ct, Func<Task>? afterFirstChunk = null)
