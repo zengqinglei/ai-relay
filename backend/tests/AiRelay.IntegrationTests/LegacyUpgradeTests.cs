@@ -71,6 +71,10 @@ public sealed class LegacyUpgradeTests(ProjectWebApplicationFactory factory) : I
                     WHERE t."IsSuperAdmin" AND u."Username" = t."Username")
                 AND EXISTS (SELECT FROM airelay."UserRoles")
                 AND EXISTS (SELECT FROM airelay."PermissionGrantRecords")
+                AND EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'airelay'
+                    AND table_name = 'AccountTokens' AND column_name = 'MaxConcurrency' AND column_default IS NULL)
+                AND EXISTS (SELECT FROM information_schema.columns WHERE table_schema = 'airelay'
+                    AND table_name = 'AccountTokens' AND column_name = 'Priority' AND column_default IS NOT NULL)
                 AND EXISTS (SELECT FROM airelay."AccountTokens" WHERE length("AccessToken") > 4096
                     AND length("RefreshToken") > 2048)
                 AND NOT EXISTS (SELECT FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname = 'ApiKeys')
@@ -90,7 +94,8 @@ public sealed class LegacyUpgradeTests(ProjectWebApplicationFactory factory) : I
             await ExecuteAsync(db, $"""ALTER TABLE airelay."{table.Name}" SET SCHEMA public""");
         await ExecuteAsync(db, """
             ALTER TABLE public."AccountTokens" ALTER COLUMN "AccessToken" TYPE varchar(4096),
-                ALTER COLUMN "RefreshToken" TYPE varchar(2048);
+                ALTER COLUMN "RefreshToken" TYPE varchar(2048),
+                ALTER COLUMN "MaxConcurrency" SET DEFAULT 0;
             CREATE TABLE public."Users" AS SELECT "Id", "Username", "Email", "EmailConfirmed", "PasswordHash",
                 "PhoneNumber", "Avatar", "DisplayName" AS "Nickname", "IsActive", "LastLogin_Ip" AS "LastLoginIp",
                 "LastLogin_Time" AS "LastLoginTime", "Lockout_AccessFailedCount" AS "AccessFailedCount",

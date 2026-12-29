@@ -162,10 +162,31 @@ internal static class LegacyDatabaseLayout
         {
             await using var move = new NpgsqlCommand($"""ALTER TABLE public."{table.Name}" SET SCHEMA airelay""", db, transaction);
             await move.ExecuteNonQueryAsync(ct);
+            await AlignColumnDefaultsAsync(db, table, ct);
         }
         var stamp = history.GetInsertScript(new HistoryRow(RelayMigration, ProductInfo.GetVersion()));
         await using var record = new NpgsqlCommand(stamp, db, transaction);
         await record.ExecuteNonQueryAsync(ct);
         await context.Database.MigrateAsync(ct);
+    }
+
+    // 旧迁移新增必填列时为已有行设置过一次性默认值，部分仍保留在数据库中。
+    // 只删除正式 Relay 模型没有声明的默认值。ALTER COLUMN DROP DEFAULT 不改写已有行。
+    private static async Task AlignColumnDefaultsAsync(NpgsqlConnection db, CreateTableOperation table, CancellationToken ct)
+    {
+        await using var query = new NpgsqlCommand("""
+            SELECT ARRAY(SELECT attname::text FROM pg_attribute
+                WHERE attrelid = $1::regclass AND attnum > 0 AND atthasdef AND NOT attisdropped)
+            """, db);
+        query.Parameters.AddWithValue($"airelay.\"{table.Name}\"");
+        var defaults = (string[])(await query.ExecuteScalarAsync(ct))!;
+        var drops = table.Columns
+            .Where(c => c.DefaultValue == null && c.DefaultValueSql == null && c.ComputedColumnSql == null && defaults.Contains(c.Name))
+            .Select(c => $"ALTER COLUMN \"{c.Name}\" DROP DEFAULT").ToArray();
+        if (drops.Length == 0)
+            return;
+        var sql = $"ALTER TABLE airelay.\"{table.Name}\" {string.Join(", ", drops)}";
+        await using var update = new NpgsqlCommand(sql, db);
+        await update.ExecuteNonQueryAsync(ct);
     }
 }

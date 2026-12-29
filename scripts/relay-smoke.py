@@ -270,6 +270,11 @@ def issue_refresh_token(admin, client_secret=None):
         "client_id": "smoke-web", "redirect_uri": redirect, "response_type": "code",
         "scope": "openid offline_access profile", "code_challenge": challenge, "code_challenge_method": "S256"})
     location = request("/connect/authorize?" + query, cookie=admin, expected=(302,))
+    # 新模板在原端点缓存授权请求，按同源 request_uri 回跳后才签发授权码。
+    cached = urllib.parse.urlsplit(urllib.parse.urljoin(URL, location))
+    if cached.path == "/connect/authorize" and "request_uri" in urllib.parse.parse_qs(cached.query):
+        require(cached.netloc == urllib.parse.urlsplit(URL).netloc, "Unexpected authorization host")
+        location = request(cached.path + "?" + cached.query, cookie=admin, expected=(302,))
     require(location and location.startswith(redirect + "?"), "Unexpected authorization redirect")
     code = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)["code"][0]
     result = request("/connect/token", {
@@ -367,7 +372,8 @@ def legacy():
           ("Id", "UserId", "Provider", "ProviderUserId", "ProviderUsername", "CreationTime", "IsDeleted")
         SELECT gen_random_uuid(), "Id", 'GitHub', 'integration-member', 'integration', now(), false
         FROM public."Users" WHERE "Username" = 'member';
-        UPDATE public."AccountTokens" SET "RefreshToken" = '{REFRESH}' WHERE "Name" = 'smoke-account';
+        UPDATE public."AccountTokens" SET "RefreshToken" = '{REFRESH}', "ExpiresAt" = now() + interval '1 day'
+          WHERE "Name" = 'smoke-account';
         UPDATE public."UsageRecordDetails" SET "DownRequestHeaders" =
           E'X-API-Key: synthetic\\nX-Goog-Api-Key: synthetic\\nAuthorization: synthetic\\nKeep: safe';
         UPDATE public."UsageRecordAttemptDetails" SET "UpRequestHeaders" =
@@ -377,7 +383,8 @@ def legacy():
     request("/api/v1/account-tokens", {"name": "limits", "provider": "OpenAICompatible", "authMethod": "ApiKey",
             "credential": "x" * 2048, "baseUrl": "http://127.0.0.1:18087", "modelWhites": ["limits"]}, login())
     stop()
-    sql("""UPDATE public."AccountTokens" SET "AccessToken" = repeat('x', 4096), "RefreshToken" = repeat('r', 2048) WHERE "Name" = 'limits'""")
+    sql("""UPDATE public."AccountTokens" SET "AccessToken" = repeat('x', 4096), "RefreshToken" = repeat('r', 2048),
+            "ExpiresAt" = now() + interval '1 day' WHERE "Name" = 'limits'""")
     oid = sql("""SELECT 'public."UsageRecords"'::regclass::oid""")
     total = sql('SELECT count(*) FROM public."UsageRecords"')
     backup = docker("exec", "relay-db", "pg_dump", "-U", "postgres", "-Fc", DATABASE).stdout
@@ -454,7 +461,7 @@ def legacy():
     sql("CREATE DATABASE reference", "postgres")
     migrate("--apply", overrides={"ConnectionStrings__Default": "Host=127.0.0.1;Port=15432;Database=reference;Username=postgres"})
     diff = set(schema_signature("reference")) ^ set(schema_signature(DATABASE))
-    for item in sorted(diff)[:20]:
+    for item in sorted(diff, key=lambda entry: (":column:" in entry, entry))[:100]:
         print("Schema difference", item[:240], flush=True)
     if diff:
         source_failures.append("schema")
