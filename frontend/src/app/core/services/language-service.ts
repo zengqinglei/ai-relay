@@ -42,6 +42,7 @@ export type Lang = (typeof LANG_OPTIONS)[number]['id'];
 export const SUPPORTED_LANGS: readonly Lang[] = LANG_OPTIONS.map((option) => option.id);
 
 export const DEFAULT_LANG: Lang = LANG_OPTIONS[0].id;
+const FIRST_VISIT_LANG: Lang = 'zh-CN';
 
 /**
  * 语言服务：管理活动语言并驱动 Transloco 文案。
@@ -312,7 +313,7 @@ export class LanguageService {
   /** 优先使用已保存的选择，首次访问使用中文。 */
   private loadDeviceLang(): Lang {
     if (!isPlatformBrowser(this.platformId)) {
-      return DEFAULT_LANG;
+      return FIRST_VISIT_LANG;
     }
 
     let stored: string | null = null;
@@ -326,7 +327,7 @@ export class LanguageService {
       return stored as Lang;
     }
 
-    return 'zh-CN';
+    return FIRST_VISIT_LANG;
   }
 }
 

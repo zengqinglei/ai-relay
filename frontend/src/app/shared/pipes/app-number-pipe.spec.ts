@@ -7,6 +7,14 @@ import { AppNumber, formatAppNumber } from './app-number-pipe';
 describe('AppNumber', () => {
   const pipe = new AppNumber();
 
+  it('keeps six decimal places on usage charges', () => {
+    for (const locale of ['zh-CN', 'en-US']) {
+      expect(pipe.transform(0, 'charge', locale)).toMatch(/0\.000000$/);
+      expect(pipe.transform(0.00612, 'charge', locale)).toMatch(/0\.006120$/);
+      expect(pipe.transform(0.0087, 'charge', locale)).toMatch(/0\.008700$/);
+    }
+  });
+
   it('groups thousands for counts', () => {
     expect(pipe.transform(1284, 'integer', 'en-US')).toBe('1,284');
     expect(pipe.transform(29846, 'integer', 'zh-CN')).toBe('29,846');

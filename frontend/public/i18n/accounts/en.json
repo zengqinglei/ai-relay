@@ -36,7 +36,6 @@
   "test": "Test model",
   "summary": "Configure upstream access and request routing",
   "keep": "Leave blank to keep the current credential",
-  "preview": "Demo mode. Do not enter real credentials.",
   "created": "Created",
   "totalCalls": "Total requests",
   "totalCost": "Total cost",
@@ -72,11 +71,14 @@
   "open": "Open authorization page",
   "copy": "Copy authorization link",
   "callback": "Code or callback URL",
-  "simulate": "Simulate authorization",
-  "granted": "Demo authorization completed",
   "modelOptions": "Available models",
   "needsAuth": "Complete authorization first",
   "requireGroup": "Select at least one group",
   "baseRequired": "Enter an upstream URL",
-  "authError": "Could not load the authorization link. Retry."
+  "authError": "Could not load the authorization link. Retry.",
+  "unavailableGroup": "Unavailable group",
+  "up": "Move up",
+  "down": "Move down",
+  "reasoning": "Reasoning",
+  "image": "Generated image"
 }

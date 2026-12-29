@@ -170,7 +170,8 @@
     "slashNotAllowed": "不能包含斜杠（/）。",
     "tenantDomainPattern": "请输入域名，如 example.com，不含端口、路径或通配符。",
     "tenantChoiceRequired": "请选择要登录的租户。",
-    "modelMapping": "请填写每行模型名称，来源模型不能重复。"
+    "modelMapping": "请填写每行模型名称，来源模型不能重复。",
+    "invalidTime": "请使用 24 小时制输入时间，如 14:30。"
   },
   "menu": {
     "platformManagement": "平台管理",

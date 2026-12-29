@@ -20,7 +20,7 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { firstValueFrom, map, catchError, of } from 'rxjs';
 
 import { DialogClose } from '../../../../../../core/components/dialog-close/dialog-close';
-import { PREVIEW_ACCOUNT } from '../../../../../../core/mock/preview-account';
+import { injectPreviewLabels,PREVIEW_ACCOUNT } from '../../../../../../core/mock/preview-account';
 import { AccountPreferencesService } from '../../../../../../core/services/account-preferences-service';
 import { injectFormSubmission } from '../../../../../../core/validation/form-submission';
 import { DateTimeField } from '../../../../../../shared/components/date-time-field/date-time-field';
@@ -53,6 +53,7 @@ export class SubscriptionEditor implements OnInit {
   private readonly submitForm = injectFormSubmission();
   private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
   private readonly service = inject(SubscriptionService);
+  protected readonly preview=injectPreviewLabels();
   protected readonly demo = !!inject(PREVIEW_ACCOUNT, { optional: true });
   protected readonly preferences = inject(AccountPreferencesService);
   protected readonly groups = toSignal(

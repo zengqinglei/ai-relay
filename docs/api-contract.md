@@ -61,3 +61,5 @@
 - GET /api/v1/account-tokens/oauth-url 传 provider，返回 authUrl、sessionId。按 1.x 将授权码或回调 URL 中的 code 与 sessionId 一并提交账号创建或更新。Antigravity 仅 OAuth，OpenAICompatible 仅 ApiKey。预览只模拟成功状态，不访问厂商。
 - GET /api/v1/account-tokens/provider/{provider}/models 可传 accountId，返回 label、value 及可选 category、vendor。白名单为 modelWhites 数组，映射为 modelMapping 对象。关联分组用 providerGroupIds。
 - POST /api/v1/account-tokens/{id}/model-test 传 modelId 和 message。SSE data 为 ChatStreamEvent，支持 content、reasoningContent 和 isComplete 或 [DONE] 结束标记。取消订阅中止 HTTP 请求。
+
+账号管理中有 App.ProviderGroups 权限时按 offset、limit 分页读取管理范围分组，用于关联、筛选、名称回显。仅能查看账号的主体使用 /api/v1/provider-groups/visible，无法访问的分组保留原绑定且不回显内部编号。个人订阅和聊天只用 visible。

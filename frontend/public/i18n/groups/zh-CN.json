@@ -23,5 +23,7 @@
   "clear": "清除",
   "empty": "没有匹配项",
   "default": "默认分组",
-  "accounts": "关联账号"
+  "accounts": "关联账号",
+  "findRoute": "查找协议",
+  "noRoute": "未找到匹配的协议"
 }

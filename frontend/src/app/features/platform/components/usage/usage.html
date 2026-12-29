@@ -147,7 +147,7 @@
             {{ row.durationMs | appNumber: 'integer' : locale() }}
           }
           @case ('cost') {
-            {{ row.finalCost | appNumber: 'charge' : locale() }}
+            <span class="block text-end tabular-nums" data-testid="usage-charge">{{ row.finalCost | appNumber: 'charge' : locale() }}</span>
           }
           @case ('time') {
             {{ row.creationTime | appDate: 'full' : zone() : locale() }}

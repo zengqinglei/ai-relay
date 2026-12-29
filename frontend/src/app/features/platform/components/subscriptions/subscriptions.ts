@@ -1,3 +1,4 @@
+import {injectPreviewLabels} from '../../../../core/mock/preview-account';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -86,6 +87,7 @@ import { SubscriptionEditor } from './widgets/subscriptions-editor/subscriptions
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Subscriptions {
+  protected readonly preview=injectPreviewLabels();
   private readonly service = inject(SubscriptionService);
   private readonly route = inject(ActivatedRoute);
   private readonly layout = inject(LayoutService);

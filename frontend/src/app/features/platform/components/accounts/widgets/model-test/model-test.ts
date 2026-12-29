@@ -1,3 +1,5 @@
+import {inlineImage} from '../../../../../../shared/utils/inline-image';
+import {HlmTextarea} from '@spartan-ng/helm/textarea';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,7 +29,7 @@ import { AccountTokenService } from '../../../../services/account-token-service'
     HlmButton,
     ...HlmDialogImports,
     ...HlmFieldImports,
-    HlmInput,
+    HlmInput,HlmTextarea,
   ],
   templateUrl: './model-test.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +53,15 @@ export class ModelTest {
   });
   protected readonly running = signal(false);
   protected readonly failed = signal(false);
+  protected readonly system=signal('');
+  protected readonly reasoning=signal('');
+  protected readonly images=signal<string[]>([]);
+  protected key(event:KeyboardEvent){
+    if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+      event.preventDefault();
+      if(!this.running())this.send();
+    }
+  }
   protected readonly text = signal('');
   protected stop() {
     this.active?.unsubscribe();
@@ -63,7 +74,7 @@ export class ModelTest {
     }
     this.running.set(true);
     this.failed.set(false);
-    this.text.set('');
+    this.text.set('');this.system.set('');this.reasoning.set('');this.images.set([]);
     this.active = this.service
       .test(this.account().id, { modelId: modelId.trim(), message })
       .pipe(
@@ -71,10 +82,14 @@ export class ModelTest {
         finalize(() => this.running.set(false)),
       )
       .subscribe({
-        next: (event) =>
-          this.text.update(
-            (current) => current + (event.reasoningContent ?? '') + (event.content ?? ''),
-          ),
+        next:event=>{
+         if(event.type==='System')this.system.update(text=>text+(event.content??'')+'\n');
+         else{
+           this.text.update(text=>text+(event.content??''));
+           this.reasoning.update(text=>text+(event.reasoningContent??''));
+           if(event.inlineData)this.images.update(items=>[...items,...(event.inlineData??[]).map(inlineImage).filter(Boolean)]);
+         }
+        },
         error: () => this.failed.set(true),
       });
   }
