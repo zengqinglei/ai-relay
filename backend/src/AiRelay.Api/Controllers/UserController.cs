@@ -123,7 +123,7 @@ public sealed class UserController(IUserAppService userAppService) : BaseControl
     /// <remarks>
     /// <para>DTO 里的头像地址指向这里（带内容摘要作版本号，见 <c>AvatarUrls</c>），图片本身不进 DTO。
     /// 请求版本匹配当前内容时按不可变资源长期缓存，其他地址每次重新验证；ETag 用于条件请求。</para>
-    /// 外部地址的头像不经过这里，DTO 直接给出原地址。</para>
+    /// <para>外部地址的头像不经过这里，DTO 直接给出原地址。</para>
     /// </remarks>
     [HttpGet("{id}/avatar")]
     [Authorize(Policy = ApiPolicies.CurrentUser)]
