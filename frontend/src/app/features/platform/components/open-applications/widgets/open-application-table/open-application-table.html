@@ -24,7 +24,7 @@
                     >
                       @switch (header.column.id) {
                         @case ('actions') {
-                          <span class="sr-only">{{ t('common.actions') }}</span>
+                          {{ t('common.actions') }}
                         }
                         @default {
                           <!-- 表头与展开详情取同一份列标签；能排序的列由排序按钮承载标签 -->
@@ -331,7 +331,7 @@
             }
             @case ('permissions') {
               @if (app.permissions.length > 0) {
-                <!-- 摘要是授权方式与权限总数，面板列出全部权限（含非授权方式的权限） -->
+                <!-- 摘要显示首个授权方式与其余权限数，面板列出全部权限（含非授权方式的权限） -->
                 <app-readonly-list-popover
                   [items]="getPermissionListItems(app)"
                   [mono]="true"
@@ -346,21 +346,14 @@
                   [filterLabel]="t('openApp.popover.filterPermissions')"
                   [emptyText]="t('openApp.popover.noMatches')"
                 >
-                  <span
-                    hlmBadge
-                    variant="secondary"
-                    class="min-w-0 gap-1.5"
-                    [class]="mode === 'detail' ? 'max-w-full' : 'max-w-[14rem]'"
-                    data-testid="open-app-permissions-summary"
-                  >
-                    <ng-icon name="lucideShield" class="shrink-0 text-xs" />
-                    <span class="truncate">{{
-                      grantSummary(app) || t('openApp.permission.notConfigured')
-                    }}</span>
-                    <span class="shrink-0"
-                      >({{ app.permissions.length | appNumber: 'integer' : displayLocale() }})</span
-                    >
+                  @let grant = firstGrant(app);
+                  <span hlmBadge variant="secondary" class="min-w-0 shrink" data-testid="open-app-permissions-summary">
+                    <span class="truncate">{{grant==='authorization_code'?t('openApp.permission.authorizationCode'):grant==='refresh_token'?t('openApp.permission.refreshToken'):grant || t('openApp.permission.notConfigured')}}</span>
                   </span>
+                  @let rest=app.permissions.length-(grant?1:0);
+                  @if (rest>0) {
+                    <span hlmBadge variant="outline" class="shrink-0 tabular-nums" data-testid="permission-count">+{{ rest | appNumber: 'integer' : displayLocale() }}</span>
+                  }
                 </app-readonly-list-popover>
               } @else {
                 <span

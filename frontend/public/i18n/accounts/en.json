@@ -83,5 +83,5 @@
   "image": "Generated image",
   "groupLoadError": "Groups could not be loaded. Bindings are unchanged.",
   "expired": "Authorization expired. Request a new link.",
-  "exchangeError": "Authorization did not complete. Request a new link and use a fresh code."
+  "exchangeError": "This authorization session is no longer valid. Request a new link and use a new code."
 }

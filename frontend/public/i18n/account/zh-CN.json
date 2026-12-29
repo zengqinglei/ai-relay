@@ -252,21 +252,21 @@
     },
     "note": "开源 · 自托管 · 多模型接入",
     "register": {
-      "headlineLead": "注册后立刻获得",
-      "headlineAccent": "一个可用的工作台",
-      "subtitle": "开始只需一分钟",
+      "headlineLead": "加入 AI Relay",
+      "headlineAccent": "在工作区使用多种模型",
+      "subtitle": "选择可用分组，开始聊天或创建 API 订阅。",
       "highlights": {
         "protection": {
           "title": "默认开启登录保护",
           "description": "连续失败自动锁定，两步验证随时开启"
         },
         "workspace": {
-          "title": "属于你的工作台",
-          "description": "资料、偏好与登录设备集中管理"
+          "title": "对话与订阅",
+          "description": "切换模型，按项目管理 API 访问"
         },
         "access": {
-          "title": "权限随角色而定",
-          "description": "管理员按角色分配功能，你只看到需要的"
+          "title": "用量与费用",
+          "description": "按模型核对请求、Token 与费用"
         }
       }
     }

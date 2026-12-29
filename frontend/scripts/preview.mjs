@@ -30,7 +30,10 @@ try {
     page.setDefaultTimeout(15000);
     const issue = (kind) => issues.push(name + ' ' + kind);
     page.on('console', (message) => {
-      if (message.type() === 'error') issue('console ' + message.text().match(/NG\d+/)?.[0]);
+      if(message.type()==='error'){
+        const kind=message.text().match(/NG\d+|Global error caught|ViewTransition|Failed to load resource|TypeError|ExpressionChanged|AbortError|Failed to execute|permission|ARIA|blocked|Error|transition|Content Security Policy/i)?.[0] ?? 'unclassified';
+        issue('console '+kind+' '+new URL(page.url()).hash.split('?')[0]+' line '+message.location().lineNumber);
+      }
     });
     page.on('pageerror', (error) => issue('exception ' + error.name));
     page.on('response', (response) => {
@@ -104,19 +107,25 @@ try {
         await page.goto(base.href + (name === 'desktop' ? '#/landing' : '#/'));
         await page.locator('app-landing h1').waitFor();
         await page.locator('app-landing code').first().waitFor();
+        await expect(page.getByTestId('preview-badge')).toBeVisible();
+        await expect(page.locator('app-landing a[href$="/auth/register"]').first()).toBeVisible();
         await shot('landing');
-        if(name==='desktop'){
-          const language=page.locator('app-landing app-language-switcher button');
-          for(const [label,locale] of [['English','en'],['中文','zh-CN']]){
+        if (name === 'desktop') {
+          const language = page.locator('app-landing app-language-switcher button');
+          for (const [label, locale] of [
+            ['English', 'en'],
+            ['中文', 'zh-CN'],
+          ]) {
             await language.focus();
             await page.keyboard.press('Enter');
-            await page.getByRole('menuitem',{name:label,exact:true}).press('Enter');
-            await expect(page.locator('html')).toHaveAttribute('lang',locale);
+            await page.getByRole('menuitem', { name: label, exact: true }).press('Enter');
+            await expect(page.locator('html')).toHaveAttribute('lang', locale);
           }
-          const theme=page.locator('app-landing app-theme-mode-toggle button');
-          const initial=await theme.getAttribute('aria-label');
+          await page.emulateMedia({reducedMotion:'reduce'});
+          const theme = page.locator('app-landing app-theme-mode-toggle button');
+          const initial = await theme.getAttribute('aria-label');
           await theme.press('Enter');
-          await expect(theme).not.toHaveAttribute('aria-label',initial);
+          await expect(theme).not.toHaveAttribute('aria-label', initial);
           await theme.press('Enter');
           await expect(page.locator('html')).toHaveClass(/\bdark\b/);
           await theme.press('Enter');
@@ -133,10 +142,30 @@ try {
         await page.goto(base.href + '#/auth/forgot-password');
         await page.locator('app-forgot-password #email').waitFor();
         await shot('forgot');
+        if(name==='desktop'){
+          await page.evaluate(()=>sessionStorage.setItem('previewRegistration','closed'));
+          await page.reload();
+          await page.locator('app-forgot-password').waitFor();
+          await page.goto(base.href+'#/auth/register');
+          await page.getByTestId('registration-closed').waitFor();
+          await expect(page.locator('app-register form')).toHaveCount(0);
+          await shot('register-closed');
+          await page.goto(base.href+'#/');
+          await page.locator('app-landing h1').waitFor();
+          await expect(page.locator('app-landing a[href$="/auth/register"]')).toHaveCount(0);
+          await shot('landing-closed');
+          await page.goto(base.href+'#/auth/login');
+          await page.getByTestId('login-test-account').waitFor();
+          await expect(page.getByTestId('register-prompt')).toHaveCount(0);
+          await shot('login-closed');
+          await page.evaluate(()=>sessionStorage.removeItem('previewRegistration'));
+          await page.reload();
+        }
       }
       await page.goto(base.href + '#/auth/login');
       const demo = page.getByTestId('login-test-account');
       await expect(demo).toBeVisible({ timeout: 15000 });
+      await expect(page.getByTestId('register-prompt')).toBeVisible();
       await shot('login');
       await demo.click();
       await page.waitForURL(/#\/platform/);
@@ -169,20 +198,20 @@ try {
             page.locator('[data-testid$="-new"], [data-testid$="-edit"], [data-testid$="-toggle"]'),
           ).toHaveCount(0);
         }
-        await page.goto(base.href+'#/platform/roles');
+        await page.goto(base.href + '#/platform/roles');
         await page.locator('app-forbidden').waitFor();
         await shot('forbidden');
-        await page.goto(base.href+'#/workspace/dashboard');
+        await page.goto(base.href + '#/workspace/dashboard');
         await page.getByTestId('relay-summary').waitFor();
         await page.locator('app-relay-dashboard app-list-empty').first().waitFor();
         await expect(page.getByTestId('recent-row')).toHaveCount(0);
         await shot('empty-workspace');
-        for(const path of ['subscriptions','usage']){
-          await page.goto(base.href+'#/workspace/'+path);
-          const empty=page.locator('app-'+path+' app-list-empty');
+        for (const path of ['subscriptions', 'usage']) {
+          await page.goto(base.href + '#/workspace/' + path);
+          const empty = page.locator('app-' + path + ' app-list-empty');
           await empty.waitFor();
           await expect(empty.getByRole('alert')).toHaveCount(0);
-          await shot('empty-'+path);
+          await shot('empty-' + path);
         }
         continue;
       }
@@ -212,6 +241,12 @@ try {
           .locator(tag + ' tbody td')
           .first()
           .waitFor();
+        if(path==='open-applications'&&width>=1280){
+          const count=page.getByTestId('permission-count').first();
+          await expect(count).toBeVisible();
+          await expect(count).toHaveText(/^\+\d+$/);
+          await expect.poll(()=>count.evaluate(el=>el.getBoundingClientRect().right<=el.closest('td').getBoundingClientRect().right+1)).toBeTruthy();
+        }
         await shot(path);
       }
       await page.goto(base.href + '#/platform/settings');
@@ -221,23 +256,27 @@ try {
       await page.locator('#profile-username').waitFor();
       await shot('profile');
       for (const [route, selector, id] of [
-        ['workspace/settings/security','app-security-panel','security'],
-        ['workspace/settings/preferences','app-personal-settings app-setting-section','preferences'],
-        ['platform/sign-ins','app-dashboard','sign-ins'],
-        ['page-unavailable','app-not-found','not-found'],
+        ['workspace/settings/security', 'app-security-panel', 'security'],
+        [
+          'workspace/settings/preferences',
+          'app-personal-settings app-setting-section',
+          'preferences',
+        ],
+        ['platform/sign-ins', 'app-dashboard', 'sign-ins'],
+        ['page-unavailable', 'app-not-found', 'not-found'],
       ]) {
-        await page.goto(base.href+'#/'+route);
+        await page.goto(base.href + '#/' + route);
         await page.locator(selector).waitFor();
         await shot(id);
       }
-      await page.evaluate(()=>sessionStorage.setItem('previewListFailure','groups'));
-      await page.goto(base.href+'#/platform/groups');
-      const retry=page.getByTestId('list-retry');
+      await page.evaluate(() => sessionStorage.setItem('previewListFailure', 'groups'));
+      await page.goto(base.href + '#/platform/groups');
+      const retry = page.getByTestId('list-retry');
       await retry.waitFor();
       await shot('load-error');
       await retry.focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByText('Production',{exact:true}).first()).toBeVisible();
+      await expect(page.getByText('Production', { exact: true }).first()).toBeVisible();
       await expect(retry).toHaveCount(0);
       await page.goto(base.href + '#/platform/accounts');
       await page.locator('app-accounts tbody tr').filter({ hasText: 'Atlas' }).first().waitFor();
@@ -256,7 +295,7 @@ try {
       await expect(input).toHaveValue(/Atlas/);
       await expect(page.locator('#account-groups')).toContainText('Production');
       await shot('account-edit');
-      if(name==='desktop'){
+      if (name === 'desktop') {
         await input.focus();
         await page.keyboard.press('Tab');
         await expect(input).not.toBeFocused();
@@ -399,9 +438,12 @@ try {
           .waitFor();
         await expect(page.locator('app-' + section + ' tbody')).not.toContainText('Beacon');
         await shot('my-' + section);
-        if(name==='desktop'){
+        if (name === 'desktop') {
           await page.reload();
-          await page.locator('app-' + section + ' tbody button').first().waitFor();
+          await page
+            .locator('app-' + section + ' tbody button')
+            .first()
+            .waitFor();
           await expect(page.locator('app-' + section + ' tbody')).not.toContainText('Beacon');
         }
       }

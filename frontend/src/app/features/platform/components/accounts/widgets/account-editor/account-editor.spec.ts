@@ -104,10 +104,11 @@ describe('Account editor without preview providers', () => {
   it.each(['raw', 'callback'])(
     'opens the provider address and exchanges a %s code with its session',
     async (kind) => {
-      const { fixture, ready, start, update, publish, authUrl, code, sessionId } = await setup();
+      const { fixture, ready, start, authorize, update, publish, authUrl, code, sessionId } = await setup();
       await ready();
       start.click();
       await fixture.whenStable();
+      expect(authorize).toHaveBeenCalledWith('Claude','one');
       expect(document.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.href).toBe(authUrl);
       expect(document.querySelector('[data-testid="demo-authorized"]')).toBeNull();
       await publish(
@@ -141,8 +142,11 @@ describe('Account editor without preview providers', () => {
     expect(document.querySelector('[data-testid="link-error"]')).not.toBeNull();
     start.click();
     await fixture.whenStable();
-    update.mockReturnValueOnce(throwError(() => new Error()));
+    update.mockReturnValueOnce(throwError(() => ({code:'Relay:InvalidRequest'})));
     await publish(code);
+    expect(document.querySelector('a[target="_blank"]')).toBeNull();
+    expect(document.querySelector<HTMLInputElement>('#editor-name')?.value).toBe('Atlas');
+    expect(update).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[data-testid="authorization-error"]')).not.toBeNull();
     expect(save.disabled).toBe(true);
   });

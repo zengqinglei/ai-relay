@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective } from '@jsverse/transloco';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideArrowRight,
@@ -16,10 +16,9 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 
 import { LanguageSwitcher } from '../../../../core/components/language-switcher/language-switcher';
 import { ThemeModeToggle } from '../../../../core/components/theme-mode-toggle/theme-mode-toggle';
-import { AccountPreferencesService } from '../../../../core/services/account-preferences-service';
+import { injectPreviewLabels } from '../../../../core/mock/preview-account';
 import { SecurityConfigService } from '../../../../core/services/security-config-service';
 import { Logo } from '../../../../shared/components/logo/logo';
-import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
 
 /** 公开首页只展示请求示例，不向上游发送请求。 */
 @Component({
@@ -32,7 +31,6 @@ import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
     ...HlmCardImports,
     Logo,
     ThemeModeToggle,
-    AppNumber,
     LanguageSwitcher,
     TranslocoDirective,
   ],
@@ -52,7 +50,7 @@ import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
 })
 export class Landing {
   protected readonly year = new Date().getFullYear();
-  protected readonly displayLocale = inject(AccountPreferencesService).displayLocale;
+  protected readonly preview=injectPreviewLabels();
   /** 关闭自助注册时不给注册入口。 */
   private readonly securityConfig = inject(SecurityConfigService);
   protected readonly registrationOpen = this.securityConfig.registrationOpen;
@@ -61,7 +59,6 @@ export class Landing {
     // 进入首页时取当前注册策略，决定是否给出注册入口
     this.securityConfig.refresh();
   }
-  private readonly transloco = inject(TranslocoService);
   protected readonly protocols = [
     {
       name: 'OpenAI',
@@ -118,8 +115,4 @@ export class Landing {
       description: 'landing.features.subscriptionDesc',
     },
   ];
-  protected readonly stats = computed(() => [
-    { value: this.features.length, label: 'landing.stats.capabilities' },
-    { value: this.transloco.getAvailableLangs().length, label: 'landing.stats.languages' },
-  ]);
 }

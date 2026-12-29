@@ -74,14 +74,16 @@
         <div
           class="relative mx-auto flex max-w-4xl flex-col items-center gap-6 px-4 pt-20 pb-12 text-center sm:px-6 sm:pt-28"
         >
-          <span
+          @if(preview(); as label){
+          <span data-testid="preview-badge"
             class="bg-background/80 text-muted-foreground inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs"
           >
             <span class="bg-primary text-primary-foreground rounded-full px-1.5 text-xs">
-              {{ t('landing.hero.badgeTag') }}
+              {{ label.badgeTag }}
             </span>
-            {{ t('landing.hero.badge') }}
+            {{ label.badge }}
           </span>
+          }
           <h1
             class="text-4xl font-semibold tracking-tight text-balance break-keep wrap-anywhere sm:text-6xl"
           >
@@ -199,19 +201,6 @@
             </li>
           }
         </ul>
-        <!-- 数据条：只放这一页能核实的数字（下面列出的能力数、可切换的界面语言数），不写无法核实的宣传数字 -->
-        <dl class="grid grid-cols-1 border-y sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-          @for (stat of stats(); track stat.label) {
-            <div
-              class="flex flex-col gap-1 border-b px-6 py-6 last:border-b-0 sm:border-b-0 sm:border-s sm:first:border-s-0"
-            >
-              <dt class="text-muted-foreground order-2 text-sm">{{ t(stat.label) }}</dt>
-              <dd class="order-1 text-4xl font-semibold tracking-tight tabular-nums">
-                {{ stat.value | appNumber: 'integer' : displayLocale() }}
-              </dd>
-            </div>
-          }
-        </dl>
       </section>
 
       <section class="mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28">

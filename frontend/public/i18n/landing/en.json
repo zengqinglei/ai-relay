@@ -6,8 +6,6 @@
     "docs": "Documentation"
   },
   "hero": {
-    "badgeTag": "Preview",
-    "badge": "AI Relay 2.0 in development",
     "titleLead": "One gateway for your models",
     "titleAccent": "A record of every request",
     "subtitle": "Use OpenAI, Claude and Gemini in one workspace. Share access with your team and track requests, cache hits and costs.",
@@ -34,10 +32,6 @@
     "identityDesc": "Grant read, create and update permissions separately. Use audit records to review changes.",
     "subscriptionTitle": "Manage project subscriptions",
     "subscriptionDesc": "Set up subscriptions for each project, order the groups they use and set optional expiry dates."
-  },
-  "stats": {
-    "capabilities": "Core features",
-    "languages": "Interface languages"
   },
   "cta": {
     "title": "Open AI Relay",
