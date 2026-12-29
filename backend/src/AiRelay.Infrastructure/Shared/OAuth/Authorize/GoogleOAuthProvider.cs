@@ -91,7 +91,7 @@ public class GoogleOAuthProvider(
         // 如果调用方没有提供 redirectUri，使用配置中的
         var effectiveRedirectUri = !string.IsNullOrEmpty(redirectUri) ? redirectUri : config.RedirectUri;
 
-        return await ExchangeInternalAsync(config.ClientId, config.ClientSecret, code, effectiveRedirectUri, codeVerifier, cancellationToken);
+        return await ExchangeInternalAsync(config.ClientId, config.ClientSecret, code, effectiveRedirectUri, codeVerifier, cancellationToken, provider);
     }
 
     public async Task<ExternalUserInfo> GetUserInfoAsync(string accessToken, CancellationToken cancellationToken = default)
@@ -124,7 +124,8 @@ public class GoogleOAuthProvider(
         string code,
         string redirectUri,
         string? codeVerifier,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Provider? provider = null)
     {
         var httpClient = httpClientFactory.CreateClient();
 
@@ -147,6 +148,8 @@ public class GoogleOAuthProvider(
         if (!response.IsSuccessStatusCode)
         {
             var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (provider.HasValue)
+                CheckClientError(provider.Value, errorContent);
             logger.LogError("Token exchange failed with status {StatusCode}", response.StatusCode);
             throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Failed to obtain access token: {response.StatusCode}");
         }
@@ -168,6 +171,14 @@ public class GoogleOAuthProvider(
             RefreshToken = tokenResponse.TryGetValue("refresh_token", out var refreshToken) ? refreshToken.GetString() : null,
             Scope = tokenResponse.TryGetValue("scope", out var scope) ? scope.GetString() : null
         };
+    }
+
+    private void CheckClientError(Provider provider, string errorContent)
+    {
+        if (!errorContent.Contains("invalid_client", StringComparison.OrdinalIgnoreCase))
+            return;
+        logger.LogError("Upstream OAuth client rejected. Check ProviderOAuth:{Provider}Secret", provider);
+        throw new BusinessException(RelayErrorCodes.ProviderOAuthConfiguration, $"Check ProviderOAuth:{provider}Secret.");
     }
 
     public async Task<OAuthTokenInfo> RefreshTokenAsync(string refreshToken, Provider provider, CancellationToken cancellationToken = default)
@@ -193,7 +204,8 @@ public class GoogleOAuthProvider(
             if (response.StatusCode == System.Net.HttpStatusCode.BadRequest ||
                 response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                if (errorContent.Contains("invalid_grant") || errorContent.Contains("invalid_client"))
+                CheckClientError(provider, errorContent);
+                if (errorContent.Contains("invalid_grant"))
                 {
                     throw new BusinessException(RelayErrorCodes.Unauthenticated, $"Google Token Refresh Failed: invalid_grant");
                 }

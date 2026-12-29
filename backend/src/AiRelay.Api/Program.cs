@@ -11,6 +11,7 @@ using AiRelay.Application.Settings.Provider;
 using AiRelay.Domain;
 using AiRelay.Infrastructure;
 using AiRelay.Infrastructure.Shared.Security.Aes;
+using AiRelay.Infrastructure.Shared.OAuth.Google;
 using Leistd.Authorization.AspNetCore;
 using Leistd.Authorization.Options;
 using Leistd.BackgroundJobs.InProcess;
@@ -163,6 +164,7 @@ await app.VerifyDatabaseSchemaAsync();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>().CheckStartupAsync(app.Lifetime.ApplicationStopping);
+    await scope.ServiceProvider.GetRequiredService<ProviderOAuthStartupCheck>().CheckAsync(app.Lifetime.ApplicationStopping);
 }
 
 app.Run();

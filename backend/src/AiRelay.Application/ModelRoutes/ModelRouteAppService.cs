@@ -322,17 +322,21 @@ public class ModelRouteAppService(
 
                     logger.LogWarning("Account preparation failed with {ErrorType}", ex.GetType().Name);
 
-                    await HandleFailureAsync(new HandleFailureInputDto(
-                        selectedAccount.AccountToken.Id,
-                        prepareFailureStatusCode,
-                        ex.Message,
-                        baseDownContext.ResolvedModelId ?? baseDownContext.ModelId,
-                        baseDownContext.ResolvedModelId ?? baseDownContext.ModelId,
-                        new ModelErrorAnalysisResult
-                        {
-                            RetryType = RetryType.NoRetry,
-                            Description = prepareFailureDesc
-                        }), cancellationToken);
+                    // 客户端配置按部署共享。这类错误仅记录本次尝试，不能改变单个账号的可用性。
+                    if (ex is not BusinessException { Code: RelayErrorCodes.ProviderOAuthConfiguration })
+                    {
+                        await HandleFailureAsync(new HandleFailureInputDto(
+                            selectedAccount.AccountToken.Id,
+                            prepareFailureStatusCode,
+                            ex.Message,
+                            baseDownContext.ResolvedModelId ?? baseDownContext.ModelId,
+                            baseDownContext.ResolvedModelId ?? baseDownContext.ModelId,
+                            new ModelErrorAnalysisResult
+                            {
+                                RetryType = RetryType.NoRetry,
+                                Description = prepareFailureDesc
+                            }), cancellationToken);
+                    }
 
                     excludedAccountIds.Add(selectedAccount.AccountToken.Id);
                     if (excludedAccountIds.Count >= maxCandidateAttempts)
@@ -1111,7 +1115,7 @@ public class ModelRouteAppService(
             BusinessException { Code: RelayErrorCodes.NotFound } => 404,
             BusinessException { Code: RelayErrorCodes.Unauthenticated } => 401,
             BusinessException { Code: RelayErrorCodes.Forbidden } => 403,
-            BusinessException { Code: RelayErrorCodes.Unavailable } => 503,
+            BusinessException { Code: RelayErrorCodes.Unavailable or RelayErrorCodes.ProviderOAuthConfiguration } => 503,
             BusinessException => 400,
             OperationCanceledException { InnerException: TimeoutException } => 503,
             TimeoutException => 503,

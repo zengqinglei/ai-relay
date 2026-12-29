@@ -38,7 +38,7 @@ docker exec ai-relay-db pg_dump -U postgres -d AiRelay -Fc > relay-before-v2.dum
 docker exec -i ai-relay-db pg_restore --list < relay-before-v2.dump > /dev/null
 ```
 
-2. 准备 2.0 的环境文件。确保迁移与运行身份不同，原安装目录使用同一个项目名。启动原卷上的数据库和 Redis。旧卷不会自动执行 initdb 脚本，需要显式执行一次，建立低权限应用角色并设置未来新表的默认权限。升级程序会为移动的表和序列补齐授权。
+2. 准备 2.0 的环境文件。若原库有 Gemini 或 Antigravity OAuth 账号，必须沿用对应 1.x OAuth 客户端的同一组值。管理员从原部署的机密托管系统取得，使用官方 1.x 内置客户端的部署可在原镜像对应标签的 `backend/src/AiRelay.Infrastructure/Shared/OAuth/Google/GoogleAuthConfigService.cs` 核对相应厂商客户端，向维护该客户端的管理员取得配套机密。将它们分别注入 PROVIDER_GEMINI_SECRET、PROVIDER_ANTIGRAVITY_SECRET，不要替换成控制台第三方登录的配置。漏配时预演拒绝继续，运行中的宿主在启动时告警，授权和刷新返回配置错误。更正环境文件并重建 API 容器使配置生效，账号无需手工恢复。确保迁移与运行身份不同，原安装目录使用同一个项目名。启动原卷上的数据库和 Redis。旧卷不会自动执行 initdb 脚本，需要显式执行一次，建立低权限应用角色并设置未来新表的默认权限。升级程序会为移动的表和序列补齐授权。
 
 ```bash
 relay_compose() {

@@ -7,5 +7,6 @@ public static class RelayErrorCodes
     public const string Unauthenticated = "Relay:Unauthenticated";
     public const string Forbidden = "Relay:Forbidden";
     public const string NotFound = "Relay:NotFound";
+    public const string ProviderOAuthConfiguration = "Relay:ProviderOAuthConfiguration";
     public const string Unavailable = "Relay:Unavailable";
 }

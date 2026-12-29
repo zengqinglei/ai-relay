@@ -99,7 +99,7 @@ public class AccountTokenDomainService(
             {
                 await RefreshTokenIfNeededAsync(accountToken, cancellationToken);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not BusinessException { Code: RelayErrorCodes.ProviderOAuthConfiguration })
             {
                 logger.LogWarning(ex, "Failed to refresh token before request: {Name}({Provider}-{AuthMethod})",
                     accountToken.Name, accountToken.Provider, accountToken.AuthMethod);

@@ -5,6 +5,7 @@
     "Relay:Unauthenticated": "请提供有效凭据。",
     "Relay:Forbidden": "你无权访问此资源。",
     "Relay:NotFound": "未找到指定的代理资源。",
+    "Relay:ProviderOAuthConfiguration": "上游 OAuth 客户端配置不完整或无效，请联系管理员检查 ProviderOAuth 配置。",
     "Relay:Unavailable": "所选模型暂时不可用，请稍后重试。",
     "Priority": "优先级",
     "Group ID": "分组编号",

@@ -43,7 +43,7 @@ public class SmartReverseProxyMiddleware(
                 RelayErrorCodes.Unauthenticated => StatusCodes.Status401Unauthorized,
                 RelayErrorCodes.Forbidden => StatusCodes.Status403Forbidden,
                 RelayErrorCodes.NotFound => StatusCodes.Status404NotFound,
-                RelayErrorCodes.Unavailable => StatusCodes.Status503ServiceUnavailable,
+                RelayErrorCodes.Unavailable or RelayErrorCodes.ProviderOAuthConfiguration => StatusCodes.Status503ServiceUnavailable,
                 _ => StatusCodes.Status400BadRequest
             };
             var handler = new ProxyRouteResponseHandler(context, errorFormatterFactory, metadata.Profile);

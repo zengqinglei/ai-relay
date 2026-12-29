@@ -160,6 +160,7 @@ public static class DependencyInjection
         services.TryAddTransient<IAesEncryptionProvider, AesEncryptionProvider>();
         services.TryAddScoped<ApiKeyRotationService>();
         services.TryAddScoped<ApiKeyEncryptionCheck>();
+        services.TryAddScoped<ProviderOAuthStartupCheck>();
         services.TryAddKeyedTransient<IOAuthProvider, GoogleOAuthProvider>(Provider.Gemini);
         services.TryAddKeyedTransient<IOAuthProvider, GoogleOAuthProvider>(Provider.Antigravity);
         services.TryAddKeyedTransient<IOAuthProvider, ClaudeOAuthProvider>(Provider.Claude);
