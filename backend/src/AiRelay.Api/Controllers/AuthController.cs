@@ -98,7 +98,7 @@ public sealed class AuthController(
         => pendingSignIn.RunAsync(HttpContext, token => authService.SendTwoFactorEmailCodeAsync(token, cancellationToken));
 
     /// <remarks>
-    /// 允许匿名：登出是幂等的 Cookie 清理，不该要求先证明自己有效。挂 [Authorize] 时，
+    /// 允许匿名：登出是幂等的 Cookie 清理，不该要求先证明自己有效。挂 [Authorize(Policy = ApiPolicies.CurrentUser)] 时，
     /// 账号一旦被禁用或锁定，本人反而清不掉服务端 Cookie——登不出去。
     /// 未登录调用同样返回成功，不泄漏"这个会话存不存在"。
     /// </remarks>
@@ -257,7 +257,7 @@ public sealed class AuthController(
 
 
     /// <summary>获取当前用户信息。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [AllowDuringTwoFactorSetup]
     [HttpGet("me")]
     public async Task<UserOutputDto> GetCurrentUserAsync(CancellationToken cancellationToken)
@@ -266,7 +266,7 @@ public sealed class AuthController(
     }
 
     /// <summary>更新个人信息。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPut("me")]
     public async Task<UserOutputDto> UpdateCurrentUserAsync([FromBody] UpdateCurrentUserInputDto input, CancellationToken cancellationToken)
     {
@@ -274,7 +274,7 @@ public sealed class AuthController(
     }
 
     /// <summary>设置或清除自己的头像（图片 data URL；为空即清除）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPut("me/avatar")]
     public async Task<UserOutputDto> SetCurrentUserAvatarAsync([FromBody] SetAvatarInputDto input, CancellationToken cancellationToken)
     {
@@ -282,7 +282,7 @@ public sealed class AuthController(
     }
 
     /// <summary>给自己当前的邮箱发验证码。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/email-verification")]
     public async Task<EmailVerificationChallengeOutputDto> SendCurrentUserEmailCodeAsync(CancellationToken cancellationToken)
     {
@@ -290,7 +290,7 @@ public sealed class AuthController(
     }
 
     /// <summary>用验证码确认自己当前的邮箱。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/email-verification/confirm")]
     public async Task<UserOutputDto> ConfirmCurrentUserEmailAsync([FromBody] EmailVerificationInputDto input, CancellationToken cancellationToken)
     {
@@ -298,32 +298,32 @@ public sealed class AuthController(
     }
 
     /// <summary>自己的登录设备（仍然有效的会话），当前设备在前。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpGet("me/sessions")]
     public Task<IReadOnlyList<UserSessionOutputDto>> GetCurrentUserSessionsAsync(CancellationToken cancellationToken)
         => sessionAppService.GetCurrentUserSessionsAsync(cancellationToken);
 
     /// <summary>让自己的某台设备退出登录。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpDelete("me/sessions/{id:guid}")]
     public Task RevokeCurrentUserSessionAsync(Guid id, CancellationToken cancellationToken)
         => sessionAppService.RevokeCurrentUserSessionAsync(id, cancellationToken);
 
     /// <summary>让除当前设备以外的全部设备退出登录。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/sessions/revoke-others")]
     public Task<int> RevokeOtherCurrentUserSessionsAsync(CancellationToken cancellationToken)
         => sessionAppService.RevokeOtherCurrentUserSessionsAsync(cancellationToken);
 
     /// <summary>自己的两步验证状态。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [AllowDuringTwoFactorSetup]
     [HttpGet("me/two-factor")]
     public Task<TwoFactorStatusOutputDto> GetTwoFactorStatusAsync(CancellationToken cancellationToken)
         => twoFactorAppService.GetStatusAsync(cancellationToken);
 
     /// <summary>开始设置两步验证：生成待确认的密钥；已启用时为换绑。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [AllowDuringTwoFactorSetup]
     [HttpPost("me/two-factor/setup")]
     public Task<TwoFactorSetupOutputDto> BeginTwoFactorSetupAsync(CancellationToken cancellationToken)
@@ -334,7 +334,7 @@ public sealed class AuthController(
     /// 受限会话（组织要求两步验证而此前未启用）启用成功后，下一个请求即不再受限。
     /// 本人刚出示了第二因子：当前会话就地升为多因素（Cookie 不变），由授权请求送来登记时回去即可签发多因素令牌。
     /// </remarks>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [AllowDuringTwoFactorSetup]
     [HttpPost("me/two-factor/enable")]
     public async Task<TwoFactorRecoveryCodesOutputDto> EnableTwoFactorAsync(
@@ -347,45 +347,45 @@ public sealed class AuthController(
     }
 
     /// <summary>停用两步验证（要求近期多因素）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/two-factor/disable")]
     public Task DisableTwoFactorAsync(CancellationToken cancellationToken)
         => twoFactorAppService.DisableAsync(cancellationToken);
 
     /// <summary>重新生成恢复码（要求近期多因素）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/two-factor/recovery-codes")]
     public Task<TwoFactorRecoveryCodesOutputDto> RegenerateRecoveryCodesAsync(CancellationToken cancellationToken)
         => twoFactorAppService.RegenerateRecoveryCodesAsync(cancellationToken);
 
     /// <summary>开始开启邮箱验证码：近期验证通过后把确认码发到当前邮箱。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/two-factor/email/setup")]
     public Task<EmailVerificationChallengeOutputDto> BeginEmailTwoFactorSetupAsync(CancellationToken cancellationToken)
         => twoFactorAppService.BeginEmailSetupAsync(cancellationToken);
 
     /// <summary>用发到邮箱的确认码开启邮箱验证码。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/two-factor/email/enable")]
     public Task EnableEmailTwoFactorAsync([FromBody] EmailVerificationInputDto input, CancellationToken cancellationToken)
         => twoFactorAppService.EnableEmailAsync(input, cancellationToken);
 
     /// <summary>关闭邮箱验证码。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/two-factor/email/disable")]
     public Task DisableEmailTwoFactorAsync(CancellationToken cancellationToken)
         => twoFactorAppService.DisableEmailAsync(cancellationToken);
 
     /// <summary>开始添加通行密钥：近期验证通过后返回交给浏览器的创建选项。</summary>
     /// <remarks>受限会话（组织要求两步验证而此前没有独立因子）也能添加，添加完即解除限制。</remarks>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [AllowDuringTwoFactorSetup]
     [HttpPost("me/two-factor/passkeys/options")]
     public Task<PasskeyOptionsOutputDto> BeginPasskeyRegistrationAsync(CancellationToken cancellationToken)
         => passkeyAppService.BeginRegistrationAsync(cancellationToken);
 
     /// <summary>完成添加通行密钥；它是第一个独立因子时一并返回新发的恢复码。当前会话就地升为多因素（同启用身份验证器）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [AllowDuringTwoFactorSetup]
     [HttpPost("me/two-factor/passkeys")]
     public async Task<PasskeyRegistrationOutputDto> CompletePasskeyRegistrationAsync(
@@ -398,19 +398,19 @@ public sealed class AuthController(
     }
 
     /// <summary>给通行密钥改名。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPut("me/two-factor/passkeys/{id:guid}/name")]
     public Task<PasskeyOutputDto> RenamePasskeyAsync(Guid id, [FromBody] RenamePasskeyInputDto input, CancellationToken cancellationToken)
         => passkeyAppService.RenameAsync(id, input, cancellationToken);
 
     /// <summary>删除通行密钥（要求近期多因素）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/two-factor/passkeys/{id:guid}/remove")]
     public Task RemovePasskeyAsync(Guid id, CancellationToken cancellationToken)
         => passkeyAppService.RemoveAsync(id, cancellationToken);
 
     /// <summary>指定登录第二步的首选方式。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPut("me/two-factor/preferred-method")]
     public Task SetPreferredTwoFactorMethodAsync(
         [FromBody] SetPreferredTwoFactorMethodInputDto input,
@@ -418,7 +418,7 @@ public sealed class AuthController(
         => twoFactorAppService.SetPreferredMethodAsync(input, cancellationToken);
 
     /// <summary>修改密码（其他设备随之退出登录）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("change-password")]
     public async Task ChangePasswordAsync([FromBody] ChangePasswordInputDto input, CancellationToken cancellationToken)
     {
@@ -426,7 +426,7 @@ public sealed class AuthController(
     }
 
     /// <summary>给只经外部登录建立、没有口令的账号设置口令（其他设备随之退出登录）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("me/password")]
     public Task SetPasswordAsync([FromBody] SetPasswordInputDto input, CancellationToken cancellationToken)
         => authService.SetPasswordAsync(input, cancellationToken);

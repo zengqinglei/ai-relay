@@ -1,4 +1,9 @@
 using System.Reflection;
+using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ChatSessions.Entities;
+using AiRelay.Domain.ProviderAccounts.Entities;
+using AiRelay.Domain.ProviderGroups.Entities;
+using AiRelay.Domain.UsageRecords.Entities;
 using AiRelay.Domain.Users.Entities;
 using AiRelay.Infrastructure.Persistence;
 using Leistd.Ddd.Domain.Entities;
@@ -23,8 +28,24 @@ namespace AiRelay.IntegrationTests;
 public sealed class EntityModelConventionTests(ProjectWebApplicationFactory factory)
     : IClassFixture<ProjectWebApplicationFactory>
 {
-    /// <summary>不实现 <see cref="IMultiTenant"/> 的本项目实体，每项写明理由。当前没有。</summary>
-    private static readonly EntityExemption[] Exemptions = [];
+    /// <summary>不实现 <see cref="IMultiTenant"/> 的本项目实体，每项写明理由。代理数据直接迁移原表，限定为宿主级。</summary>
+    private static readonly EntityExemption[] Exemptions =
+    [
+        new(typeof(AccountToken), "宿主共享的上游账号"),
+        new(typeof(AccountFingerprint), "随上游账号管理"),
+        new(typeof(ProviderGroup), "宿主共享的资源池"),
+        new(typeof(ProviderGroupAccountRelation), "随资源池管理"),
+        new(typeof(ProviderGroupAssignedUser), "资源池按宿主用户授权"),
+        new(typeof(ApiKey), "按宿主用户隔离订阅"),
+        new(typeof(ApiKeyProviderGroupBinding), "随订阅管理"),
+        new(typeof(UsageRecord), "按宿主订阅统计用量"),
+        new(typeof(UsageRecordDetail), "随用量记录管理"),
+        new(typeof(UsageRecordAttempt), "随用量记录管理"),
+        new(typeof(UsageRecordAttemptDetail), "随重试记录管理"),
+        new(typeof(ChatSession), "按宿主用户隔离会话"),
+        new(typeof(ChatMessage), "随会话管理"),
+        new(typeof(ChatAttachment), "随消息管理")
+    ];
 
     /// <summary>业务上下文里的本项目实体全部满足约定。</summary>
     [Fact]

@@ -113,6 +113,7 @@ public sealed class TwoFactorResetCommandTests
         start.ArgumentList.Add(userId.ToString());
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         start.Environment["DOTNET_ENVIRONMENT"] = "Testing";
+        start.Environment["Encryption__Key"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         start.Environment["ConnectionStrings__Default"] = env.Connection;
         start.Environment["ConnectionStrings__Redis"] = "";
         start.Environment["DataProtection__KeysPath"] = env.KeysPath;

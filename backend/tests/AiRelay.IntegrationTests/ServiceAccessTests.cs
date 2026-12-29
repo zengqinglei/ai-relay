@@ -260,11 +260,16 @@ public sealed class ServiceAccessTests(ProjectWebApplicationFactory factory)
             Assert.Contains(api.Name, await deleted.Content.ReadAsStringAsync());
         }
 
-        var builtIn = Assert.Single(await admin.Client.GetFromJsonAsync<ServiceApiOutputDto[]>(ApisPath) ?? [], candidate => candidate.BuiltIn);
-        Assert.Equal(new OAuthResourceOptions().Resource, builtIn.Name);
-        using var edited = await admin.Client.PutAsJsonAsync($"{ApisPath}/{builtIn.Name}", Settings(builtIn) with { DisplayName = "Renamed" });
-        Assert.Equal(HttpStatusCode.BadRequest, edited.StatusCode);
-        Assert.Equal("ServiceApi:BuiltInReadOnly", await CodeAsync(edited));
+        var apis = await admin.Client.GetFromJsonAsync<ServiceApiOutputDto[]>(ApisPath) ?? [];
+        var builtIns = apis.Where(candidate => candidate.BuiltIn).ToArray();
+        Assert.Equal(2, builtIns.Length);
+        foreach (var name in new[] { new OAuthResourceOptions().Resource, "s2s" })
+        {
+            var builtIn = Assert.Single(builtIns, candidate => candidate.Name == name);
+            using var edited = await admin.Client.PutAsJsonAsync($"{ApisPath}/{builtIn.Name}", Settings(builtIn) with { DisplayName = "Renamed" });
+            Assert.Equal(HttpStatusCode.BadRequest, edited.StatusCode);
+            Assert.Equal("ServiceApi:BuiltInReadOnly", await CodeAsync(edited));
+        }
     }
 
     /// <summary>写操作始终要求近期验证（不受开关影响）：会话刚认证过直接成功；开久了要求确认身份，用口令重新验证后重发即可。</summary>
@@ -380,7 +385,10 @@ public sealed class ServiceAccessTests(ProjectWebApplicationFactory factory)
         using var admin = await ProjectWebApplicationFactory.LoginAsync(isolated, "admin", ProjectWebApplicationFactory.TestAdminPassword);
         var apis = await admin.Client.GetFromJsonAsync<ServiceApiOutputDto[]>(ApisPath) ?? [];
         var resource = new OAuthResourceOptions().Resource;
-        var builtIn = Assert.Single(apis);
+        Assert.Equal(2, apis.Length);
+        var compatibility = Assert.Single(apis, api => api.Name == "s2s");
+        Assert.True(compatibility is { BuiltIn: true, Disabled: false, Audience: "s2s" });
+        var builtIn = Assert.Single(apis, api => api.Name == resource);
         Assert.True(builtIn is { BuiltIn: true, ExchangeTarget: true, External: false, Disabled: false } &&
                     builtIn.Name == resource && builtIn.Audience == resource && builtIn.OwnerClientId == resource);
         Assert.DoesNotContain(apis, api => OAuthScopes.StandardNames.Contains(api.Name));

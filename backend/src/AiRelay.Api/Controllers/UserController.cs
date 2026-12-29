@@ -1,3 +1,4 @@
+using AiRelay.Api.Auth.Authorization;
 using System.Security.Cryptography;
 using AiRelay.Application.OperationRecords.Provider;
 using AiRelay.Application.Permissions.Provider;
@@ -118,14 +119,14 @@ public sealed class UserController(IUserAppService userAppService) : BaseControl
     }
 
 
-    /// <summary>取用户上传的头像图片（已登录即可）。</summary>
+    /// <summary>取本人头像，查看其他用户头像需用户查看权限。</summary>
     /// <remarks>
     /// <para>DTO 里的头像地址指向这里（带内容摘要作版本号，见 <c>AvatarUrls</c>），图片本身不进 DTO。
     /// 请求版本匹配当前内容时按不可变资源长期缓存，其他地址每次重新验证；ETag 用于条件请求。</para>
-    /// <para>不要求用户管理权限：头像随用户名出现在各处，查询仍受租户过滤器约束。
-    /// 外部地址的头像不经过这里，DTO 直接给出原地址。</para>
+    /// <para>外部地址的头像不经过这里，DTO 直接给出原地址。</para>
     /// </remarks>
     [HttpGet("{id}/avatar")]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     public async Task<IActionResult> GetAvatarAsync(Guid id, [FromQuery] string? v, CancellationToken cancellationToken)
     {
         var avatar = await userAppService.GetAvatarAsync(id, cancellationToken);

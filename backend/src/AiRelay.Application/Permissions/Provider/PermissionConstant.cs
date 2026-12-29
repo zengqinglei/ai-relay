@@ -48,6 +48,36 @@ public static class PermissionConstant
         public const string Default = Prefix + ".Dashboard";
     }
 
+    public static class AccountTokens
+    {
+        public const string Default = Prefix + ".AccountTokens";
+        public const string Test = Default + ".Test";
+        public const string Create = Default + ".Create";
+        public const string Update = Default + ".Update";
+        public const string Delete = Default + ".Delete";
+    }
+
+    public static class ProviderGroups
+    {
+        public const string Default = Prefix + ".ProviderGroups";
+        public const string Create = Default + ".Create";
+        public const string Update = Default + ".Update";
+        public const string Delete = Default + ".Delete";
+    }
+
+    public static class ApiKeys
+    {
+        public const string Default = Prefix + ".ApiKeys";
+        public const string Create = Default + ".Create";
+        public const string Update = Default + ".Update";
+        public const string Delete = Default + ".Delete";
+    }
+
+    public static class UsageRecords
+    {
+        public const string Default = Prefix + ".UsageRecords";
+    }
+
     /// <summary>用户管理权限。</summary>
     public static class Users
     {

@@ -1,3 +1,8 @@
+using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ProviderAccounts.Entities;
+using AiRelay.Domain.ProviderGroups.Entities;
+using AiRelay.Domain.UsageRecords.Entities;
+using AiRelay.Domain.ChatSessions.Entities;
 using AiRelay.Domain.Users.Entities;
 using AiRelay.Domain.Auth.Entities;
 using Leistd.Authorization.EntityFrameworkCore;
@@ -6,6 +11,10 @@ using Leistd.OperationRecords.EntityFrameworkCore.Entities;
 using Leistd.Settings.EntityFrameworkCore;
 using Leistd.Ddd.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using AiRelay.Domain.Shared.Security.Aes.Options;
+using Microsoft.Extensions.Options;
 using AiRelay.Infrastructure.Persistence.EntityConfigurations;
 using Leistd.BackgroundJobs.EntityFrameworkCore;
 using Leistd.BackgroundJobs.EntityFrameworkCore.Entities;
@@ -18,6 +27,29 @@ public class AiRelayDbContext(
     DbContextOptions<AiRelayDbContext> options,
     IServiceProvider? serviceProvider) : BaseDbContext(options, serviceProvider)
 {
+    internal EncryptionOptions? Encryption { get; } = serviceProvider?.GetService<IOptions<EncryptionOptions>>()?.Value;
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+        optionsBuilder.ReplaceService<IModelCacheKeyFactory, AccountModelCacheKeyFactory>();
+    }
+
+    public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
+    public DbSet<AccountFingerprint> AccountFingerprints => Set<AccountFingerprint>();
+    public DbSet<UsageRecord> UsageRecords => Set<UsageRecord>();
+    public DbSet<UsageRecordDetail> UsageRecordDetails => Set<UsageRecordDetail>();
+    public DbSet<UsageRecordAttempt> UsageRecordAttempts => Set<UsageRecordAttempt>();
+    public DbSet<UsageRecordAttemptDetail> UsageRecordAttemptDetails => Set<UsageRecordAttemptDetail>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<ChatSession> ChatSessions => Set<ChatSession>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ChatAttachment> ChatAttachments => Set<ChatAttachment>();
+    public DbSet<ProviderGroup> ProviderGroups => Set<ProviderGroup>();
+    public DbSet<ProviderGroupAssignedUser> ProviderGroupAssignedUsers => Set<ProviderGroupAssignedUser>();
+    public DbSet<ProviderGroupAccountRelation> ProviderGroupAccountRelations => Set<ProviderGroupAccountRelation>();
+    public DbSet<ApiKeyProviderGroupBinding> ApiKeyProviderGroupBindings => Set<ApiKeyProviderGroupBinding>();
+
     // Users（始终存在）
     public DbSet<User> Users { get; set; } = null!;
     // Identity 角色模型
@@ -54,6 +86,13 @@ public class AiRelayDbContext(
 
         // 基础实体配置（始终包含）
         modelBuilder.ConfigureBaseEntities();
+        modelBuilder.ConfigureApiKeys();
+        modelBuilder.ConfigureProviders();
+        var credentials = new AccountTokenProtection(Encryption);
+        modelBuilder.Entity<AccountToken>().Property(x => x.AccessToken).HasConversion(credentials.Converter("AccessToken"));
+        modelBuilder.Entity<AccountToken>().Property(x => x.RefreshToken).HasConversion(credentials.Converter("RefreshToken"));
+        modelBuilder.ConfigureUsageRecords();
+        modelBuilder.ConfigureChatSessions();
         // 认证相关实体配置
         modelBuilder.ConfigureIdentity();
         // 权限授予实体配置

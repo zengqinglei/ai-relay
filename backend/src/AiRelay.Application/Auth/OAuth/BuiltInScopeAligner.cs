@@ -50,7 +50,7 @@ public sealed class BuiltInScopeAligner(
     {
         var resource = oauthOptions.Value.Resource;
         foreach (var scope in OAuthScopes.Fixed(oauthOptions.Value))
-            await EnsureFixedScopeAsync(scope, scope.Name == resource, cancellationToken);
+            await EnsureFixedScopeAsync(scope, scope.Name == resource || scope.Name == OAuthScopes.ServiceToService, cancellationToken);
     }
 
     private async Task EnsureFixedScopeAsync(OAuthScope scope, bool builtInApi, CancellationToken cancellationToken)

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="NoAccount"><value>分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: {0}）</value></data>
+  <data name="GroupExhausted"><value>分组「{0}」中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: {1}）</value></data>
+  <data name="SwitchLimit"><value>分组中暂无可用账号，已轮询 {0} 个服务账号均已不可用，请稍后重试（模型: {1}）</value></data>
+  <data name="ModelNotFound"><value>当前模型未开通或不支持，请求的模型「{0}」在当前账号范围内未找到可用配置</value></data>
+  <data name="NoGroup"><value>ApiKey '{0}' 未绑定任何资源池，无法选择账户</value></data>
+  <data name="QueueFull"><value>并发请求过多，当前请求等待队列已达上限，请稍后重试</value></data>
+  <data name="QueueTimeout"><value>并发请求过多，等待可用处理槽位超时，请稍后重试</value></data>
+  <data name="NewChat"><value>新会话</value></data>
+  <data name="Attachment"><value>[附件]</value></data>
+  <data name="RequestUnit"><value>次</value></data>
+  <data name="Jimeng31"><value>即梦文生图 3.1</value></data>
+  <data name="Jimeng30"><value>即梦文生图 3.0</value></data>
+  <data name="JimengVideo"><value>即梦视频 Pro</value></data>
+</root>

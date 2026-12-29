@@ -16,6 +16,8 @@ public sealed record OAuthScope(string Name, string DisplayName, IReadOnlyList<s
 /// </remarks>
 public static class OAuthScopes
 {
+    public const string ServiceToService = "s2s";
+
     /// <summary>OIDC 标准 scope；它们不是服务 API。</summary>
     public static IReadOnlyList<OAuthScope> Standard { get; } =
     [
@@ -30,6 +32,11 @@ public static class OAuthScopes
     public static IReadOnlyList<string> StandardNames { get; } = [.. Standard.Select(scope => scope.Name)];
 
     /// <summary>标准 scope 加内置服务 API。</summary>
-    public static IReadOnlyList<OAuthScope> Fixed(OAuthResourceOptions options) =>
-        [.. Standard, new(options.Resource, "API", [options.Resource])];
+    public static IReadOnlyList<OAuthScope> Fixed(OAuthResourceOptions options)
+    {
+        var scopes = new List<OAuthScope>(Standard) { new(options.Resource, "API", [options.Resource]) };
+        if (options.Resource != ServiceToService)
+            scopes.Add(new(ServiceToService, "Service to service", [ServiceToService]));
+        return scopes;
+    }
 }

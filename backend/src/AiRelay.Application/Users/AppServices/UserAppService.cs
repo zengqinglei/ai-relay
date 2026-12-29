@@ -529,6 +529,8 @@ internal sealed class UserAppService(
     /// <inheritdoc />
     public async Task<UserAvatarOutputDto?> GetAvatarAsync(Guid id, CancellationToken cancellationToken = default)
     {
+        if (currentUser.Id != id && !await permissionChecker.IsGrantedAsync(PermissionConstant.Users.Default, cancellationToken))
+            return null;
         var avatar = (await userRepository.GetByIdAsync(id, cancellationToken))?.Avatar;
         return avatar is not null && AvatarPolicy.TryReadImage(avatar, out var image)
             ? new UserAvatarOutputDto(image.ContentType, image.Bytes, AvatarUrls.VersionOf(avatar))

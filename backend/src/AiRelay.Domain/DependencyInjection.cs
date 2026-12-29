@@ -1,3 +1,8 @@
+using AiRelay.Domain.ApiKeys.DomainServices;
+using AiRelay.Domain.ProviderAccounts.DomainServices;
+using AiRelay.Domain.ProviderGroups.DomainServices;
+using AiRelay.Domain.UsageRecords.DomainServices;
+using AiRelay.Domain.UsageRecords.Providers;
 using AiRelay.Domain.Users.DomainServices;
 using AiRelay.Domain.Auth.DomainServices;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +28,19 @@ public static class DependencyInjection
         // 外部认证领域服务
         services.TryAddTransient<ExternalAuthDomainService>();
 
+        services.TryAddTransient<AccountTokenDomainService>();
+        services.TryAddTransient<AccountRateLimitDomainService>();
+        services.TryAddTransient<AccountResultHandlerDomainService>();
+        services.TryAddTransient<AccountFingerprintDomainService>();
+        services.TryAddTransient<ApiKeyDomainService>();
+        services.TryAddTransient<AccountUsageStatisticsDomainService>();
+        services.TryAddTransient<ApiKeyUsageStatisticsDomainService>();
+        services.TryAddTransient<UsageRecordDomainService>();
+        services.TryAddTransient<ProviderGroupDomainService>();
+        services.TryAddTransient<RouteAccountSchedulingDomainService>();
+        services.TryAddTransient<AccountRetryStrategyDomainService>();
+        services.TryAddTransient<AccountModelResolverDomainService>();
+        services.TryAddSingleton<IPricingProvider, LiteLlmPricingProvider>();
         return services;
     }
 }

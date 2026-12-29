@@ -102,7 +102,7 @@ public sealed class ServiceApiCatalog(IOpenIddictScopeManager scopeManager, IOpt
             IsTrue(descriptor, ExchangeTargetProperty),
             IsTrue(descriptor, ExternalProperty),
             IsTrue(descriptor, DisabledProperty),
-            name == builtInResource);
+            name == builtInResource || name == OAuthScopes.ServiceToService);
     }
 
     /// <summary>旧版本按 <c>OAuth:ApiResources</c> 镜像出的行（非标准 scope、有受众、没有目录属性键），按旧配置的默认值读出；其余为 <c>null</c>。</summary>

@@ -51,9 +51,16 @@ internal static class LocalSessionAuthenticationExtensions
         .AddPolicyScheme(AuthenticationSchemeNames.Smart, "Selects Bearer or Cookie per request", options =>
         {
             options.ForwardDefaultSelector = context =>
-                context.Request.Headers.ContainsKey("Authorization")
+            {
+                // 代理的 Bearer 是订阅密钥，不交给 OIDC 校验或浏览器会话处理。
+                if (context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>()?.Policy
+                    == Proxy.AuthorizationPolicies.AiProxyPolicy)
+                    return Proxy.AuthenticationSchemes.ApiKey;
+
+                return context.Request.Headers.ContainsKey("Authorization")
                     ? OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme
                     : AuthenticationSchemeNames.SessionCookie;
+            };
         })
         .AddCookie(AuthenticationSchemeNames.SessionCookie, options =>
         {

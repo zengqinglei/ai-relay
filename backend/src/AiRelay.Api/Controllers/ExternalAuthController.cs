@@ -1,3 +1,4 @@
+using AiRelay.Api.Auth.Authorization;
 using Leistd.Security.AspNetCore.Cookies;
 using System.Text.Json;
 using AiRelay.Api.Auth.Authentication;
@@ -37,7 +38,7 @@ public sealed class ExternalAuthController(
     public Task<IActionResult> StartAsync(string provider, string? returnUrl = null, bool keepSignedIn = false)
         => StartCoreAsync(provider, "login", returnUrl, keepSignedIn);
 
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpGet("{provider}/link/challenge")]
     public Task<IActionResult> StartLinkAsync(string provider) => StartCoreAsync(provider, "link", null, keepSignedIn: false);
 
@@ -82,7 +83,7 @@ public sealed class ExternalAuthController(
     /// <remarks>
     /// 需要近期验证时（<c>Auth:RecentVerificationRequired</c> 等）拒绝且<b>不消费票据</b>：本人完成验证后重试同一请求即可。
     /// </remarks>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpPost("{provider}/link/complete")]
     public async Task CompleteLinkAsync(string provider, CancellationToken cancellationToken)
     {
@@ -130,7 +131,7 @@ public sealed class ExternalAuthController(
     public async Task<ExternalLoginProvidersOutputDto> GetProvidersAsync() =>
         new() { Providers = await ProviderNamesAsync() };
 
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpGet("links")]
     public async Task<ExternalLoginsOutputDto> GetLinksAsync(CancellationToken cancellationToken) =>
         await externalAuthAppService.GetCurrentUserExternalLoginsAsync(await ProviderNamesAsync(), cancellationToken);
@@ -147,7 +148,7 @@ public sealed class ExternalAuthController(
             .ToList();
 
     /// <summary>解绑一个外部账号；要求近期验证（不满足时验证后重发）。</summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpDelete("links/{id:guid}")]
     public Task UnlinkAsync(Guid id, CancellationToken cancellationToken) =>
         externalAuthAppService.UnlinkCurrentUserAsync(id, cancellationToken);

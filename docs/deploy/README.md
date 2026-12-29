@@ -6,6 +6,7 @@
 
 | 主题 | 文档 |
 | --- | --- |
+| 1.x 到 2.0 的停机升级、密钥、恢复与转发头 | [升级手册](../operations/runbooks/relay-v2.md) |
 | 配置键的取值来源、部署环境的必填项、生产边界 | [配置参考](configuration.md) |
 | 令牌签名与加密证书的轮换和泄露处置 | [令牌证书轮换](../operations/runbooks/token-certificate-rotation.md) |
 | 换 PostgreSQL、Redis 主版本 | [大版本升级](../operations/runbooks/postgres-redis-major-upgrade.md) |
@@ -18,7 +19,7 @@
 
 - **Docker Compose 单机**：机密写在 `deploy/.env` 或由流水线导出为环境变量，清单见 `deploy/.env.example`；必填项在 compose 里以 `${VAR:?}` 引用，漏填时带着变量名失败。清单外配置的查找与覆盖方式见 [配置参考](configuration.md#配置键的查找与覆盖)。
   令牌证书以 compose `secrets` 挂载到 `/run/secrets`，只有口令走环境变量。单机 compose 的文件型 secret 是按宿主机文件权限的绑定挂载，`mode`、`uid` 不生效：证书文件必须对容器用户（UID 1654）可读，例如 `chown 1654 certs/*.pfx && chmod 400 certs/*.pfx`，或 `chmod 640` 并把属组设为 1654。宿主机上 `600` 且属主 root 的证书会让 API 启动失败。
-- **容器用户**：API 与迁移镜像以镜像自带的非 root 用户（UID 1654）运行。挂进容器的文件要对它可读。
+- **容器用户**：统一镜像内的 API 与迁移程序以镜像自带的非 root 用户（UID 1654）运行。挂进容器的文件要对它可读。
   Data Protection 密钥改用文件目录（`DataProtection:KeysPath`）而不是 Redis 时，挂载的目录要对它可写。
 - **前端静态资源**：API 托管的构建产物里，根目录的 `.js`、`.css` 按请求的 `Accept-Encoding` 返回 Brotli 或 Gzip（经 HTTPS 入口同样压缩），不论是否压缩都带 `Vary: Accept-Encoding`，缓存仍是一年不可变；`index.html`、`public/` 下的文件与 API 响应不压缩。
 - **内容安全策略**：`index.html` 的响应带 `Content-Security-Policy`，脚本只放行同源文件，其他站点不能用框架嵌入。页面不写内联脚本，首帧前要跑的放 `frontend/public/scripts/`；引用站外脚本、样式、字体或接口时，在 `backend/src/AiRelay.Api/Hosting/SpaExtensions.cs` 的对应指令加来源，写明用途。入口或 CDN 不要另发一份策略：浏览器会同时执行两份。`ng serve` 不带这个响应头，涉及外部资源的改动要用 API 托管的构建产物验证。
@@ -31,6 +32,7 @@
 公网入口按白名单只转发对外的路径：
 
 - 前端页面与静态资源；
+- `/v1/messages`、`/v1/chat/completions`、`/v1/responses`、`/v1/models`、`/v1beta`、`/v1internal`、`/backend-api/codex` 及其子路径；
 - `/api`：业务接口；未声明授权的端点默认要求登录，匿名端点逐个显式放行：认证前动作在 `/api/v1/auth/`，第三方回调在 `/api/v1/webhooks/{provider}/`（靠签名或路由键鉴权），入口可按这两个前缀单独设置来源与限流；其余匿名端点（服务信息、登录前租户发现）是普通资源路径；
 - `/connect`、`/.well-known`：OIDC 协议端点，客户端与资源服务按发现文档访问。
 
@@ -86,15 +88,15 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.override.ym
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.override.yml down
 ```
 
-compose 里的 `db-migrator` 固定带 `--apply`。施加前先预演：用 `--entrypoint` 重新指定入口时 compose 不再附加服务的 `command`，迁移作业不带参数运行，只列出待执行的迁移与 SQL，不改库。不加 `--entrypoint` 直接 `run db-migrator` 会照常施加。
+Compose 里的 `db-migrator` 默认施加普通迁移。空库或已升级库用下面的命令只读预演。1.x 库请先按升级手册操作。
 
 ```bash
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.override.yml \
-  run --rm --build --entrypoint "dotnet AiRelay.DbMigrator.dll" db-migrator
+  run --rm --build --entrypoint dotnet db-migrator migrator/AiRelay.DbMigrator.dll
 ```
 
-生产配置只在 HTTPS 下签发会话 Cookie（`Secure`、`__Host-` 前缀），compose 本身只提供 HTTP（`http://localhost`）。
-Chrome 等浏览器把 `http://localhost` 视为安全来源，本机经它登录可用；经局域网地址或其他主机名以 HTTP 访问时浏览器丢弃会话 Cookie，登录请求成功但随后的请求仍是未登录。
+生产配置只在 HTTPS 下签发会话 Cookie（`Secure`、`__Host-` 前缀），compose 本身只提供 HTTP（`http://localhost:8080`）。
+Chrome 等浏览器把 `http://localhost:8080` 视为安全来源，本机经它登录可用；经局域网地址或其他主机名以 HTTP 访问时浏览器丢弃会话 Cookie，登录请求成功但随后的请求仍是未登录。
 OIDC 端点（授权码流程、令牌）在生产配置下拒绝 HTTP 请求，验证开放应用或资源服务联调须在前面加一层终结 TLS 的反向代理，并按[配置参考](configuration.md#部署环境的必填项)配置转发头。
 只验证镜像能启动、迁移与健康端点时不需要 HTTPS。
 
@@ -102,7 +104,7 @@ OIDC 端点（授权码流程、令牌）在生产配置下拒绝 HTTP 请求，
 
 ## 环境晋级
 
-各环境部署同一份镜像，按 digest 晋级，只换配置与机密。部署记录写 API 和 DbMigrator 的 digest，不用 `latest` 或可被重新推送的标签充当发布身份；模板 Compose 中的 `:latest` 是示例值，实际发布由项目流水线替换。
+各环境按摘要晋级同一份镜像，API 与 DbMigrator 共用。以下滚动升级原则适用于同一主版本。1.x 跨主版本升级必须停机，不允许新旧 API 同时运行。
 
 - API 启动时不执行 DDL。部署流水线先以 Migration Secret（DDL 身份）运行一次性 `DbMigrator`，任一目标失败即以非零码退出并阻断发布，成功后再发布 API；API 使用 Runtime Secret 且只持有 DML 权限。命令与预演见 [后端说明](../../backend/README.md#数据库迁移)。
 - 部署前必须审查迁移，并明确备份、超时、失败恢复、回滚、健康检查与新旧版本并存时的兼容性。
@@ -114,13 +116,11 @@ OIDC 端点（授权码流程、令牌）在生产配置下拒绝 HTTP 请求，
 
 ## 确认已部署版本
 
-默认分支的 push 通过 `verify`（含适用的依赖审计）后，`.github/workflows/ci.yml` 的 `publish-images` 作业构建并推送 `ghcr.io/<owner>/<repo>-api` 与 `ghcr.io/<owner>/<repo>-migrator`（名称取小写），标签为提交 SHA，作业摘要列出两个镜像的 digest。PR、merge queue、定时审计与手动运行不发布。
-
-前提：作业用 `GITHUB_TOKEN` 登录 GHCR，工作流已为该作业声明 `packages: write`；同名包已由其他仓库创建时，要在包设置里给本仓库写权限。
+仅允许在 main 手动运行 Release。以根目录 VERSION 的未发布版本号为准，完整校验和镜像冒烟都成功后，校验镜像的提交与版本标签，再推送这份镜像并创建 GitHub Release 和标签。流程本身不提交版本文件。
 流水线传入 `APP_REVISION`（提交 SHA）；项目根有 `VERSION` 文件时以其内容作 `APP_VERSION`，否则用 Dockerfile 的默认值。本地手工构建时自行传入：
 
 ```bash
-docker build --build-arg APP_VERSION=1.4.0 --build-arg APP_REVISION="$(git rev-parse HEAD)" --target api -t <仓库>/airelay-api:1.4.0 .
+docker build --build-arg APP_VERSION=2.0.0 --build-arg APP_REVISION="$(git rev-parse HEAD)" --target api -t <仓库>/ai-relay:2.0.0 .
 ```
 
 部署后按两处核对，不按镜像标签推断：

@@ -7,6 +7,7 @@ using Leistd.BackgroundJobs.Recurring;
 using Leistd.Security.OpenIddict.Server;
 using Leistd.Security.OpenIddict.Server.Pruning;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.AspNetCore.Authentication;
 using Leistd.Security.AspNetCore.StepUp;
 using Leistd.Security.Claims;
 using Microsoft.Extensions.Options;
@@ -23,6 +24,7 @@ public static class OpenIddictServerExtensions
     /// <summary>注册 OAuth 选项、退出确认所需的防伪与交互凭据，以及 OpenIddict 的存储、签发端与本地校验。</summary>
     public static WebApplicationBuilder AddAiRelayOpenIddictServer(this WebApplicationBuilder builder)
     {
+        builder.Services.AddTransient<IClaimsTransformation, MachineClaimsTransformation>();
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<OAuthServerOptions>, OAuthServerOptionsValidator>());
         builder.Services.AddOptions<OAuthServerOptions>()
             .Bind(builder.Configuration.GetSection(OAuthServerOptions.SectionName))

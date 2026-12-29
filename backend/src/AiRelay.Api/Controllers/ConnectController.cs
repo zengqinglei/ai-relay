@@ -331,9 +331,10 @@ public sealed class ConnectController(
                 Claims.Name,
                 Claims.Role);
 
-            // 机器主体的 sub 契约由框架 ClientSubject 定义（client:<client_id>），签发端与
-            // 消费端（机器端点授权）共用同一处定义，理由见该类型的注释。
-            SubjectClaims.Set(identity, claimTypes.Value, ClientSubject.Format(request.ClientId!));
+            // 保留公开协议的原始 sub。签名中的授权类型区分机器主体与同名用户。
+            SubjectClaims.Set(identity, claimTypes.Value, request.ClientId!);
+            identity.AddClaim(new Claim(MachineClaimsTransformation.GrantClaim, GrantTypes.ClientCredentials)
+                .SetDestinations(Destinations.AccessToken));
             identity.AddClaim(new Claim(Claims.Name, request.ClientId!));
 
             if (await serviceApis.AnyDisabledAsync(request.GetScopes(), cancellationToken))

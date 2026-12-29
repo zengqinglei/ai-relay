@@ -1,5 +1,6 @@
 using AiRelay.Domain.Shared.Security.PasswordHash;
 using AiRelay.Infrastructure;
+using System.Security.Cryptography;
 using AiRelay.Infrastructure.Shared.Security.PasswordHash;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +25,23 @@ public sealed class PasswordHashingTests
             adapter.VerifyPassword(native.HashPassword(new object(), Password), Password));
         Assert.Equal(PasswordVerificationStatus.Failed,
             adapter.VerifyPassword(adapter.HashPassword(Password), "wrong-password"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(255)]
+    public void Legacy_hashes_request_a_native_rehash_only_after_success(byte firstSaltByte)
+    {
+        var adapter = new IdentityPasswordHasher(NativeHasher(1000));
+        var salt = RandomNumberGenerator.GetBytes(16);
+        salt[0] = firstSaltByte;
+        var digest = Rfc2898DeriveBytes.Pbkdf2(Password, salt, 10_000, HashAlgorithmName.SHA256, 32);
+        var hash = Convert.ToBase64String([.. salt, .. digest]);
+
+        Assert.Equal(PasswordVerificationStatus.Failed, adapter.VerifyPassword(hash, "different"));
+        Assert.Equal(PasswordVerificationStatus.RehashNeeded, adapter.VerifyPassword(hash, Password));
+        Assert.Equal(PasswordVerificationStatus.Succeeded, adapter.VerifyPassword(adapter.HashPassword(Password), Password));
     }
 
     [Fact]

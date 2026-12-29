@@ -10,4 +10,4 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-      target: migrator
+      target: api

@@ -17,6 +17,20 @@ public class OperationActionDefinitionProvider : IOperationActionDefinitionProvi
 {
     public void Define(IOperationActionDefinitionContext context)
     {
+        // 代理配置只对宿主审计员可见，不记录输入、密钥和上下游载荷。
+        string[] relayActions =
+        [
+            OperationRecordActions.AccountTokenCreated, OperationRecordActions.AccountTokenUpdated,
+            OperationRecordActions.AccountTokenDeleted, OperationRecordActions.AccountTokenEnabled,
+            OperationRecordActions.AccountTokenDisabled, OperationRecordActions.AccountTokenReset,
+            OperationRecordActions.ApiKeyCreated, OperationRecordActions.ApiKeyUpdated,
+            OperationRecordActions.ApiKeyDeleted, OperationRecordActions.ApiKeyEnabled,
+            OperationRecordActions.ApiKeyDisabled, OperationRecordActions.ProviderGroupCreated,
+            OperationRecordActions.ProviderGroupUpdated, OperationRecordActions.ProviderGroupDeleted
+        ];
+        foreach (var action in relayActions)
+            context.Add(action, OperationRecordCategories.Configuration, OperationVisibility.Host, OperationSeverity.Notice);
+
         // 账号：用户与角色自身的增删改。
         context.Add(
             OperationRecordActions.UserCreated,

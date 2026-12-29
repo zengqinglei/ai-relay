@@ -33,6 +33,31 @@ using Leistd.Email.Smtp;
 using AiRelay.Domain.Auth.Abstractions;
 using AiRelay.Infrastructure.Auth.OAuth.Options;
 using StackExchange.Redis;
+using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ChatSessions.Entities;
+using AiRelay.Domain.ProviderGroups.Entities;
+using AiRelay.Domain.ProviderAccounts.ValueObjects;
+using AiRelay.Domain.Shared.Security.Aes;
+using AiRelay.Infrastructure.Shared.Security.Aes;
+using AiRelay.Domain.Shared.OAuth.Authorize;
+using AiRelay.Domain.Shared.OAuth.Google;
+using AiRelay.Infrastructure.Shared.OAuth.Authorize;
+using AiRelay.Infrastructure.Shared.OAuth.Google;
+using AiRelay.Domain.UsageRecords.Entities;
+using AiRelay.Domain.UsageRecords.Options;
+using AiRelay.Domain.UsageRecords.Repositories;
+using AiRelay.Infrastructure.BackgroundJobs;
+using AiRelay.Domain.ProviderGroups.DomainServices.SchedulingStrategy.AccountConcurrencyStrategy;
+using AiRelay.Infrastructure.SchedulingStrategy.AccountConcurrencyStrategy;
+using AiRelay.Domain.Shared.ExternalServices.ModelProvider;
+using AiRelay.Infrastructure.Shared.ExternalServices.ModelProvider;
+using AiRelay.Domain.Shared.ExternalServices.ModelClient;
+using AiRelay.Domain.Shared.ExternalServices.ModelClient.SignatureCache;
+using AiRelay.Infrastructure.Shared.ExternalServices.ModelClient;
+using AiRelay.Infrastructure.Shared.ExternalServices.ModelClient.SignatureCache;
+using AiRelay.Infrastructure.Shared.ExternalServices.ModelClient.Cleaning;
+using AiRelay.Infrastructure.Shared.ExternalServices.ModelClient.Processor.Claude;
+using AiRelay.Infrastructure.Shared.ExternalServices.ModelClient.Interceptors;
 using Leistd.Data.Connections;
 
 
@@ -66,6 +91,7 @@ public static class DependencyInjection
         // 集群周期任务的完成水位与业务表同库：多副本同一时段只跑一次
         services.AddBackgroundJobsEfCore<AiRelayDbContext>();
         services.AddAiRelayCacheAndLock(configuration);
+        services.AddRelayProviders(configuration);
 
         services.AddOptions<PasswordHasherOptions>()
             .Configure(options => options.IterationCount = 220_000)
@@ -87,6 +113,61 @@ public static class DependencyInjection
         services.AddOptions<ExternalAuthOptions>().BindConfiguration(ExternalAuthOptions.SectionName);
 
         return services;
+    }
+
+    private static void AddRelayProviders(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.Configure<ModelPricingOptions>(configuration.GetSection(ModelPricingOptions.SectionName));
+        services.Configure<UsageCleanupOptions>(configuration.GetSection(UsageCleanupOptions.SectionName));
+        services.Configure<UsageLoggingOptions>(configuration.GetSection(UsageLoggingOptions.SectionName));
+        services.AddRelayEncryption(configuration);
+        services.Configure<ProviderOAuthOptions>(configuration.GetSection("ProviderOAuth"));
+        services.TryAddScoped<IUsageStatsRepository, UsageStatsRepository>();
+        if (string.IsNullOrEmpty(configuration.GetConnectionString("Redis")))
+            services.TryAddTransient<IConcurrencyStrategy, NoOpConcurrencyStrategy>();
+        else
+            services.TryAddTransient<IConcurrencyStrategy, RedisConcurrencyStrategy>();
+
+        services.TryAddTransient<IModelProvider, ModelProvider>();
+        services.TryAddSingleton<ISignatureCache, InMemorySignatureCache>();
+        services.TryAddTransient<ManualDecompressionHandler>();
+        // SSE 由调用方取消。禁用自动跳转与共享 Cookie，认证头仅发往选中的上游。
+        services.AddHttpClient("ModelProxyClient", client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .RemoveAllLoggers()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                ConnectTimeout = TimeSpan.FromSeconds(60),
+                KeepAlivePingDelay = TimeSpan.FromSeconds(30),
+                KeepAlivePingTimeout = TimeSpan.FromMinutes(1),
+                KeepAlivePingPolicy = HttpKeepAlivePingPolicy.Always
+            })
+            .AddHttpMessageHandler<ManualDecompressionHandler>();
+
+        services.TryAddTransient<IChatModelHandlerFactory, ChatModelHandlerFactory>();
+        services.TryAddTransient<IClaudeCodeClientDetector, ClaudeCodeClientDetector>();
+        services.TryAddTransient<GoogleJsonSchemaCleaner>();
+        services.TryAddTransient<GoogleSignatureCleaner>();
+        services.TryAddTransient<ClaudeSystemPromptInjector>();
+        services.TryAddTransient<AntigravityIdentityInjector>();
+        services.TryAddTransient<OpenAiCodexInjector>();
+        services.TryAddTransient<GeminiSystemPromptInjector>();
+        services.TryAddTransient<ClaudeRequestCleaner>();
+        services.TryAddTransient<ClaudeThinkingCleaner>();
+        services.TryAddTransient<ClaudeCacheControlCleaner>();
+        services.TryAddTransient<IAesEncryptionProvider, AesEncryptionProvider>();
+        services.TryAddScoped<ApiKeyRotationService>();
+        services.TryAddScoped<ApiKeyEncryptionCheck>();
+        services.TryAddKeyedTransient<IOAuthProvider, GoogleOAuthProvider>(Provider.Gemini);
+        services.TryAddKeyedTransient<IOAuthProvider, GoogleOAuthProvider>(Provider.Antigravity);
+        services.TryAddKeyedTransient<IOAuthProvider, ClaudeOAuthProvider>(Provider.Claude);
+        services.TryAddKeyedTransient<IOAuthProvider, OpenAiOAuthProvider>(Provider.OpenAI);
+        services.TryAddTransient<IGoogleAuthConfigService, GoogleAuthConfigService>();
+        services.TryAddTransient<IOAuthSessionManager, OAuthSessionManager>();
+        services.AddHostedService<SignatureCacheCleanupBackgroundService>();
+        services.AddHostedService<PricingUpdateBackgroundService>();
     }
 
     /// <summary>注册分布式缓存与分布式锁：配置了 Redis 时跨进程共享，否则用进程内实现。</summary>
@@ -215,6 +296,12 @@ public static class DependencyInjection
         // 默认仓储按 DbSet 声明登记，聚合子实体（UserRole）不声明 DbSet，因而没有独立仓储
         services.AddDddDbContext<AiRelayDbContext>(options => options
             .AddDefaultRepositories()
+            .AddRepository<ApiKey, ApiKeyRepository>()
+            .AddRepository<ProviderGroup, ProviderGroupRepository>()
+            .AddRepository<ProviderGroupAccountRelation, ProviderGroupAccountRelationRepository>()
+            .AddRepository<ChatSession, EfCoreChatSessionRepository>()
+            .AddRepository<UsageRecord, EfCoreUsageRecordRepository>()
+            .AddRepository<UsageRecordAttempt, EfCoreUsageAttemptRepository>()
             .AddRepository<User, EfCoreUserRepository>()
             .AddRepository<Role, EfCoreRoleRepository>());
         // OpenIddict 自有实体不是 Leistd 实体，只登记。

@@ -1,3 +1,4 @@
+using AiRelay.Api.Auth.Authorization;
 using AiRelay.Application.ServiceInfo.Dtos;
 using Leistd.Security.Clients;
 using Leistd.Security.Users;
@@ -31,7 +32,7 @@ public sealed class ServiceInfoController(IClock clock) : BaseController
     /// 默认授权策略要求可用的自然人用户，资源服务间调用通过 Token Exchange 令牌证明用户；
     /// 面向纯工作负载（无用户上下文）的端点应单独声明自己的策略。
     /// </summary>
-    [Authorize]
+    [Authorize(Policy = ApiPolicies.CurrentUser)]
     [HttpGet("whoami")]
     public WhoAmIOutputDto WhoAmI(
         [FromServices] ICurrentUser currentUser,

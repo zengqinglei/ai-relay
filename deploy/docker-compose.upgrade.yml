@@ -1,0 +1,5 @@
+# 用升级前记录的实际卷名。不存在时 compose 须停止，不得另建空卷。
+volumes:
+  pgdata: !override
+    external: true
+    name: ${LEGACY_PGDATA_VOLUME:?Set LEGACY_PGDATA_VOLUME to the existing PostgreSQL 15 volume}

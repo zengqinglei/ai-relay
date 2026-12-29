@@ -37,6 +37,18 @@ using AiRelay.Application.Statistics.AppServices;
 using AiRelay.Application.Users.AppServices;
 using Leistd.ObjectMapping.Mapster;
 using Mapster;
+using AiRelay.Application.ApiKeys.AppServices;
+using AiRelay.Application.ChatSessions.AppServices;
+using AiRelay.Application.ModelRoutes;
+using AiRelay.Application.ProviderAccounts.AppServices;
+using AiRelay.Application.ProviderAccounts.EventHandlers;
+using AiRelay.Application.UsageRecords.AppServices;
+using AiRelay.Application.ProviderGroups.AppServices;
+using AiRelay.Application.ProviderAccounts.BackgroundJobs;
+using AiRelay.Application.UsageRecords.BackgroundJobs;
+using AiRelay.Application.UsageRecords.Queue;
+using AiRelay.Application.UsageRecords.Workers;
+using AiRelay.Domain.ProviderAccounts.Events;
 using Leistd.Authorization;
 using Leistd.Authorization.Events;
 using AiRelay.Application.OperationRecords.Provider;
@@ -116,6 +128,31 @@ public static class DependencyInjection
         services.TryAddTransient<IExternalAuthAppService, ExternalAuthAppService>();
 
         services.TryAddTransient<IUserAppService, UserAppService>();
+        services.TryAddTransient<IApiKeyAppService, ApiKeyAppService>();
+        services.TryAddTransient<IApiKeyMetricAppService, ApiKeyMetricAppService>();
+        services.TryAddTransient<IAccountTokenAppService, AccountTokenAppService>();
+        services.TryAddTransient<IAccountTokenMetricAppService, AccountTokenMetricAppService>();
+        services.TryAddTransient<IProviderGroupAppService, ProviderGroupAppService>();
+        services.TryAddTransient<IUsageRecordAppService, UsageRecordAppService>();
+        services.TryAddTransient<IUsageRecordMetricAppService, UsageRecordMetricAppService>();
+        services.TryAddTransient<IWorkspaceChatExecutionAppService, WorkspaceChatExecutionAppService>();
+        services.TryAddTransient<IChatSessionAppService, ChatSessionAppService>();
+        services.TryAddTransient<IModelRouteAppService, ModelRouteAppService>();
+        services.TryAddTransient<AutoModelResolver>();
+        services.TryAddTransient<AccountFingerprintAppService>();
+        services.TryAddTransient<IAccountQuotaAppService, AccountQuotaAppService>();
+        services.AddRecurringJob<AccountQuotaRefreshJob>("relay.accounts.quota",
+            RecurringJobSchedule.Every(TimeSpan.FromMinutes(5)), RecurringJobScope.Cluster);
+        services.AddRecurringJob<UsageCleanupJob>("relay.usage.cleanup",
+            RecurringJobSchedule.DailyAt(new TimeOnly(3, 30)), RecurringJobScope.Cluster);
+        services.TryAddTransient<IUsageLifecycleAppService, UsageLifecycleAppService>();
+        services.TryAddEnumerable(ServiceDescriptor.Transient<IEventHandler<AccountDisabledEvent>, AccountDisabledEventHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Transient<IEventHandler<AccountCircuitBrokenEvent>, AccountCircuitBrokenEventHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Transient<IEventHandler<AccountModelCacheRefreshRequestedEvent>, AccountModelCacheRefreshRequestedEventHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Transient<IEventHandler<AccountRecoveredEvent>, AccountRecoveredEventHandler>());
+        services.TryAddSingleton<AccountUsageRecordWorker>();
+        services.TryAddSingleton<IUsageRecordQueue>(sp => sp.GetRequiredService<AccountUsageRecordWorker>());
+        services.AddHostedService(sp => sp.GetRequiredService<AccountUsageRecordWorker>());
         services.TryAddTransient<IAdministratorAppService, AdministratorAppService>();
         services.TryAddTransient<ISecondFactorStatusAppService, SecondFactorStatusAppService>();
 

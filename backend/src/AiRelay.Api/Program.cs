@@ -10,6 +10,7 @@ using AiRelay.Application;
 using AiRelay.Application.Settings.Provider;
 using AiRelay.Domain;
 using AiRelay.Infrastructure;
+using AiRelay.Infrastructure.Shared.Security.Aes;
 using Leistd.Authorization.AspNetCore;
 using Leistd.Authorization.Options;
 using Leistd.BackgroundJobs.InProcess;
@@ -78,6 +79,7 @@ builder.Services.AddMultiTenancyCore();
 
 builder.AddAiRelayAuthentication();
 builder.Services.AddApiAuthorization();
+builder.AddRelayEndpoints();
 // 将权限定义作为 ASP.NET Core 授权策略解析。
 builder.Services.AddPermissionAuthorization();
 
@@ -144,6 +146,7 @@ app.UseAuthorization();
 app.UseOperationFailureRecording();
 
 app.MapControllers();
+app.MapRelayEndpoints();
 // 组件自带的端点（设置、权限、操作记录、通知、租户与租户连接），路由与原控制器一致
 app.MapComponentEndpoints();
 if (app.Environment.IsDevelopment())
@@ -157,6 +160,10 @@ app.MapAiRelaySpaFallback();
 
 // API 只验证 schema；所有 DDL 由 DbMigrator 施加。
 await app.VerifyDatabaseSchemaAsync();
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>().CheckStartupAsync(app.Lifetime.ApplicationStopping);
+}
 
 app.Run();
 

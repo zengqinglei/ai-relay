@@ -1,3 +1,4 @@
+using AiRelay.Api.Auth.Authorization;
 using AiRelay.Application.Systems.AppServices;
 using AiRelay.Application.Systems.Dtos;
 using Microsoft.AspNetCore.Authorization;
@@ -7,7 +8,7 @@ namespace AiRelay.Api.Controllers;
 
 /// <summary>系统入口对登录用户开放；Identity 给资源服务回源的机器读取在 <c>InternalSystemController</c>。</summary>
 [Route("api/v1/systems")]
-[Authorize]
+[Authorize(Policy = ApiPolicies.CurrentUser)]
 public sealed class SystemController(ISystemAppService systems
     ) : BaseController
 {
