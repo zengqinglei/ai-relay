@@ -44,21 +44,7 @@ WORKDIR "/src/backend/src/AiRelay.DbMigrator"
 RUN dotnet publish "AiRelay.DbMigrator.csproj" -c Release --no-restore -o /app /p:UseAppHost=false /p:Version=$APP_VERSION
 
 # -----------------------------------
-# Migrator Runtime Image
-# -----------------------------------
-# DbMigrator 引用 Microsoft.AspNetCore.App，运行镜像必须包含 ASP.NET Core 共享框架。
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS migrator
-ARG APP_VERSION=1.0.0
-ARG APP_REVISION=
-LABEL org.opencontainers.image.version=$APP_VERSION org.opencontainers.image.revision=$APP_REVISION
-WORKDIR /app
-COPY --from=migrator-build /app .
-# 以镜像自带的非 root 用户（UID 1654）运行；程序目录只读即可
-USER $APP_UID
-ENTRYPOINT ["dotnet", "AiRelay.DbMigrator.dll"]
-
-# -----------------------------------
-# API Runtime Image
+# API and DbMigrator Runtime Image
 # -----------------------------------
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS api
 ARG APP_VERSION=1.0.0
@@ -70,6 +56,10 @@ EXPOSE 8080
 
 # 拷贝后端构建结果
 COPY --from=api-build /app .
+COPY --from=migrator-build /app ./migrator/
+RUN install -d -o app -g app -m 0700 /data
+ENV HOME=/data DOTNET_CLI_HOME=/data DataProtection__KeysPath=/data/keys
+VOLUME ["/data"]
 
 # 拷贝前端构建结果到后端的 wwwroot 目录，让 ASP.NET Core 直接托管静态 SPA 文件
 # Angular >= 17 生产构建会输出到 dist/<project>/browser 目录
@@ -78,4 +68,5 @@ COPY --from=frontend-build /app/dist/airelay-web/browser ./wwwroot
 # 以镜像自带的非 root 用户（UID 1654）运行：程序与静态文件只读；挂进来的证书要对它可读，
 # 用文件目录保存 Data Protection 密钥时该目录要对它可写（见 docs/deploy/README.md）
 USER $APP_UID
-ENTRYPOINT ["dotnet", "AiRelay.Api.dll"]
+ENTRYPOINT ["dotnet"]
+CMD ["AiRelay.Api.dll"]

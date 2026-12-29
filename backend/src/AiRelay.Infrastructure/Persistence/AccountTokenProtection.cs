@@ -17,7 +17,7 @@ public sealed class AccountTokenProtection(IDataProtectionProvider? provider)
 
     public string Unprotect(string value) => Protector.Unprotect(value);
 
-    internal ValueConverter<string, string> Converter() => new(value => Protect(value), value => Unprotect(value));
+    internal ValueConverter<string?, string> Converter() => new(value => Protect(value!), value => Unprotect(value));
 }
 
 // EF 的模型持有转换器。不同宿主和设计时上下文不可共享同一个密钥环。
