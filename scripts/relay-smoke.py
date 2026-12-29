@@ -1,5 +1,6 @@
 """在 GitHub Actions 的独立 Linux 运行器中验证本地镜像和指定版本的历史镜像。"""
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -71,6 +72,8 @@ def run_image(image, *command, name=None, overrides=None):
                 f"Host=127.0.0.1;Port=15432;Database={DATABASE};Username=postgres;Include Error Detail=false",
                 **(overrides or {})}
     flags = ["--network", "host"] if name else ["--network", "host", "--rm"]
+    if image == "ghcr.io/zengqinglei/ai-relay:v1.11.0":
+        settings["ENCRYPTION_KEY"] = settings.pop("Encryption__Key")
     if image != IMAGE:
         settings["ConnectionStrings__Redis"] = "127.0.0.1:16379,abortConnect=false"
     if image == IMAGE:
@@ -91,7 +94,8 @@ def migrate(*args, success=True, contains=None, overrides=None):
     if (result.returncode == 0) != success or (contains and contains not in text):
         # 只允许预先定义的诊断和 SQLSTATE 出现在公开日志中。
         for line in text.splitlines():
-            if re.fullmatch(r"(Unexpected 1.x table layout: \w+\.|Database command failed \([\w ]+\)\..*|"
+            if re.fullmatch(r"(Upgrade phase [A-Za-z ]+\.|Legacy fallback rows require explicit Encryption:IncludeFallbackKey=true\.|"
+                            r"Unexpected 1.x table layout: \w+\.|Database command failed \([\w ]+\)\..*|"
                             r"Cannot verify API key [\da-f-]+\.|Invalid password format [\da-f-]+|"
                             r"Expected the complete 1.x history.*|Missing super administrator.*|"
                             r"Resolve the reported rows.*|Use a single Default connection.*)", line):
@@ -143,7 +147,9 @@ def request(path, data=None, cookie=None, expected=(200, 201, 204), api_key=None
             logs = docker("logs", "--tail", "160", "relay-app", check=False)
             frames = re.findall(rb"(?:\b[A-Za-z.]{1,90}Exception\b|at AiRelay\.[A-Za-z.]{1,130}\()", logs.stdout + logs.stderr)
             print("Exception types and frames", sorted(set(item.decode() for item in frames))[:18], flush=True)
-        require(response.status in expected, f"{path} returned {response.status}")
+        require(response.status in expected, f"{path.split('?')[0]} returned {response.status}")
+        if response.status == 302:
+            return response.getheader("Location")
         if path.endswith("session-login"):
             cookies = [v.split(";", 1)[0] for k, v in response.getheaders() if k.lower() == "set-cookie"]
             require(cookies, "No session established")
@@ -249,6 +255,29 @@ def create_service(admin):
     return secret
 
 
+def issue_refresh_token(admin, client_secret=None):
+    redirect = "https://client.example.test/callback"
+    if client_secret is None:
+        application = request("/api/v1/open-applications", {
+            "clientId": "smoke-web", "displayName": "Smoke web", "applicationType": "web",
+            "clientType": "confidential", "consentType": "implicit", "redirectUris": [redirect],
+            "permissions": ["ept:authorization", "ept:token", "gt:authorization_code", "gt:refresh_token",
+                            "rst:code", "scp:openid", "scp:offline_access", "scp:profile"]}, admin)
+        client_secret = application["clientSecret"]
+    verifier = secrets.token_hex(32)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    query = urllib.parse.urlencode({
+        "client_id": "smoke-web", "redirect_uri": redirect, "response_type": "code",
+        "scope": "openid offline_access profile", "code_challenge": challenge, "code_challenge_method": "S256"})
+    location = request("/connect/authorize?" + query, cookie=admin, expected=(302,))
+    require(location and location.startswith(redirect + "?"), "Unexpected authorization redirect")
+    code = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)["code"][0]
+    result = request("/connect/token", {
+        "grant_type": "authorization_code", "client_id": "smoke-web", "client_secret": client_secret,
+        "code": code, "redirect_uri": redirect, "code_verifier": verifier}, form=True)
+    return client_secret, result["refresh_token"]
+
+
 def schema_signature(database):
     return sql("""
         SELECT t.relname || ':column:' || a.attname || ':' || format_type(a.atttypid, a.atttypmod)
@@ -292,6 +321,7 @@ def legacy():
     login("member")
     if VERSION != "v1.11.0":
         secret = create_service(admin)
+        web_secret, old_refresh = issue_refresh_token(admin)
     proxy(api_key, "public")
     stop()
     if VERSION == "v1.11.0":
@@ -311,19 +341,25 @@ def legacy():
              (SELECT "Id" FROM public."ApiKeys" WHERE "Name"='smoke-key');
            DELETE FROM public."ApiKeys" WHERE "Name"='smoke-key'""", "fallback")
     target = secrets.token_hex(32)
+    source_failures = []
     for database, token, extra in (("original", api_key, {"Encryption__PreviousKey": KEY}),
                                    ("fallback", fallback, {"Encryption__IncludeFallbackKey": "true"})):
         DATABASE = database
         print("Verifying " + database + " key source", flush=True)
         settings = {"Encryption__Key": target, **extra}
-        before = snapshot()
-        migrate("--upgrade-v1", overrides=settings)
-        require(before == snapshot(), "Source preview modified data")
-        migrate("--upgrade-v1", *APPLY, overrides=settings)
-        SETTINGS["Encryption__Key"] = target
-        start(IMAGE)
-        proxy(token, "airelay")
-        stop()
+        try:
+            before = snapshot()
+            migrate("--upgrade-v1", overrides=settings)
+            require(before == snapshot(), "Source preview modified data")
+            migrate("--upgrade-v1", *APPLY, overrides=settings)
+            start(IMAGE, {"Encryption__Key": target})
+            proxy(token, "airelay")
+            stop()
+        except RuntimeError as error:
+            # 三个数据库相互独立。保留每个来源的失败，并继续检查混合库。
+            print("Source " + database + " failed: " + str(error), flush=True)
+            source_failures.append(database)
+            docker("rm", "-f", "relay-app", check=False)
     DATABASE = "fresh"
     # 外部身份由本地合成的唯一标识代表，无需连接第三方站点。
     sql(f"""
@@ -420,7 +456,8 @@ def legacy():
     diff = set(schema_signature("reference")) ^ set(schema_signature(DATABASE))
     for item in sorted(diff)[:20]:
         print("Schema difference", item[:240], flush=True)
-    require(not diff, "Fresh and upgraded schemas differ")
+    if diff:
+        source_failures.append("schema")
     rotated = secrets.token_hex(32)
     migrate("--rotate-api-keys", *APPLY, overrides={"Encryption__Key": rotated, "Encryption__PreviousKey": target})
     SETTINGS["Encryption__Key"] = rotated
@@ -436,6 +473,13 @@ def legacy():
                 FROM public."Users" p JOIN airelay."Users" a USING ("Id") WHERE p."Username" IN ('admin','member')""") == "t",
             "Passwords were not rehashed at sign-in")
     service_token(secret)
+    if VERSION == "v1.13.2":
+        stale = request("/connect/token", {
+            "grant_type": "refresh_token", "client_id": "smoke-web", "client_secret": web_secret,
+            "refresh_token": old_refresh}, form=True, expected=(400,))
+        require(json.loads(stale)["error"] == "invalid_grant", "Unexpected old refresh response")
+        _, new_refresh = issue_refresh_token(admin, web_secret)
+        require(new_refresh and new_refresh != old_refresh, "Reauthorization failed")
     proxy(api_key, "airelay")
     proxy(fallback, "airelay")
     stop()
@@ -449,6 +493,7 @@ def legacy():
     login()
     proxy(api_key, "public", "restored")
     stop()
+    require(not source_failures, "Failed source databases: " + ", ".join(source_failures))
 
 
 def compose_guard():

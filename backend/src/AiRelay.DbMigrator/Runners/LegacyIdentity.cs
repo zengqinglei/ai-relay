@@ -139,22 +139,22 @@ internal static class LegacyIdentity
         var names = permissions.GetAll().Select(p => p.Name)
             .Where(name => permissions.IsAvailableOn(name, MultiTenancySides.Host)).ToArray();
         await using var grant = new NpgsqlCommand("""
-            WITH admin AS (
+            WITH target_role AS (
                 SELECT "Id" FROM airelay."Roles" WHERE "Name" = $1 AND NOT "IsDeleted"
             ), members AS (
                 INSERT INTO airelay."UserRoles" ("Id", "UserId", "RoleId", "CreationTime", "IsDeleted")
                 SELECT gen_random_uuid(), u."Id", r."Id", now(), false
-                FROM airelay."Users" u CROSS JOIN admin r
+                FROM airelay."Users" u CROSS JOIN target_role r
                 WHERE u."IsSuperAdmin" AND NOT u."IsDeleted"
                   AND NOT EXISTS (SELECT 1 FROM airelay."UserRoles" m WHERE NOT m."IsDeleted"
                     AND m."UserId" = u."Id" AND m."RoleId" = r."Id")
-            ), version AS (
+            ), grant_version AS (
                 INSERT INTO airelay."AuthorizationVersionRecord" ("Id", "ProviderName", "ProviderKey", "Version", "LastModificationTime")
-                SELECT gen_random_uuid(), $2, "Id"::text, 1, now() FROM admin
+                SELECT gen_random_uuid(), $2, "Id"::text, 1, now() FROM target_role
             )
             INSERT INTO airelay."PermissionGrantRecords" ("Id", "PermissionName", "ProviderName", "ProviderKey", "CreationTime")
             SELECT gen_random_uuid(), permission, $2, r."Id"::text, now()
-            FROM admin r CROSS JOIN unnest($3::text[]) AS permission
+            FROM target_role r CROSS JOIN unnest($3::text[]) AS permission
             """, db);
         grant.Parameters.AddWithValue(AdminConstant.RoleName);
         grant.Parameters.AddWithValue(PermissionGrantProviderNames.Role);

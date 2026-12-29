@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Migrations.Operations;
@@ -129,25 +130,34 @@ internal static class LegacyDatabaseLayout
     }
 
     // 由正式迁移创建身份表。Relay 对应的表已经逐列校验，直接移动原表和索引，保留 OID。
-    internal static async Task MoveAsync(NpgsqlConnection db, AiRelayDbContext context, string connectionString, CancellationToken ct)
+    internal static async Task MoveAsync(NpgsqlTransaction transaction, CancellationToken ct)
     {
+        // 源表的互斥锁已由外层事务持有。两个上下文都借用该事务，让 EF 逐条施加正式迁移命令。
+        var db = transaction.Connection!;
+        var business = new DbContextOptionsBuilder<AiRelayDbContext>()
+            .UseNpgsql(db, pg => pg.MigrationsHistoryTable(DatabaseSchema.BusinessMigrationsHistoryTable, DatabaseSchema.Name))
+            .ConfigureWarnings(w => w.Log(RelationalEventId.MigrationsUserTransactionWarning));
         var options = new DbContextOptionsBuilder<OpenIddictDbContext>()
-            .UseNpgsql(connectionString, pg => pg.MigrationsHistoryTable(OpenIddictDbContext.MigrationsHistoryTable, DatabaseSchema.Name))
+            .UseNpgsql(db, pg => pg.MigrationsHistoryTable(OpenIddictDbContext.MigrationsHistoryTable, DatabaseSchema.Name))
+            .ConfigureWarnings(w => w.Log(RelationalEventId.MigrationsUserTransactionWarning))
             .UseOpenIddict();
+        await using var context = new AiRelayDbContext(business.Options, serviceProvider: null);
         await using var tokens = new OpenIddictDbContext(options.Options);
-        const MigrationsSqlGenerationOptions flags = MigrationsSqlGenerationOptions.NoTransactions;
-        await ExecuteAsync(context.GetService<IMigrator>().GenerateScript(toMigration: PrecedingMigration, options: flags));
-        await ExecuteAsync(tokens.GetService<IMigrator>().GenerateScript(options: flags));
+        await context.Database.UseTransactionAsync(transaction, ct);
+        await tokens.Database.UseTransactionAsync(transaction, ct);
+        Console.WriteLine("Upgrade phase identity migrations.");
+        await context.Database.MigrateAsync(PrecedingMigration, ct);
+        await tokens.Database.MigrateAsync(ct);
+        Console.WriteLine("Upgrade phase table moves.");
         foreach (var table in Tables(context))
-            await ExecuteAsync($"""ALTER TABLE public."{table.Name}" SET SCHEMA airelay""");
-        var history = context.GetService<IHistoryRepository>();
-        await ExecuteAsync(history.GetInsertScript(new HistoryRow(RelayMigration, ProductInfo.GetVersion())));
-        await ExecuteAsync(context.GetService<IMigrator>().GenerateScript(fromMigration: RelayMigration, options: flags));
-
-        async Task ExecuteAsync(string sql)
         {
-            await using var command = new NpgsqlCommand(sql, db);
-            await command.ExecuteNonQueryAsync(ct);
+            await using var move = new NpgsqlCommand($"""ALTER TABLE public."{table.Name}" SET SCHEMA airelay""", db, transaction);
+            await move.ExecuteNonQueryAsync(ct);
         }
+        var history = context.GetService<IHistoryRepository>();
+        var stamp = history.GetInsertScript(new HistoryRow(RelayMigration, ProductInfo.GetVersion()));
+        await using var record = new NpgsqlCommand(stamp, db, transaction);
+        await record.ExecuteNonQueryAsync(ct);
+        await context.Database.MigrateAsync(ct);
     }
 }

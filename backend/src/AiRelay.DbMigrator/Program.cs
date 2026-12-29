@@ -227,7 +227,7 @@ catch (Exception exception) when (relayCommand != null)
 {
     // 驱动异常的详情可能包含业务字段。只输出类型、错误码和表名。
     var diagnostic = exception is Npgsql.PostgresException postgres
-        ? $"{postgres.SqlState} {postgres.TableName}" : exception.GetType().Name;
+        ? $"{postgres.SqlState} {postgres.TableName} position {postgres.Position} {postgres.Routine}" : exception.GetType().Name;
     Console.Error.WriteLine($"Database command failed ({diagnostic}). Verify database and key ring settings.");
     return 1;
 }

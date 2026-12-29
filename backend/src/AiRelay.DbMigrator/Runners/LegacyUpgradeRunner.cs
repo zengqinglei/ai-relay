@@ -80,13 +80,16 @@ internal sealed class LegacyUpgradeRunner(
         {
             if (early.Value)
                 await LegacyDatabaseLayout.CompleteAdminMigrationAsync(db, ct);
-            await LegacyDatabaseLayout.MoveAsync(db, context, connection, ct);
+            await LegacyDatabaseLayout.MoveAsync(transaction, ct);
+            Console.WriteLine("Upgrade phase identity data.");
             await LegacyIdentity.CopyAsync(db, administrator.Value, permissions, ct);
+            Console.WriteLine("Upgrade phase database grants.");
             await ExecuteAsync(db, $"""
                 GRANT USAGE ON SCHEMA airelay TO {identifier};
                 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA airelay TO {identifier};
                 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA airelay TO {identifier};
                 """, ct);
+            Console.WriteLine("Upgrade phase key rotation.");
             var rotated = await ApiKeyRotationService.RotateDuringUpgradeAsync(transaction, encryption, ct);
             Console.WriteLine($"Rotated API keys: {rotated}.");
             if (await AccountCredentialStore.ProcessAsync(db, encryption.Value, true, true, ct) != 0)
