@@ -44,7 +44,7 @@ public class AccountResultHandlerDomainService(
                 return;
             }
 
-            var lockDuration = await ResolveLockDurationAsync(
+            var requestedDuration = await ResolveLockDurationAsync(
                 account,
                 isOfficialAccount,
                 useModelScope,
@@ -59,21 +59,24 @@ public class AccountResultHandlerDomainService(
                 return;
             }
 
+            // 只归一化一次，缓存与持久化状态共用同一个起点和截止时间。
+            var lockDuration = AccountRateLimitDomainService.NormalizeLockDuration(requestedDuration);
+            var lockedAt = DateTime.UtcNow;
             if (useModelScope)
             {
-                await rateLimitDomainService.LockModelAsync(account.Id, upModelId!, lockDuration, cancellationToken);
+                await rateLimitDomainService.LockModelAsync(account.Id, upModelId!, lockedAt, lockDuration, cancellationToken);
                 var displayName = string.Equals(downModelId, upModelId, StringComparison.OrdinalIgnoreCase)
                     ? upModelId
                     : $"{downModelId} -> {upModelId}";
                 var errorMsg = $"Circuit open for model {displayName} for {(int)lockDuration.TotalSeconds}s, status: {statusCode}";
-                account.MarkAsModelRateLimited(upModelId!, displayName, lockDuration, errorMsg);
+                account.MarkAsModelRateLimited(upModelId!, displayName, lockedAt, lockDuration, errorMsg);
                 logger.LogWarning("{CircuitReason}", errorMsg);
                 return;
             }
 
-            await rateLimitDomainService.LockAsync(account.Id, lockDuration, cancellationToken);
+            await rateLimitDomainService.LockAsync(account.Id, lockedAt, lockDuration, cancellationToken);
             var accountErrorMsg = $"Circuit open for account {account.Name} for {(int)lockDuration.TotalSeconds}s, status: {statusCode}";
-            account.MarkAsRateLimited(lockDuration, accountErrorMsg);
+            account.MarkAsRateLimited(lockedAt, lockDuration, accountErrorMsg);
             logger.LogWarning("{CircuitReason}", accountErrorMsg);
             return;
         }
@@ -100,9 +103,7 @@ public class AccountResultHandlerDomainService(
     {
         if (retryAfter.HasValue)
         {
-            return retryAfter.Value.TotalSeconds > 0
-                ? retryAfter.Value
-                : TimeSpan.FromSeconds(Random.Shared.Next(1, 4));
+            return retryAfter.Value;
         }
 
         var newCount = useModelScope

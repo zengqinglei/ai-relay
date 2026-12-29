@@ -204,7 +204,7 @@ public class UsageConcurrencyTests : IAsyncLifetime
     public async Task UpdateAsync_PersistsInPlaceCollectionChanges()
     {
         var account = await First.AccountTokens.SingleAsync();
-        account.MarkAsModelRateLimited("a", null, TimeSpan.FromMinutes(5), null);
+        account.MarkAsModelRateLimited("a", null, DateTime.UtcNow, TimeSpan.FromMinutes(5), null);
         await First.SaveChangesAsync();
         account.ExtraProperties["a"] = "updated";
         account.ModelWhites!.Add("b");

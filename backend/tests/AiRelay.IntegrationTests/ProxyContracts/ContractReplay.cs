@@ -71,7 +71,7 @@ internal sealed class ContractReplay(RelayFixture fixture, ITestOutputHelper out
         }
     }
 
-    private async Task SendAsync(Contract contract, Scenario scenario, bool waitForUsage = true)
+    internal async Task SendAsync(Contract contract, Scenario scenario, bool waitForUsage = true)
     {
         var received = scenario.Plan.Received.Count;
         // 聚合或转换后逐事件比对的样本不要求上下游分块一一对应。

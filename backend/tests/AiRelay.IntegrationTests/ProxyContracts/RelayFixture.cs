@@ -62,6 +62,8 @@ public class RelayFixture : IAsyncLifetime
             Directory.Delete(_keys, recursive: true);
     }
 
+    internal AsyncServiceScope CreateScope() => _factory.Services.CreateAsyncScope();
+
     internal AiRelayDbContext OpenDatabase() => new(
         new DbContextOptionsBuilder<AiRelayDbContext>().UseNpgsql(_database).Options, _factory.Services);
 
