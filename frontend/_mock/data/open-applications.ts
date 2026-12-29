@@ -16,11 +16,12 @@ export const OPEN_APPLICATIONS: MockOpenApplication[] = [
   {
     id: 'airelay-web',
     clientId: 'airelay-web',
-    displayName: 'AiRelay Web',
+    displayName: 'AI Relay Web',
     homeUrl: 'https://app.example.com/',
     showInSwitcher: !environment.preview,
     applicationType: 'web',
     clientType: 'public',
+    consentType:'explicit',
     redirectUris: ['http://localhost:4200/auth/callback'],
     postLogoutRedirectUris: ['http://localhost:4200/auth/logout-callback'],
     permissions: [
@@ -46,9 +47,10 @@ export const OPEN_APPLICATIONS: MockOpenApplication[] = [
   {
     id: 'airelay-desktop',
     clientId: 'airelay-desktop',
-    displayName: 'AiRelay Desktop',
+    displayName: 'AI Relay Desktop',
     applicationType: 'native',
     clientType: 'public',
+    consentType:'explicit',
     redirectUris: [`${DESKTOP_SCHEME}://oauth/callback`],
     postLogoutRedirectUris: [`${DESKTOP_SCHEME}://oauth/logout-callback`],
     permissions: [
@@ -126,7 +128,7 @@ export const SERVICE_CLIENTS: MockServiceClient[] = [
   {
     id: 'airelay-service',
     clientId: 'airelay-service',
-    displayName: 'AiRelay Service Client',
+    displayName: 'AI Relay Service Client',
     kind: 'internal',
     scopes: ['airelay-api', 'legacy.reports'],
     clientCredentials: true,

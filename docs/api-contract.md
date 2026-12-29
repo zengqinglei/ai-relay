@@ -72,3 +72,19 @@
 
 - 聊天消息必须有文本，允许同时发送 attachments 数组，每项包含 mimeType 和纯 Base64 data。图片支持 PNG、JPEG、WebP 和 GIF。接收 SSE 的 inlineData 时渲染内联图片或同源路径。停止生成或切换会话时取消当前请求，异常与无结束标记的断线均保留已有内容，用户确认重新发送才发第二次请求。
 - 授权地址沿用 1.x 的 30 分钟一次性会话。重新授权失败后重新取地址，不能复用原会话。浏览器展示状态不替代服务端过期和归属校验。
+
+## F5 公开页面与身份管理
+
+首页的协议示例只切换展示，不发请求。登录、注册、找回及个人资料沿用模板的同源 Cookie 会话与策略，不在浏览器保存上游凭据。对应 [身份 DTO](../frontend/src/app/features/account/dtos/account.dto.ts) 和 [身份服务](../frontend/src/app/features/account/services/account-service.ts)。
+
+| 页面 | 接口与范围 |
+| --- | --- |
+| 注册与找回 | GET /api/v1/auth/captcha，POST /api/v1/auth/send-email-code、/api/v1/auth/register、/api/v1/auth/password-reset/send-code、/api/v1/auth/password-reset |
+| 个人资料与安全 | GET、PUT /api/v1/auth/me，PUT /api/v1/auth/me/avatar，POST /api/v1/auth/me/email-verification、/api/v1/auth/me/email-verification/confirm、/api/v1/auth/change-password |
+| 开放应用 | /api/v1/open-applications 及其子路径 /scopes、/service-clients、/service-apis，见 [开放应用 DTO](../frontend/src/app/features/platform/dtos/open-application.dto.ts) |
+| 用户、角色 | /api/v1/users、/api/v1/roles、/api/v1/permissions，见 [用户 DTO](../frontend/src/app/features/platform/dtos/user-management.dto.ts) 与 [角色 DTO](../frontend/src/app/features/platform/dtos/role.dto.ts) |
+| 操作记录与设置 | /api/v1/operation-records、/api/v1/settings，见 [记录 DTO](../frontend/src/app/features/platform/dtos/operation-record.dto.ts) 与 [设置服务](../frontend/src/app/core/settings/setting-service.ts) |
+
+交互应用的 consentType 沿用 1.x 的 explicit、external、implicit、systematic。新建默认 explicit，编辑沿用读取结果，旧接口未返回时不随更新写入默认值。后端须保留已登记的同意方式，不可统一覆盖为 implicit。用户角色过滤使用可重复的 roles 参数，写入传 roleIds。
+
+以上是控制台使用的管理接口。对外 /connect/* 协议与代理接口仍按 1.x 契约验收，不由演示页面替代。

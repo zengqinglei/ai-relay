@@ -1,19 +1,20 @@
 <ng-container *transloco="let t">
   <div class="bg-background flex min-h-svh flex-col">
     <header class="bg-background/80 sticky top-0 z-40 border-b backdrop-blur">
-      <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4 sm:px-6">
+      <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-4 sm:gap-6 sm:px-6">
         <a routerLink="/" class="flex shrink-0 items-center gap-2 text-sm font-semibold">
           <app-logo />
-          <span>{{ t('layout.sidebar.appTitle') }}</span>
+          <span>AI Relay</span>
         </a>
         <nav class="hidden items-center gap-1 md:flex" [attr.aria-label]="t('landing.nav.label')">
-          <a hlmBtn variant="ghost" size="sm" href="#features">{{ t('landing.nav.features') }}</a>
-          <a hlmBtn variant="ghost" size="sm" href="#stack">{{ t('landing.nav.stack') }}</a>
+          <button hlmBtn variant="ghost" size="sm" (click)="capabilities.scrollIntoView()">{{t('landing.nav.features')}}</button>
+          <button hlmBtn variant="ghost" size="sm" (click)="providers.scrollIntoView()">{{t('landing.nav.stack')}}</button>
+          <a hlmBtn variant="ghost" size="sm" href="https://github.com/zengqinglei/ai-relay#readme" target="_blank" rel="noopener noreferrer">{{t('landing.nav.docs')}}</a>
         </nav>
         <div class="ms-auto flex items-center gap-3">
           <app-language-switcher />
           <app-theme-mode-toggle />
-          <!-- 租户关闭自助注册时不给注册入口，登录升为主按钮 -->
+          <!-- 关闭自助注册时不给注册入口，登录升为主按钮 -->
           @if (registrationOpen()) {
             <a
               hlmBtn
@@ -107,52 +108,36 @@
           <p class="text-muted-foreground text-xs">{{ t('landing.hero.note') }}</p>
         </div>
 
-        <!-- 产品截图：亮暗各一张，跟随当前主题；换成自己的产品截图时替换 public/images 下的两张图。
-             底部渐隐到页面底色，截图下缘不露出半个区块 -->
-        <div class="relative mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-          <div
-            aria-hidden="true"
-            class="from-background pointer-events-none absolute inset-x-0 bottom-20 z-10 h-40 bg-linear-to-t to-transparent"
-          ></div>
-          <div class="bg-muted/60 rounded-2xl p-2 shadow-lg ring-1 ring-foreground/10">
-            <img
-              class="block w-full rounded-xl ring-1 ring-foreground/10 dark:hidden"
-              src="images/product-dashboard-light.webp"
-              width="1920"
-              height="1200"
-              [alt]="t('landing.hero.screenshotAlt')"
-            />
-            <img
-              class="hidden w-full rounded-xl ring-1 ring-foreground/10 dark:block"
-              src="images/product-dashboard-dark.webp"
-              width="1920"
-              height="1200"
-              loading="lazy"
-              [alt]="t('landing.hero.screenshotAlt')"
-            />
-          </div>
+        <div class="relative mx-auto max-w-3xl px-4 pb-14 sm:px-6">
+          <section class="bg-card text-card-foreground overflow-hidden rounded-xl border shadow-sm" [attr.aria-label]="t('landing.stack.title')">
+            <div class="bg-muted flex flex-wrap gap-1 border-b p-2">
+              @for(protocol of protocols;track protocol.path){
+                <button hlmBtn [variant]="current()===protocol?'secondary':'ghost'" [attr.aria-pressed]="current()===protocol" size="sm" (click)="current.set(protocol)">{{protocol.name}}</button>
+              }
+            </div>
+            <div class="grid gap-4 p-5 text-sm sm:p-6" aria-live="polite">
+              <code class="break-all"><span class="text-primary font-semibold">POST</span> {{current().path}}</code>
+              <pre class="text-muted-foreground min-h-52 overflow-auto break-words whitespace-pre-wrap"><code>{{example()}}</code></pre>
+            </div>
+          </section>
         </div>
       </section>
 
-      <section id="stack" class="border-y py-10">
+      <section id="stack" #providers class="scroll-mt-16 border-y py-10">
         <div class="mx-auto flex max-w-6xl flex-col items-center gap-5 px-4 sm:px-6">
           <h2 class="text-muted-foreground text-sm">{{ t('landing.stack.title') }}</h2>
-          <!-- 技术名称是专有名词，不随语言变化 -->
+          <!-- 上游服务的产品名不随语言变化 -->
           <ul
             class="text-muted-foreground flex flex-wrap items-center justify-center gap-x-10 gap-y-3 text-base font-semibold"
           >
-            <li>Angular</li>
-            <li>.NET 10</li>
-            <li>PostgreSQL</li>
-            <li>OpenIddict</li>
-            <li>spartan/ui</li>
+            <li>OpenAI</li><li>Claude</li><li>Gemini</li><li>Antigravity</li><li>DeepSeek</li><li>Qwen</li>
           </ul>
         </div>
       </section>
 
       <section
-        id="features"
-        class="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-20 sm:px-6 sm:py-28"
+        id="features" #capabilities
+        class="mx-auto flex max-w-6xl scroll-mt-16 flex-col gap-10 px-4 py-20 sm:px-6 sm:py-28"
       >
         <div class="flex max-w-2xl flex-col gap-3">
           <span class="text-primary text-sm font-medium">{{ t('landing.features.eyebrow') }}</span>
@@ -163,16 +148,12 @@
           </h2>
           <p class="text-muted-foreground text-base">{{ t('landing.features.subtitle') }}</p>
         </div>
-        <!--
-          不等宽拼贴：卡片按行自动伸展填满（flex-grow），身份认证占约两格；功能参数裁掉部分卡片时
-          末行照样排满，不按卡片数维护布局分支
-        -->
         <ul class="flex flex-wrap gap-4">
           @for (feature of features; track feature.icon) {
             <li
               hlmCard
-              class="min-w-0 grow basis-full sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(33.333%-0.7rem)] lg:data-wide:basis-[calc(66.666%-0.35rem)]"
-              [attr.data-wide]="feature.illustration === 'otp' ? '' : null"
+              class="min-w-0 grow basis-full sm:basis-[calc(50%-0.5rem)] lg:basis-[calc(33.333%-0.7rem)]"
+
             >
               <div hlmCardContent class="flex h-full flex-col gap-3">
                 <span
@@ -182,52 +163,6 @@
                 </span>
                 <h3 class="text-base font-semibold">{{ t(feature.title) }}</h3>
                 <p class="text-muted-foreground max-w-md text-sm">{{ t(feature.description) }}</p>
-                <!-- 示意图只做装饰，读屏跳过 -->
-                @switch (feature.illustration) {
-                  @case ('otp') {
-                    <div
-                      aria-hidden="true"
-                      class="mt-auto flex flex-col gap-2 self-end rounded-md border p-3 pb-4"
-                    >
-                      <span class="text-xs font-medium">{{ t('landing.features.otpLabel') }}</span>
-                      <div class="flex gap-1.5">
-                        @for (digit of otpDigits; track $index) {
-                          <span
-                            class="data-active:border-primary data-active:ring-ring/30 flex size-9 items-center justify-center rounded-md border text-sm font-medium tabular-nums data-active:ring-3"
-                            [attr.data-active]="$index === otpDigits.indexOf('') ? '' : null"
-                            >{{ digit }}</span
-                          >
-                        }
-                      </div>
-                    </div>
-                  }
-                  @case ('theme') {
-                    <!--
-                      亮、暗两张缩略：一张取页面底色、一张取反相的前景色，所以任何主题下都是一亮一暗，
-                      只用语义令牌
-                    -->
-                    <div aria-hidden="true" class="mt-auto grid grid-cols-2 gap-3">
-                      <div class="bg-background flex flex-col gap-1.5 rounded-md border p-3">
-                        <span class="bg-muted h-1.5 w-3/4 rounded-full"></span>
-                        <span class="bg-muted h-1.5 w-1/2 rounded-full"></span>
-                        <span class="bg-primary mt-1 h-2.5 w-8 rounded-full"></span>
-                      </div>
-                      <div class="bg-foreground flex flex-col gap-1.5 rounded-md border p-3">
-                        <span class="bg-background/20 h-1.5 w-3/4 rounded-full"></span>
-                        <span class="bg-background/20 h-1.5 w-1/2 rounded-full"></span>
-                        <span class="bg-primary mt-1 h-2.5 w-8 rounded-full"></span>
-                      </div>
-                    </div>
-                  }
-                  @case ('token') {
-                    <pre
-                      aria-hidden="true"
-                      class="bg-muted text-muted-foreground mt-auto overflow-x-auto rounded-md p-3 font-mono text-xs leading-relaxed"
-                    ><span class="text-foreground">POST</span> /connect/token
-client_id=billing-sync
-grant_type=client_credentials  <span class="text-success">200</span></pre>
-                  }
-                }
               </div>
             </li>
           }
@@ -295,7 +230,8 @@ grant_type=client_credentials  <span class="text-success">200</span></pre>
       <div
         class="text-muted-foreground mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs sm:px-6"
       >
-        <span>© {{ year }} {{ t('layout.sidebar.appTitle') }}</span>
+        <span>© {{ year }} AI Relay</span>
+        <a hlmBtn variant="link" size="sm" href="https://github.com/zengqinglei/ai-relay" target="_blank" rel="noopener noreferrer">GitHub</a>
         <span>{{ t('landing.footer.tagline') }}</span>
       </div>
     </footer>

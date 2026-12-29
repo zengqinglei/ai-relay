@@ -100,6 +100,20 @@ try {
     try {
       if (name === 'viewer')
         await page.addInitScript(() => sessionStorage.setItem('previewRole', 'viewer'));
+      if(name!=='viewer'){
+        await page.goto(base.href+(name==='desktop'?'#/landing':'#/'));
+        await page.locator('app-landing h1').waitFor();
+        await page.locator('app-landing code').first().waitFor();
+        await shot('landing');
+        await page.locator('app-landing').getByRole('button',{name:'Gemini',exact:true}).click();
+        await expect(page.locator('app-landing code').first()).toContainText('/v1beta/');
+        await page.goto(base.href+'#/auth/register');
+        await page.locator('app-register #username').waitFor();
+        await shot('register');
+        await page.goto(base.href+'#/auth/forgot-password');
+        await page.locator('app-forgot-password #email').waitFor();
+        await shot('forgot');
+      }
       await page.goto(base.href + '#/auth/login');
       const demo = page.getByTestId('login-test-account');
       await expect(demo).toBeVisible({ timeout: 15000 });
@@ -153,6 +167,17 @@ try {
         .first()
         .waitFor();
       await shot('users');
+      for(const [path,tag] of [['roles','app-role-table'],['open-applications','app-open-application-table'],['operation-records','app-operation-record-table']]){
+        await page.goto(base.href+'#/platform/'+path);
+        await page.locator(tag+' tbody td').first().waitFor();
+        await shot(path);
+      }
+      await page.goto(base.href+'#/platform/settings');
+      await page.locator('app-system-settings').waitFor();
+      await shot('settings');
+      await page.goto(base.href+'#/workspace/settings/profile');
+      await page.locator('#profile-username').waitFor();
+      await shot('profile');
       await page.goto(base.href + '#/platform/accounts');
       await page.locator('app-accounts tbody tr').filter({ hasText: 'Atlas' }).first().waitFor();
       await expect(page.locator('app-accounts tbody')).not.toContainText(/group-\d+/);
