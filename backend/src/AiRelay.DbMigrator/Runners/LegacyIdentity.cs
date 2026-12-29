@@ -35,15 +35,26 @@ internal static class LegacyIdentity
         return matched;
     }
 
-    internal static async Task<bool> CheckAsync(NpgsqlConnection db, CancellationToken ct)
+    internal static async Task<bool> CheckAsync(NpgsqlConnection db, CancellationToken ct, TextWriter? report = null)
     {
         await using var check = new NpgsqlCommand("""
-            SELECT 'User identity conflict', "Id" FROM (
-                SELECT "Id", "Email", "Username",
-                       count(*) OVER (PARTITION BY lower(btrim("Email"))) AS emails,
+            WITH identities AS (
+                SELECT "Id", lower(btrim("Email")) AS email, "IsDeleted",
+                       count(*) OVER addresses AS emails,
+                       count(*) FILTER (WHERE NOT "IsDeleted") OVER addresses AS present,
                        count(*) OVER (PARTITION BY "Username") AS names
-                  FROM public."Users"
-            ) u WHERE names > 1 OR (btrim("Email") <> '' AND emails > 1) OR length(lower(btrim("Email"))) > 256
+                  FROM public."Users" WINDOW addresses AS (PARTITION BY lower(btrim("Email")))
+            )
+            SELECT 'Duplicate username', "Id" FROM identities WHERE names > 1
+            UNION ALL
+            SELECT 'Email too long', "Id" FROM identities WHERE length(email) > 256
+            UNION ALL
+            SELECT 'Duplicate email among active users', "Id" FROM identities
+             WHERE email <> '' AND NOT "IsDeleted" AND present > 1
+            UNION ALL
+            SELECT CASE WHEN "IsDeleted" THEN 'Duplicate email held by deleted user'
+                        ELSE 'Email also held by deleted user' END, "Id" FROM identities
+             WHERE email <> '' AND emails > 1 AND emails > present
             UNION ALL
             SELECT 'Invalid password format', "Id" FROM public."Users"
              WHERE nullif("PasswordHash", '') IS NOT NULL AND "PasswordHash" !~ '^[A-Za-z0-9+/]{64}$'
@@ -74,7 +85,7 @@ internal static class LegacyIdentity
         while (await reader.ReadAsync(ct))
         {
             valid = false;
-            Console.Error.WriteLine($"{reader.GetString(0)} {reader.GetValue(1)}");
+            (report ?? Console.Error).WriteLine($"{reader.GetString(0)} {reader.GetValue(1)}");
         }
         return valid;
     }

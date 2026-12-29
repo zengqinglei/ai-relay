@@ -91,6 +91,7 @@ services:
       - Leistd__Email__Smtp__Host=${SMTP_HOST:?SMTP_HOST is required}
       - Leistd__Email__Smtp__Port=${SMTP_PORT:?SMTP_PORT is required}
       - Leistd__Email__Smtp__DefaultFromAddress=${SMTP_FROM_ADDRESS:?SMTP_FROM_ADDRESS is required}
+      - Leistd__Email__Smtp__EnableSsl=${SMTP_ENABLE_SSL:-true}
       - Leistd__Email__Smtp__Username=${SMTP_USERNAME:-}
       - Leistd__Email__Smtp__Password=${SMTP_PASSWORD:-}
       # 注册邮箱验证在「系统设置 → 注册设置」开启；开启前提供验证码摘要密钥

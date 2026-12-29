@@ -21,9 +21,38 @@
 | OAuth__EncryptionCertificatePath、OAuth__EncryptionCertificatePassword | OAUTH_ENCRYPTION_CERTIFICATE_FILE、OAUTH_ENCRYPTION_CERTIFICATE_PASSWORD | 同上，配置段为 OAuth__EncryptionCertificates。原证书可继续使用，确保 UID 1654 可读。 |
 | ExternalAuth__Github、ExternalAuth__Google | GITHUB_LOGIN_ENABLED、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET 及 GOOGLE 对应项 | 保留原应用和用户绑定，核对提供商后台回调 URL。 |
 | Google 上游 OAuth | PROVIDER_GEMINI_SECRET、PROVIDER_ANTIGRAVITY_SECRET | 映射到 ProviderOAuth__GeminiSecret、ProviderOAuth__AntigravitySecret。按已有账号配置。 |
-| 发信、验证码和通行密钥 | SMTP_HOST、SMTP_PORT、SMTP_FROM_ADDRESS、VERIFICATION_CODES_KEY、PASSKEY_RP_ID、PASSKEY_ORIGIN | 见[配置参考](../../deploy/configuration.md)，旧 Jwt__SecretKey 不作为验证码密钥。 |
+| Smtp__Host | SMTP_HOST | Leistd__Email__Smtp__Host |
+| Smtp__Port | SMTP_PORT | Leistd__Email__Smtp__Port |
+| Smtp__Username | SMTP_USERNAME | Leistd__Email__Smtp__Username |
+| Smtp__Password | SMTP_PASSWORD | Leistd__Email__Smtp__Password，和用户名同时提供或同时留空 |
+| Smtp__FromAddress | SMTP_FROM_ADDRESS | Leistd__Email__Smtp__DefaultFromAddress |
+| Smtp__EnableSsl | SMTP_ENABLE_SSL | Leistd__Email__Smtp__EnableSsl，默认 true，465 端口使用隐式 TLS，其他端口使用 STARTTLS |
+| 验证码和通行密钥 | VERIFICATION_CODES_KEY、PASSKEY_RP_ID、PASSKEY_ORIGIN | 见[配置参考](../../deploy/configuration.md)，旧 Jwt__SecretKey 不作为验证码密钥。 |
+
+**必须配置可用的发信服务。** 1.x 的 SMTP 占位默认值不能用于 2.0。按上表填写实际参数，先在隔离环境向管理员控制的测试邮箱发送验证码，确认收信、认证和传输加密均正常。预演只检查配置，不能替代实际投递。仅本机开发收信服务可关闭 TLS。
 
 每个部署显式提供独立的 32 字节随机加密密钥，使用 Base64 或 64 个十六进制字符编码。若更换，保留来源密钥并填入 PREVIOUS_ENCRYPTION_KEY。若预演识别出回退密钥记录，确认后临时启用 INCLUDE_LEGACY_FALLBACK，混合库可同时指定。升级后移除这两项。备份数据库时分别托管当时的加密密钥、证书、Data Protection 密钥环。**丢失旧密钥可能使相应备份无法使用。** 模板的两步验证、机密设置等仍使用密钥环。Compose 的 Redis 启用 AOF 并挂载具名卷，不可将它当成可清空的缓存。文件密钥环部署要单独备份 `/data/keys`。
+
+## 预演报告邮箱冲突时
+
+升级按去除首尾空格并转小写后的邮箱判重，包括已软删除的用户。先在原 1.x 库运行下列只读查询，对照预演报告的用户 ID。它只显示分组编号、用户 ID 和删除标记。
+
+```sql
+WITH checked AS (
+    SELECT "Id", "IsDeleted",
+           dense_rank() OVER (ORDER BY lower(btrim("Email"))) AS conflict_group,
+           count(*) OVER (PARTITION BY lower(btrim("Email"))) AS copies
+    FROM public."Users" WHERE btrim("Email") <> ''
+)
+SELECT conflict_group, "Id", "IsDeleted" FROM checked
+WHERE copies > 1 ORDER BY conflict_group, "IsDeleted", "Id";
+```
+
+管理员核实归属并完成备份后，在**旧库**修正冲突。升级程序只报告并退出，绝不自动变更邮箱、合并账号或删除记录。
+
+- `Duplicate email among active users` 表示至少两个未删除账号重复。逐一向账号所有人确认归属，保留原地址给正确用户，为其他账号设置独立可验证地址并重新验证。不要沿用旧地址的验证状态。
+- `Duplicate email held by deleted user` 指明已删除记录，`Email also held by deleted user` 指明受影响的未删除记录。先核实恢复与留存要求。确认无需沿用后，由管理员为已删除记录改用唯一的不可投递归档地址并清除邮箱验证标记，保留用户 ID、删除状态和关联。若需要恢复，先按原系统流程恢复，再按多个有效账号处理。
+- 同组可能同时出现两类冲突。修正后再次只读查询、备份和预演，无冲突才进入正式升级。
 
 ## 按原卷升级
 
