@@ -17,12 +17,12 @@ export const PLATFORM_ROUTES: Routes = [
   },
   {
     path: 'accounts',
-    providers:[provideTranslocoScope('accounts')],
-    resolve:{translations:resolveTranslationScopes},
-    canActivate:[permissionGuard],
-    data:{permission:PERMISSIONS.accounts.default},
+    providers: [provideTranslocoScope('accounts')],
+    resolve: { translations: resolveTranslationScopes },
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.accounts.default },
     ...guardUnsavedDialogs,
-    loadComponent:()=>import('./components/accounts/accounts').then(m=>m.Accounts),
+    loadComponent: () => import('./components/accounts/accounts').then((m) => m.Accounts),
   },
   {
     path: 'groups',

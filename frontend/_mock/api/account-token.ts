@@ -1,49 +1,146 @@
-import { AccountTokenOutputDto,CreateAccountTokenInputDto,providers } from '../../src/app/features/platform/dtos/account-token.dto';
-import {PERMISSIONS} from '../../src/app/shared/constants/permission.constants';
-import {MockException,MockRequest,MockResponse} from '../core/models';
-import {requirePermission} from './authorization';
+import {
+  AccountTokenOutputDto,
+  CreateAccountTokenInputDto,
+  providers,
+} from '../../src/app/features/platform/dtos/account-token.dto';
+import { PERMISSIONS } from '../../src/app/shared/constants/permission.constants';
+import { MockException, MockRequest, MockResponse } from '../core/models';
+import { requirePermission } from './authorization';
 
-const projects=['Atlas','Studio','Orbit','Beacon','Nova','Delta'];
-export const accounts:AccountTokenOutputDto[]=Array.from({length:24},(_,i)=>{
- const provider=providers[i%providers.length]!;
- const status=i%11===1?'RateLimited':i%13===2?'Error':i%11===4?'PartiallyRateLimited':'Normal';
- const lockedUntil=new Date(Date.now()+1800000).toISOString();
- const usageToday=i%6===5?0:1354-i*47;
- return {id:'account-'+(i+1),name:projects[i%projects.length]+' · '+provider+' '+(i+1),provider,authMethod:provider==='Antigravity'||(i%3===1&&provider!=='OpenAICompatible')?'OAuth':'ApiKey',status,isActive:i%6!==5,rateLimitScope:status==='PartiallyRateLimited'?'Model':'Account',limitedModels:status==='PartiallyRateLimited'?[{modelKey:'light',lockedUntil}]:[],lockedUntil:status==='RateLimited'?lockedUntil:undefined,statusDescription:status==='Error'?'HTTP 503':status!=='Normal'?'HTTP 429':undefined,priority:i%3+1,weight:10,maxConcurrency:8,currentConcurrency:status==='Normal'&&usageToday?i%5:0,providerGroupIds:['group-'+((i%4)+1)],supportedRouteProfiles:[],creationTime:new Date(Date.now()-(i+2)*86400000).toISOString(),usageToday,usageTotal:15670+i*121,costToday:usageToday*0.014,costTotal:267+i*19,tokensToday:usageToday*634,tokensTotal:12547297+i*54314,successRateToday:status==='Normal'?99.8:86.4,successRateTotal:99.1,allowOfficialClientMimic:false,isCheckStreamHealth:true};
+const projects = ['Atlas', 'Studio', 'Orbit', 'Beacon', 'Nova', 'Delta'];
+export const accounts: AccountTokenOutputDto[] = Array.from({ length: 24 }, (_, i) => {
+  const provider = providers[i % providers.length]!;
+  const status =
+    i % 11 === 1
+      ? 'RateLimited'
+      : i % 13 === 2
+        ? 'Error'
+        : i % 11 === 4
+          ? 'PartiallyRateLimited'
+          : 'Normal';
+  const lockedUntil = new Date(Date.now() + 1800000).toISOString();
+  const usageToday = i % 6 === 5 ? 0 : 1354 - i * 47;
+  return {
+    id: `account-${i + 1}`,
+    name: `${projects[i % projects.length]} · ${provider} ${i + 1}`,
+    provider,
+    authMethod:
+      provider === 'Antigravity' || (i % 3 === 1 && provider !== 'OpenAICompatible')
+        ? 'OAuth'
+        : 'ApiKey',
+    status,
+    isActive: i % 6 !== 5,
+    rateLimitScope: status === 'PartiallyRateLimited' ? 'Model' : 'Account',
+    limitedModels: status === 'PartiallyRateLimited' ? [{ modelKey: 'light', lockedUntil }] : [],
+    lockedUntil: status === 'RateLimited' ? lockedUntil : undefined,
+    statusDescription:
+      status === 'Error' ? 'HTTP 503' : status !== 'Normal' ? 'HTTP 429' : undefined,
+    priority: (i % 3) + 1,
+    weight: 10,
+    maxConcurrency: 8,
+    currentConcurrency: status === 'Normal' && usageToday ? i % 5 : 0,
+    providerGroupIds: [`group-${(i % 4) + 1}`],
+    supportedRouteProfiles: [],
+    creationTime: new Date(Date.now() - (i + 2) * 86400000).toISOString(),
+    usageToday,
+    usageTotal: 15670 + i * 121,
+    costToday: usageToday * 0.014,
+    costTotal: 267 + i * 19,
+    tokensToday: usageToday * 634,
+    tokensTotal: 12547297 + i * 54314,
+    successRateToday: status === 'Normal' ? 99.8 : 86.4,
+    successRateTotal: 99.1,
+    allowOfficialClientMimic: false,
+    isCheckStreamHealth: true,
+  };
 });
 
-function find(req:MockRequest,manage=false) {
- requirePermission(manage?PERMISSIONS.accounts.manage:PERMISSIONS.accounts.default);
- const account=accounts.find(item=>item.id===req.params.id);
- if(!account)throw new MockException(404,{message:'Account not found'});
- return account;
+function find(req: MockRequest, manage = false) {
+  requirePermission(manage ? PERMISSIONS.accounts.manage : PERMISSIONS.accounts.default);
+  const account = accounts.find((item) => item.id === req.params.id);
+  if (!account) throw new MockException(404, { message: 'Account not found' });
+  return account;
 }
 
-function toggle(req:MockRequest,isActive:boolean){
- find(req,true).isActive=isActive;
- return new MockResponse({status:204});
+function toggle(req: MockRequest, isActive: boolean) {
+  find(req, true).isActive = isActive;
+  return new MockResponse({ status: 204 });
 }
 
-function fields(body:CreateAccountTokenInputDto){
- const {name,description,baseUrl,priority,weight,maxConcurrency,providerGroupIds,modelWhites,modelMapping,rateLimitScope,allowOfficialClientMimic,isCheckStreamHealth}=body;
- return {name,description,baseUrl,priority,weight,maxConcurrency,providerGroupIds,modelWhites,modelMapping,rateLimitScope:rateLimitScope??'Account',allowOfficialClientMimic:allowOfficialClientMimic??false,isCheckStreamHealth:isCheckStreamHealth??true};
+function fields(body: CreateAccountTokenInputDto) {
+  const {
+    name,
+    description,
+    baseUrl,
+    priority,
+    weight,
+    maxConcurrency,
+    providerGroupIds,
+    modelWhites,
+    modelMapping,
+    rateLimitScope,
+    allowOfficialClientMimic,
+    isCheckStreamHealth,
+  } = body;
+  return {
+    name,
+    description,
+    baseUrl,
+    priority,
+    weight,
+    maxConcurrency,
+    providerGroupIds,
+    modelWhites,
+    modelMapping,
+    rateLimitScope: rateLimitScope ?? 'Account',
+    allowOfficialClientMimic: allowOfficialClientMimic ?? false,
+    isCheckStreamHealth: isCheckStreamHealth ?? true,
+  };
 }
 
-export const ACCOUNT_API={
- 'GET /api/v1/account-tokens':({queryParams:q}:MockRequest)=>{
- requirePermission(PERMISSIONS.accounts.default);
- const items=accounts.filter(a=>(!q['keyword']||a.name.toLowerCase().includes(String(q['keyword']).toLowerCase()))&&(!q['provider']||String(q['provider'])===a.provider)&&(!q['authMethod']||String(q['authMethod'])===a.authMethod)&&(q['isActive']==null||String(a.isActive)===String(q['isActive'])));
- const offset=Number(q['offset']??0);
- return {totalCount:items.length,items:items.slice(offset,offset+Number(q['limit']??20))};
- },
- 'GET /api/v1/account-tokens/:id':(req:MockRequest)=>({...find(req)}),
- 'POST /api/v1/account-tokens':({body}:MockRequest)=>{
- requirePermission(PERMISSIONS.accounts.manage);
- const account:AccountTokenOutputDto={...fields(body),id:crypto.randomUUID(),provider:body.provider,authMethod:body.authMethod,isActive:true,status:'Normal',supportedRouteProfiles:[],currentConcurrency:0,creationTime:new Date().toISOString(),usageToday:0,usageTotal:0,costToday:0,costTotal:0,tokensToday:0,tokensTotal:0,successRateToday:0,successRateTotal:0};
- accounts.unshift(account);
- return account;
- },
- 'PUT /api/v1/account-tokens/:id':(req:MockRequest)=>Object.assign(find(req,true),fields(req.body)),
- 'PATCH /api/v1/account-tokens/:id/enable':(req:MockRequest)=>toggle(req,true),
- 'PATCH /api/v1/account-tokens/:id/disable':(req:MockRequest)=>toggle(req,false)
+export const ACCOUNT_API = {
+  'GET /api/v1/account-tokens': ({ queryParams: q }: MockRequest) => {
+    requirePermission(PERMISSIONS.accounts.default);
+    const items = accounts.filter(
+      (a) =>
+        (!q['keyword'] || a.name.toLowerCase().includes(String(q['keyword']).toLowerCase())) &&
+        (!q['provider'] || String(q['provider']) === a.provider) &&
+        (!q['authMethod'] || String(q['authMethod']) === a.authMethod) &&
+        (q['isActive'] == null || String(a.isActive) === String(q['isActive'])),
+    );
+    const offset = Number(q['offset'] ?? 0);
+    return {
+      totalCount: items.length,
+      items: items.slice(offset, offset + Number(q['limit'] ?? 20)),
+    };
+  },
+  'GET /api/v1/account-tokens/:id': (req: MockRequest) => ({ ...find(req) }),
+  'POST /api/v1/account-tokens': ({ body }: MockRequest) => {
+    requirePermission(PERMISSIONS.accounts.manage);
+    const account: AccountTokenOutputDto = {
+      ...fields(body),
+      id: crypto.randomUUID(),
+      provider: body.provider,
+      authMethod: body.authMethod,
+      isActive: true,
+      status: 'Normal',
+      supportedRouteProfiles: [],
+      currentConcurrency: 0,
+      creationTime: new Date().toISOString(),
+      usageToday: 0,
+      usageTotal: 0,
+      costToday: 0,
+      costTotal: 0,
+      tokensToday: 0,
+      tokensTotal: 0,
+      successRateToday: 0,
+      successRateTotal: 0,
+    };
+    accounts.unshift(account);
+    return account;
+  },
+  'PUT /api/v1/account-tokens/:id': (req: MockRequest) =>
+    Object.assign(find(req, true), fields(req.body)),
+  'PATCH /api/v1/account-tokens/:id/enable': (req: MockRequest) => toggle(req, true),
+  'PATCH /api/v1/account-tokens/:id/disable': (req: MockRequest) => toggle(req, false),
 };

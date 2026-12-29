@@ -1,84 +1,262 @@
 <ng-container *transloco="let t">
-<hlm-dialog appKeepOpenOnHistory disableClose [closeOnOutsidePointerEvents]="false" state="open" (stateChanged)="$event==='closed'&&closed.emit()">
-<hlm-dialog-content appImeGuard *hlmDialogPortal [showCloseButton]="false" class="sm:max-w-2xl">
-<hlm-dialog-header><h2 hlmDialogTitle>{{account()?t('accounts.edit'):t('accounts.new')}}</h2><p hlmDialogDescription>{{t('accounts.summary')}}</p></hlm-dialog-header>
-<form #root novalidate (submit)="$event.preventDefault();save()">
-<div data-dialog-body class="flex flex-col gap-4 py-1">
-<hlm-field>
-<label hlmFieldLabel for="editor-name">{{t('accounts.name')}}</label>
-<input hlmInput type="text" id="editor-name" class="w-full" autocomplete="off" [formField]="fields.name" />
-@for(error of fields.name().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>
-@if(account();as row){<p class="text-muted-foreground text-sm">{{ row.provider }} · {{row.authMethod}}</p>}
-@else{
-<div class="grid gap-4 sm:grid-cols-2">
-<hlm-field><label hlmFieldLabel for="editor-provider">{{t('accounts.provider')}}</label>
-<hlm-select [formField]="fields.provider"><hlm-select-trigger buttonId="editor-provider" class="w-full"><hlm-select-value/></hlm-select-trigger>
-<hlm-select-content *hlmSelectPortal>@for(item of providers;track item){<hlm-select-item [value]="item">{{item}}</hlm-select-item>}</hlm-select-content></hlm-select>
-</hlm-field><hlm-field><label hlmFieldLabel for="editor-authMethod">{{t('accounts.authMethod')}}</label>
-<hlm-select [formField]="fields.authMethod"><hlm-select-trigger buttonId="editor-authMethod" class="w-full"><hlm-select-value/></hlm-select-trigger>
-<hlm-select-content *hlmSelectPortal>@for(item of methods;track item){<hlm-select-item [value]="item">{{item}}</hlm-select-item>}</hlm-select-content></hlm-select>
-</hlm-field>
-</div>}
-<hlm-field>
-<label hlmFieldLabel for="editor-baseUrl">{{t('accounts.baseUrl')}}</label>
-<input hlmInput type="url" id="editor-baseUrl" class="w-full" autocomplete="off" [formField]="fields.baseUrl" />
-@for(error of fields.baseUrl().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>
-@if(draft().authMethod==='OAuth'){<button type="button" hlmBtn variant="secondary" disabled>{{t('accounts.authorized')}} · {{t('accounts.later')}}</button>}
-@else if(demo){<p class="text-muted-foreground text-sm">{{t('accounts.preview')}}</p>}
-@else{<hlm-field>
-<label hlmFieldLabel for="editor-credential">{{t('accounts.credential')}}</label>
-<input hlmInput type="password" id="editor-credential" class="w-full" autocomplete="new-password" [formField]="fields.credential" [placeholder]="account()?t('accounts.keep'):''"/>
-@for(error of fields.credential().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>}
-<div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
-<hlm-field>
-<label hlmFieldLabel for="editor-priority">{{t('accounts.priority')}}</label>
-<input hlmInput type="number" id="editor-priority" class="w-full" autocomplete="off" [formField]="fields.priority" />
-@for(error of fields.priority().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field><hlm-field>
-<label hlmFieldLabel for="editor-weight">{{t('accounts.weight')}}</label>
-<input hlmInput type="number" id="editor-weight" class="w-full" autocomplete="off" [formField]="fields.weight" />
-@for(error of fields.weight().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field><hlm-field>
-<label hlmFieldLabel for="editor-maxConcurrency">{{t('accounts.maxConcurrency')}}</label>
-<input hlmInput type="number" id="editor-maxConcurrency" class="w-full" autocomplete="off" [formField]="fields.maxConcurrency" />
-@for(error of fields.maxConcurrency().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>
-</div>
-<div class="grid gap-4 sm:grid-cols-2">
-<hlm-field>
-<label hlmFieldLabel for="editor-models">{{t('accounts.models')}}</label>
-<input hlmInput type="text" id="editor-models" class="w-full" autocomplete="off" [formField]="fields.models" [placeholder]="t('accounts.csv')"/>
-@for(error of fields.models().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field><hlm-field>
-<label hlmFieldLabel for="editor-mapping">{{t('accounts.mapping')}}</label>
-<input hlmInput type="text" id="editor-mapping" class="w-full" autocomplete="off" [formField]="fields.mapping" [placeholder]="t('accounts.pairs')"/>
-@for(error of fields.mapping().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>
-</div>
-<hlm-field>
-<label hlmFieldLabel for="editor-description">{{t('accounts.description')}}</label>
-<input hlmInput type="text" id="editor-description" class="w-full" autocomplete="off" [formField]="fields.description" />
-@for(error of fields.description().errors();track error.kind){
-<hlm-field-error [validator]="error.kind">{{error.message??t('validation.'+error.kind,error)}}</hlm-field-error>}
-</hlm-field>
-<hlm-field><label hlmFieldLabel for="editor-rate">{{t('accounts.limitScope')}}</label>
-<hlm-select [formField]="fields.rateLimitScope"><hlm-select-trigger buttonId="editor-rate"><hlm-select-value/></hlm-select-trigger>
-<hlm-select-content *hlmSelectPortal><hlm-select-item value="Account">{{t('accounts.account')}}</hlm-select-item><hlm-select-item value="Model">{{t('accounts.model')}}</hlm-select-item></hlm-select-content></hlm-select></hlm-field>
-<div class="flex flex-wrap gap-4">
-<div hlmField orientation="horizontal"><hlm-checkbox inputId="editor-isCheckStreamHealth" [formField]="fields.isCheckStreamHealth"/><label hlmFieldLabel for="editor-isCheckStreamHealth">{{t('accounts.health')}}</label></div><div hlmField orientation="horizontal"><hlm-checkbox inputId="editor-allowOfficialClientMimic" [formField]="fields.allowOfficialClientMimic"/><label hlmFieldLabel for="editor-allowOfficialClientMimic">{{t('accounts.mimic')}}</label></div>
-</div></div>
-<hlm-dialog-footer><button type="button" hlmBtn variant="outline" [disabled]="guard.busy()" (click)="guard.requestClose()">{{t('common.cancel')}}</button>
-<button type="submit" hlmBtn [disabled]="fields().submitting()" data-testid="account-save">{{t('common.save')}}</button></hlm-dialog-footer>
-</form><app-dialog-close #guard="appDialogClose" [dirty]="fields().dirty()" [busy]="fields().submitting()" (dismissed)="closed.emit()"/>
-</hlm-dialog-content></hlm-dialog></ng-container>
+  <hlm-dialog
+    appKeepOpenOnHistory
+    disableClose
+    [closeOnOutsidePointerEvents]="false"
+    state="open"
+    (stateChanged)="$event === 'closed' && closed.emit()"
+  >
+    <hlm-dialog-content appImeGuard *hlmDialogPortal [showCloseButton]="false" class="sm:max-w-2xl">
+      <hlm-dialog-header
+        ><h2 hlmDialogTitle>{{ account() ? t('accounts.edit') : t('accounts.new') }}</h2>
+        <p hlmDialogDescription>{{ t('accounts.summary') }}</p></hlm-dialog-header
+      >
+      <form #root novalidate (submit)="$event.preventDefault(); save()">
+        <div data-dialog-body class="flex flex-col gap-4 py-1">
+          <hlm-field>
+            <label hlmFieldLabel for="editor-name">{{ t('accounts.name') }}</label>
+            <input
+              hlmInput
+              type="text"
+              id="editor-name"
+              class="w-full"
+              autocomplete="off"
+              [formField]="fields.name"
+            />
+            @for (error of fields.name().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </hlm-field>
+          @if (account(); as row) {
+            <p class="text-muted-foreground text-sm">{{ row.provider }} · {{ row.authMethod }}</p>
+          } @else {
+            <div class="grid gap-4 sm:grid-cols-2">
+              <hlm-field
+                ><label hlmFieldLabel for="editor-provider">{{ t('accounts.provider') }}</label>
+                <hlm-select [formField]="fields.provider"
+                  ><hlm-select-trigger buttonId="editor-provider" class="w-full"
+                    ><hlm-select-value
+                  /></hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    @for (item of providers; track item) {
+                      <hlm-select-item [value]="item">{{ item }}</hlm-select-item>
+                    }
+                  </hlm-select-content></hlm-select
+                > </hlm-field
+              ><hlm-field
+                ><label hlmFieldLabel for="editor-authMethod">{{ t('accounts.authMethod') }}</label>
+                <hlm-select [formField]="fields.authMethod"
+                  ><hlm-select-trigger buttonId="editor-authMethod" class="w-full"
+                    ><hlm-select-value
+                  /></hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    @for (item of methods; track item) {
+                      <hlm-select-item [value]="item">{{ item }}</hlm-select-item>
+                    }
+                  </hlm-select-content></hlm-select
+                >
+              </hlm-field>
+            </div>
+          }
+          <hlm-field>
+            <label hlmFieldLabel for="editor-baseUrl">{{ t('accounts.baseUrl') }}</label>
+            <input
+              hlmInput
+              type="url"
+              id="editor-baseUrl"
+              class="w-full"
+              autocomplete="off"
+              [formField]="fields.baseUrl"
+            />
+            @for (error of fields.baseUrl().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </hlm-field>
+          @if (draft().authMethod === 'OAuth') {
+            <button type="button" hlmBtn variant="secondary" disabled>
+              {{ t('accounts.authorized') }} · {{ t('accounts.later') }}
+            </button>
+          } @else if (demo) {
+            <p class="text-muted-foreground text-sm">{{ t('accounts.preview') }}</p>
+          } @else {
+            <hlm-field>
+              <label hlmFieldLabel for="editor-credential">{{ t('accounts.credential') }}</label>
+              <input
+                hlmInput
+                type="password"
+                id="editor-credential"
+                class="w-full"
+                autocomplete="new-password"
+                [formField]="fields.credential"
+                [placeholder]="account() ? t('accounts.keep') : ''"
+              />
+              @for (error of fields.credential().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            </hlm-field>
+          }
+          <div class="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <hlm-field>
+              <label hlmFieldLabel for="editor-priority">{{ t('accounts.priority') }}</label>
+              <input
+                hlmInput
+                type="number"
+                id="editor-priority"
+                class="w-full"
+                autocomplete="off"
+                [formField]="fields.priority"
+              />
+              @for (error of fields.priority().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }</hlm-field
+            ><hlm-field>
+              <label hlmFieldLabel for="editor-weight">{{ t('accounts.weight') }}</label>
+              <input
+                hlmInput
+                type="number"
+                id="editor-weight"
+                class="w-full"
+                autocomplete="off"
+                [formField]="fields.weight"
+              />
+              @for (error of fields.weight().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }</hlm-field
+            ><hlm-field>
+              <label hlmFieldLabel for="editor-maxConcurrency">{{
+                t('accounts.maxConcurrency')
+              }}</label>
+              <input
+                hlmInput
+                type="number"
+                id="editor-maxConcurrency"
+                class="w-full"
+                autocomplete="off"
+                [formField]="fields.maxConcurrency"
+              />
+              @for (error of fields.maxConcurrency().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            </hlm-field>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <hlm-field>
+              <label hlmFieldLabel for="editor-models">{{ t('accounts.models') }}</label>
+              <input
+                hlmInput
+                type="text"
+                id="editor-models"
+                class="w-full"
+                autocomplete="off"
+                [formField]="fields.models"
+                [placeholder]="t('accounts.csv')"
+              />
+              @for (error of fields.models().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }</hlm-field
+            ><hlm-field>
+              <label hlmFieldLabel for="editor-mapping">{{ t('accounts.mapping') }}</label>
+              <input
+                hlmInput
+                type="text"
+                id="editor-mapping"
+                class="w-full"
+                autocomplete="off"
+                [formField]="fields.mapping"
+                [placeholder]="t('accounts.pairs')"
+              />
+              @for (error of fields.mapping().errors(); track error.kind) {
+                <hlm-field-error [validator]="error.kind">{{
+                  error.message ?? t('validation.' + error.kind, error)
+                }}</hlm-field-error>
+              }
+            </hlm-field>
+          </div>
+          <hlm-field>
+            <label hlmFieldLabel for="editor-description">{{ t('accounts.description') }}</label>
+            <input
+              hlmInput
+              type="text"
+              id="editor-description"
+              class="w-full"
+              autocomplete="off"
+              [formField]="fields.description"
+            />
+            @for (error of fields.description().errors(); track error.kind) {
+              <hlm-field-error [validator]="error.kind">{{
+                error.message ?? t('validation.' + error.kind, error)
+              }}</hlm-field-error>
+            }
+          </hlm-field>
+          <hlm-field
+            ><label hlmFieldLabel for="editor-rate">{{ t('accounts.limitScope') }}</label>
+            <hlm-select [formField]="fields.rateLimitScope"
+              ><hlm-select-trigger buttonId="editor-rate"><hlm-select-value /></hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal
+                ><hlm-select-item value="Account">{{ t('accounts.account') }}</hlm-select-item
+                ><hlm-select-item value="Model">{{
+                  t('accounts.model')
+                }}</hlm-select-item></hlm-select-content
+              ></hlm-select
+            ></hlm-field
+          >
+          <div class="flex flex-wrap gap-4">
+            <div hlmField orientation="horizontal">
+              <hlm-checkbox
+                inputId="editor-isCheckStreamHealth"
+                [formField]="fields.isCheckStreamHealth"
+              /><label hlmFieldLabel for="editor-isCheckStreamHealth">{{
+                t('accounts.health')
+              }}</label>
+            </div>
+            <div hlmField orientation="horizontal">
+              <hlm-checkbox
+                inputId="editor-allowOfficialClientMimic"
+                [formField]="fields.allowOfficialClientMimic"
+              /><label hlmFieldLabel for="editor-allowOfficialClientMimic">{{
+                t('accounts.mimic')
+              }}</label>
+            </div>
+          </div>
+        </div>
+        <hlm-dialog-footer
+          ><button
+            type="button"
+            hlmBtn
+            variant="outline"
+            [disabled]="guard.busy()"
+            (click)="guard.requestClose()"
+          >
+            {{ t('common.cancel') }}
+          </button>
+          <button
+            type="submit"
+            hlmBtn
+            [disabled]="fields().submitting()"
+            data-testid="account-save"
+          >
+            {{ t('common.save') }}
+          </button></hlm-dialog-footer
+        >
+      </form>
+      <app-dialog-close
+        #guard="appDialogClose"
+        [dirty]="fields().dirty()"
+        [busy]="fields().submitting()"
+        (dismissed)="closed.emit()"
+      /> </hlm-dialog-content></hlm-dialog
+></ng-container>

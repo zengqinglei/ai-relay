@@ -27,7 +27,18 @@ export function trendOptions(
   const keys = series[0]?.points.map((p) => p.time) ?? [];
   if (!keys.length) return null;
   const short = Date.parse(end) - Date.parse(keys[0]!) <= 86400000;
-  const labels = keys.map((time) => formatAppDate(time, short ? 'time' : keys.length > 1 && Date.parse(keys[1]!)-Date.parse(keys[0]!)<86400000 ? 'monthDayTime' : 'monthDay', zone, locale));
+  const labels = keys.map((time) =>
+    formatAppDate(
+      time,
+      short
+        ? 'time'
+        : keys.length > 1 && Date.parse(keys[1]!) - Date.parse(keys[0]!) < 86400000
+          ? 'monthDayTime'
+          : 'monthDay',
+      zone,
+      locale,
+    ),
+  );
   const colors = [
     'var(--chart-1)',
     'var(--chart-2)',
