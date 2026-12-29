@@ -13,6 +13,8 @@ using AiRelay.Api.Auth.Authorization;
 using AiRelay.Api.Auth.Proxy;
 using AiRelay.Api.Hosting;
 using AiRelay.Infrastructure.Persistence;
+using AiRelay.Application.Permissions.Provider;
+using Leistd.Authorization.Constants;
 using Leistd.Authorization.Definitions;
 using Leistd.UnitOfWork.EntityFrameworkCore.Database;
 using Microsoft.AspNetCore.Authorization;
@@ -228,6 +230,32 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
         foreach (var response in new[] { foreign, messages, send, delete })
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.False(await db.ChatMessages.AnyAsync(x => x.SessionId == id));
+    }
+
+    [Fact]
+    public async Task Account_editors_without_group_permission_preserve_hidden_bindings()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var user = await CreateUserAsync(admin.Client);
+        var owner = await CreateUserAsync(admin.Client);
+        await GrantAsync(PermissionGrantProviderNames.User, user.Id, PermissionConstant.AccountTokens.Default,
+            PermissionConstant.AccountTokens.Update);
+        using var member = await Factory.LoginAsync(user.Username, TestPassword);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        var hidden = new ProviderGroup(Guid.NewGuid().ToString("N"), null, [owner.Id]);
+        var account = new AccountToken(Provider.Claude, AuthMethod.ApiKey, "scoped", 1);
+        db.AddRange(hidden, account, new ProviderGroupAccountRelation(hidden.Id, account.Id));
+        await db.SaveChangesAsync();
+        var url = $"/api/v1/account-tokens/{account.Id}";
+        var before = await member.Client.GetFromJsonAsync<JsonElement>(url);
+        Assert.Empty(before.GetProperty("providerGroupIds").EnumerateArray());
+        using var update = await member.Client.PutAsJsonAsync(url, new { description = "sample", providerGroupIds = Array.Empty<Guid>() });
+        update.EnsureSuccessStatusCode();
+        var after = await admin.Client.GetFromJsonAsync<JsonElement>(url);
+        Assert.Equal(hidden.Id, Assert.Single(after.GetProperty("providerGroupIds").EnumerateArray()).GetGuid());
+        using var attach = await member.Client.PutAsJsonAsync(url, new { providerGroupIds = new[] { hidden.Id } });
+        Assert.Equal(HttpStatusCode.NotFound, attach.StatusCode);
     }
 
     // 仅比较行版本，无需读取列值。被拒操作会留下审计记录，认证也会更新会话最后活动时间。

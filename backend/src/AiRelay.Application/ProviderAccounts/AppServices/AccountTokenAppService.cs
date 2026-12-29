@@ -4,6 +4,9 @@ using Leistd.OperationRecords.Models;
 using Leistd.OperationRecords.Recording;
 using Leistd.Data.Querying;
 using Leistd.UnitOfWork;
+using Leistd.Authorization.Checking;
+using Leistd.Security.Users;
+using AiRelay.Domain.ProviderGroups.Repositories;
 using AiRelay.Application.Shared.Paging;
 using AiRelay.Application.ProviderAccounts.Dtos;
 using AiRelay.Domain.ProviderAccounts.DomainServices;
@@ -34,6 +37,9 @@ namespace AiRelay.Application.ProviderAccounts.AppServices;
 /// </summary>
 public class AccountTokenAppService(
     IUnitOfWorkManager unitOfWorkManager,
+    IPermissionChecker permissionChecker,
+    ICurrentUser currentUser,
+    IProviderGroupRepository groups,
     IOperationRecorder operationRecorder,
     IRepository<AccountToken, Guid> accountTokenRepository,
     IRepository<ProviderGroupAccountRelation, Guid> relationRepository,
@@ -328,6 +334,12 @@ public class AccountTokenAppService(
             accountQuery = accountQuery.Where(a => a.IsActive == input.IsActive.Value);
 
         var providerGroupIds = ParseProviderGroupIds(string.Join(",", input.ProviderGroupIds));
+        if (providerGroupIds.Count > 0 && await VisibleGroupIdsAsync(cancellationToken) is { } visible)
+        {
+            providerGroupIds.RemoveAll(id => !visible.Contains(id));
+            if (providerGroupIds.Count == 0)
+                return new PagedResult<AccountTokenOutputDto>(0, []);
+        }
         if (providerGroupIds.Count > 0)
         {
             var relationQuery = await relationRepository.GetQueryableAsync(cancellationToken);
@@ -490,7 +502,7 @@ public class AccountTokenAppService(
             input.Weight,
             cancellationToken);
 
-        await providerGroupDomainService.SyncAccountRelationsAsync(accountToken.Id, input.ProviderGroupIds, cancellationToken);
+        await SyncGroupsAsync(accountToken.Id, input.ProviderGroupIds, cancellationToken);
 
         await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenCreated,
             OperationTarget.For(accountToken.Id), PermissionConstant.AccountTokens.Create, cancellationToken);
@@ -611,7 +623,7 @@ public class AccountTokenAppService(
 
         if (input.ProviderGroupIds != null)
         {
-            await providerGroupDomainService.SyncAccountRelationsAsync(accountToken.Id, input.ProviderGroupIds, cancellationToken);
+            await SyncGroupsAsync(accountToken.Id, input.ProviderGroupIds, cancellationToken);
         }
 
         await accountTokenRepository.UpdateAsync(accountToken, cancellationToken: cancellationToken);
@@ -677,6 +689,28 @@ public class AccountTokenAppService(
         logger.LogInformation("Reset account: {Name}({Provider}-{AuthMethod})", account.Name, account.Provider, account.AuthMethod);
     }
 
+    private async Task<HashSet<Guid>?> VisibleGroupIdsAsync(CancellationToken cancellationToken)
+    {
+        if (await permissionChecker.IsGrantedAsync(PermissionConstant.ProviderGroups.Default, cancellationToken))
+            return null;
+        var visible = await groups.GetVisibleGroupsAsync(currentUser.Id!.Value, cancellationToken);
+        return visible.Select(g => g.Id).ToHashSet();
+    }
+
+    private async Task SyncGroupsAsync(Guid accountId, List<Guid>? selected, CancellationToken cancellationToken)
+    {
+        if (await VisibleGroupIdsAsync(cancellationToken) is { } visible)
+        {
+            if (selected?.Any(id => !visible.Contains(id)) == true)
+                throw new BusinessException(RelayErrorCodes.NotFound, "Group not found.");
+
+            // 无分组管理权限的编辑者不能从账号页移除自己不可见的绑定。
+            var existing = await relationRepository.GetListAsync(r => r.AccountTokenId == accountId, cancellationToken);
+            selected = (selected ?? []).Union(existing.Select(r => r.ProviderGroupId).Where(id => !visible.Contains(id))).ToList();
+        }
+        await providerGroupDomainService.SyncAccountRelationsAsync(accountId, selected, cancellationToken);
+    }
+
     private async Task EnrichAccountOutputsAsync(
         IReadOnlyList<AccountToken> accounts,
         IList<AccountTokenOutputDto> outputs,
@@ -695,7 +729,9 @@ public class AccountTokenAppService(
                 .Select(r => new { r.AccountTokenId, r.ProviderGroupId, r.ProviderGroup.IsDefault, r.ProviderGroup.Name }),
             cancellationToken);
 
+        var visible = await VisibleGroupIdsAsync(cancellationToken);
         var groupIdsByAccount = relations
+            .Where(r => visible == null || visible.Contains(r.ProviderGroupId))
             .GroupBy(r => r.AccountTokenId)
             .ToDictionary(
                 g => g.Key,
