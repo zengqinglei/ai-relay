@@ -17,7 +17,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 VERSION = sys.argv[1] if len(sys.argv) > 1 else "fresh"
-OLD = "ghcr.io/zengqinglei/ai-relay:" + VERSION
+OLD = "ghcr.io/zengqinglei/ai-relay:" + ("v1.13.2" if VERSION == "scale" else VERSION)
 IMAGE = "relay-smoke:local"
 URL = "https://localhost:18080"
 TLS = None
@@ -61,7 +61,7 @@ def require(condition, message):
 
 
 def docker(*args, stdin=None, check=True, env=None):
-    result = subprocess.run(["docker", *args], input=stdin, env=env, capture_output=True, timeout=300)
+    result = subprocess.run(["docker", *args], input=stdin, env=env, capture_output=True, timeout=1800 if VERSION == "scale" else 300)
     if check:
         require(result.returncode == 0, "Docker operation failed: " + args[0])
     return result
@@ -699,7 +699,7 @@ cat <&3""")
 
 def main():
     require(os.getenv("GITHUB_ACTIONS") == "true", "Requires an isolated Actions runner")
-    require(VERSION in ("fresh", "v1.11.0", "v1.13.2", "tls-host", "tls-network"), "Unknown source")
+    require(VERSION in ("fresh", "v1.11.0", "v1.13.2", "tls-host", "tls-network", "scale"), "Unknown source")
     with tempfile.TemporaryDirectory() as temp:
         directory = Path(temp)
         if VERSION.startswith("tls-"):
@@ -708,6 +708,81 @@ def main():
             SETTINGS["ASPNETCORE_URLS"] = "http://127.0.0.1:18081"
             start_proxy(directory, "127.0.0.1:18081")
             run_database_scenario()
+
+
+def scale_upgrade():
+    """用真实 1.13.2 的一次合成请求作为起点，填充 50 万条用量和逐一对应的尝试及详情。"""
+    start(OLD)
+    _, api_key, _ = seed()
+    proxy(api_key, "public")
+    stop()
+    cpu = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+               if line.startswith("model name"))
+    memory = int(Path("/proc/meminfo").read_text().splitlines()[0].split()[1]) / 1024 ** 2
+    disk = os.statvfs("/")
+    print(f"Scale runner: {os.getenv('ImageOS')} {os.getenv('ImageVersion')}, "
+          f"{len(os.sched_getaffinity(0))} vCPU {cpu}, {memory:.2f} GiB RAM, "
+          f"{disk.f_blocks * disk.f_frsize / 1024 ** 3:.2f} GiB root filesystem, "
+          f"PostgreSQL {sql('SHOW server_version')}", flush=True)
+    tables = ("UsageRecords", "UsageRecordAttempts", "UsageRecordDetails", "UsageRecordAttemptDetails")
+
+    def check_rows(schema, count):
+        for table in tables:
+            require(int(sql(f'SELECT count(*) FROM {schema}."{table}"')) == count, "Row count mismatch: " + table)
+
+    check_rows("public", 1)
+    sql(r"""
+        UPDATE public."UsageRecordDetails" SET "DownRequestHeaders" =
+            E'X-API-Key: synthetic\nX-Goog-Api-Key: synthetic\nAuthorization: synthetic\nKeep: safe';
+        UPDATE public."UsageRecordAttemptDetails" SET "UpRequestHeaders" =
+            E'api-key: synthetic\nApi_Key: synthetic\nx-api-key: synthetic\nKeep: safe';
+        CREATE TEMP TABLE copies AS
+            SELECT gen_random_uuid() AS record, gen_random_uuid() AS attempt FROM generate_series(2, 500000);
+        INSERT INTO public."UsageRecords"
+            SELECT x.* FROM public."UsageRecords" AS seed CROSS JOIN copies AS c
+            CROSS JOIN LATERAL jsonb_populate_record(seed, jsonb_build_object(
+                'Id', c.record, 'CorrelationId', replace(c.record::text, '-', ''))) AS x;
+        INSERT INTO public."UsageRecordAttempts"
+            SELECT x.* FROM public."UsageRecordAttempts" AS seed CROSS JOIN copies AS c
+            CROSS JOIN LATERAL jsonb_populate_record(seed, jsonb_build_object(
+                'Id', c.attempt, 'UsageRecordId', c.record)) AS x;
+        INSERT INTO public."UsageRecordDetails"
+            SELECT x.* FROM public."UsageRecordDetails" AS seed CROSS JOIN copies AS c
+            CROSS JOIN LATERAL jsonb_populate_record(seed, jsonb_build_object(
+                'Id', gen_random_uuid(), 'UsageRecordId', c.record)) AS x;
+        INSERT INTO public."UsageRecordAttemptDetails"
+            SELECT x.* FROM public."UsageRecordAttemptDetails" AS seed CROSS JOIN copies AS c
+            CROSS JOIN LATERAL jsonb_populate_record(seed, jsonb_build_object(
+                'Id', gen_random_uuid(), 'UsageRecordAttemptId', c.attempt)) AS x;
+        ANALYZE;
+        CHECKPOINT;
+    """)
+    check_rows("public", 500000)
+    nodes = [sql(f"""SELECT pg_relation_filenode('public."{table}"'::regclass)""") for table in tables]
+
+    def measure(phase, *command):
+        size = "SELECT pg_database_size(current_database())"
+        before = int(sql(size))
+        lsn = sql("SELECT pg_current_wal_insert_lsn()")
+        started = time.monotonic()
+        migrate(*command)
+        seconds = time.monotonic() - started
+        after = int(sql(size))
+        wal = int(sql(f"SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(), '{lsn}')"))
+        print(f"Scale {phase}: seconds={seconds:.3f} before_bytes={before} after_bytes={after} "
+              f"growth_bytes={after - before} wal_bytes={wal}", flush=True)
+
+    measure("preview", "--upgrade-v1")
+    measure("upgrade", "--upgrade-v1", *APPLY)
+    check_rows("airelay", 500000)
+    for table, node in zip(tables, nodes):
+        require(sql(f"""SELECT pg_relation_filenode('airelay."{table}"'::regclass)""") == node,
+                "Large table rewritten: " + table)
+    measure("cleanup", "--clean-usage-headers", *APPLY)
+    for table, field in (("UsageRecordDetails", "DownRequestHeaders"), ("UsageRecordAttemptDetails", "UpRequestHeaders")):
+        require(sql(f"""SELECT count(*) FROM airelay."{table}" WHERE "{field}" = 'Keep: safe'""") == "500000",
+                "Incomplete cleanup: " + table)
+    print("Scale passed: 500000 usage records, 500000 attempts and 1000000 cleaned details", flush=True)
 
 
 def run_database_scenario():
@@ -725,6 +800,8 @@ def run_database_scenario():
     threading.Thread(target=upstream.serve_forever, daemon=True).start()
     if VERSION == "fresh":
         fresh()
+    elif VERSION == "scale":
+        scale_upgrade()
     else:
         legacy()
     print("Smoke passed for " + VERSION, flush=True)

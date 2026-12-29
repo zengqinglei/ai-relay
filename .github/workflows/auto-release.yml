@@ -56,6 +56,8 @@ jobs:
   smoke:
     needs: version
     uses: ./.github/workflows/relay-smoke.yml
+    with:
+      preserve_image: true
 
   publish:
     if: github.ref == 'refs/heads/main'
