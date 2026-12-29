@@ -1,3 +1,4 @@
+using AiRelay.Api.Auth.Authorization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -16,7 +17,7 @@ namespace AiRelay.Api.Controllers;
 /// 一次只收一个字段：设置组件按项独立提交，多字段无法保证「全部校验通过后一次写入」，界面也只会一次改一项。
 /// 成功时返回写入提交后的完整表示（含组织或部署基线的回落）与 ETag，前端直接用它，不再另读 <c>/me</c>。
 /// </remarks>
-[Authorize]
+[Authorize(Policy = ApiPolicies.CurrentUser)]
 [Route("api/v1/auth/me/preferences")]
 public sealed class AccountPreferenceController(IAccountPreferenceAppService accountPreferenceAppService) : BaseController
 {

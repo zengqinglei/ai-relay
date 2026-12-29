@@ -1,0 +1,174 @@
+using System.Text.RegularExpressions;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AiRelay.Api.Auth.Authorization;
+using AiRelay.Api.Auth.Proxy;
+using AiRelay.Api.Hosting;
+using AiRelay.Infrastructure.Persistence;
+using Leistd.Authorization.Definitions;
+using Leistd.UnitOfWork.EntityFrameworkCore.Database;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AiRelay.IntegrationTests;
+
+/// <summary>以宿主实际路由为准，覆盖控制器、组件端点与代理，新增接口默认进入检查。</summary>
+public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
+    : AuthorizationTestBase(factory), IClassFixture<ProjectWebApplicationFactory>
+{
+    private static readonly HashSet<string> Anonymous = new(StringComparer.Ordinal)
+    {
+        "/healthz/live", "/healthz/ready", "/api/health", "/v1internal:{method}",
+        "/" + SpaExtensions.SpaFallbackPattern, "/api/v1/service-info",
+        "/connect/authorize", "/connect/logout", "/connect/token",
+        "/api/v1/auth/session-login", "/api/v1/auth/passkey-login/options", "/api/v1/auth/passkey-login",
+        "/api/v1/auth/two-factor", "/api/v1/auth/two-factor/passkey-options", "/api/v1/auth/two-factor/cancel",
+        "/api/v1/auth/two-factor/email-code", "/api/v1/auth/logout", "/api/v1/auth/interaction-application",
+        "/api/v1/auth/logout-confirmation", "/api/v1/auth/security-config", "/api/v1/auth/captcha",
+        "/api/v1/auth/send-email-code", "/api/v1/auth/password-reset/send-code", "/api/v1/auth/password-reset",
+        "/api/v1/auth/register", "/api/v1/auth/external/{provider}/challenge", "/api/v1/auth/external/{provider}/complete",
+        "/api/v1/auth/external/providers"
+    };
+
+    private IEnumerable<RouteEndpoint> Routes =>
+        Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>();
+
+    private static string PathOf(RouteEndpoint endpoint) => "/" + endpoint.RoutePattern.RawText!.TrimStart('/');
+
+    private static IEnumerable<string> Policies(RouteEndpoint endpoint) =>
+        endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().SelectMany(data =>
+            data.Policy?.Split('|', StringSplitOptions.TrimEntries) ?? []);
+
+    [Fact]
+    public void Each_endpoint_requires_permission_or_an_explicit_self_service_or_protocol_policy()
+    {
+        var catalog = Factory.Services.GetRequiredService<IPermissionDefinitionManager>();
+        var violations = new List<string>();
+        foreach (var endpoint in Routes)
+        {
+            var path = PathOf(endpoint);
+            var policies = Policies(endpoint).ToArray();
+            var data = endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>();
+            if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() != null)
+            {
+                if (!Anonymous.Contains(path))
+                    violations.Add(path);
+                continue;
+            }
+
+            if (policies.Length > 0 && policies.All(policy => catalog.GetOrNull(policy) != null))
+                continue;
+            if (endpoint.Metadata.GetMetadata<PlatformRelayAttribute>() != null)
+            {
+                violations.Add(path);
+                continue;
+            }
+            if (policies.Contains(ApiPolicies.CurrentUser) || policies.Contains(ApiPolicies.IdentityMachine) ||
+                policies.Contains(AuthorizationPolicies.AiProxyPolicy))
+                continue;
+
+            // 二次验证只认当前会话，userinfo 只认 OIDC 令牌，均已显式指定认证方案。
+            if ((path == "/connect/userinfo" || path.StartsWith("/api/v1/auth/step-up", StringComparison.Ordinal) ||
+                path == "/api/v1/auth/me/reauthentication/password") &&
+                data.Any(d => !string.IsNullOrEmpty(d.AuthenticationSchemes)))
+                continue;
+
+            violations.Add(path);
+        }
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public async Task Every_management_action_rejects_guests_and_members_without_mutating_data()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var user = await CreateUserAsync(admin.Client);
+        using var member = await Factory.LoginAsync(user.Username, TestPassword);
+        using var anonymous = Factory.CreateProjectClient();
+        var catalog = Factory.Services.GetRequiredService<IPermissionDefinitionManager>();
+        var before = await BusinessRowsAsync();
+        var failures = new List<string>();
+        var checkedActions = 0;
+
+        foreach (var endpoint in Routes.Where(e => Policies(e).Any(p => catalog.GetOrNull(p) != null)))
+        {
+            var path = Regex.Replace(PathOf(endpoint), @"\{[^}]+\}", user.Id.ToString(), TimeSpan.FromSeconds(1));
+
+            foreach (var method in endpoint.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods)
+            {
+                await CheckAsync(anonymous, method, path, HttpStatusCode.Unauthorized);
+                await CheckAsync(member.Client, method, path, HttpStatusCode.Forbidden);
+                checkedActions++;
+            }
+        }
+
+        Assert.True(checkedActions > 45);
+        Assert.Empty(failures);
+        Assert.Equal(before, await BusinessRowsAsync());
+
+        async Task CheckAsync(HttpClient client, string method, string path, HttpStatusCode expected)
+        {
+            using var request = new HttpRequestMessage(new HttpMethod(method), path);
+            if (method is "POST" or "PATCH" or "PUT")
+                request.Content = JsonContent.Create(new { });
+            using var response = await client.SendAsync(request);
+            if (response.StatusCode != expected)
+                failures.Add($"{method} {path} returned {response.StatusCode}, expected {expected}");
+        }
+    }
+
+    // 仅比较行版本，无需读取列值。被拒操作会留下审计记录，认证也会更新会话最后活动时间。
+    private async Task<string[]> BusinessRowsAsync()
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        return await db.Database.SqlQueryRaw<string>("""
+            SELECT 'users:' || xmin::text AS "Value" FROM airelay."Users"
+            UNION ALL SELECT 'roles:' || xmin::text FROM airelay."Roles"
+            UNION ALL SELECT 'members:' || xmin::text FROM airelay."UserRoles"
+            UNION ALL SELECT 'grants:' || xmin::text FROM airelay."PermissionGrantRecords"
+            UNION ALL SELECT 'settings:' || xmin::text FROM airelay."SettingRecord"
+            UNION ALL SELECT 'clients:' || xmin::text FROM airelay."OpenIddictApplications"
+            UNION ALL SELECT 'accounts:' || xmin::text FROM airelay."AccountTokens"
+            UNION ALL SELECT 'groups:' || xmin::text FROM airelay."ProviderGroups"
+            UNION ALL SELECT 'keys:' || xmin::text FROM airelay."ApiKeys"
+            UNION ALL SELECT 'usage:' || xmin::text FROM airelay."UsageRecords"
+            ORDER BY 1
+            """).ToArrayAsync();
+    }
+
+    [Fact]
+    public async Task Workspace_is_owner_scoped_for_both_administrators_and_members()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var user = await CreateUserAsync(admin.Client);
+        using var member = await Factory.LoginAsync(user.Username, TestPassword);
+        const string keys = "/api/v1/workspace/api-keys";
+        using var group = await admin.Client.PostAsJsonAsync("/api/v1/provider-groups", new { name = Guid.NewGuid().ToString("N") });
+        group.EnsureSuccessStatusCode();
+        var groupId = (await group.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var created = await member.Client.PostAsJsonAsync(keys, new
+        {
+            name = Guid.NewGuid().ToString("N"),
+            bindings = new[] { new { priority = 1, providerGroupId = groupId } }
+        });
+        created.EnsureSuccessStatusCode();
+        var keyId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var forbiddenRead = await admin.Client.GetAsync($"{keys}/{keyId}");
+        using var forbiddenDelete = await admin.Client.DeleteAsync($"{keys}/{keyId}");
+        Assert.Equal(HttpStatusCode.NotFound, forbiddenRead.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, forbiddenDelete.StatusCode);
+        using var own = await member.Client.GetAsync($"{keys}/{keyId}");
+        own.EnsureSuccessStatusCode();
+        var list = await member.Client.GetFromJsonAsync<JsonElement>($"{keys}?onlyCurrentUser=false");
+        Assert.All(list.GetProperty("items").EnumerateArray(), item =>
+        {
+            Assert.Equal(user.Id, item.GetProperty("userId").GetGuid());
+            Assert.False(item.TryGetProperty("secret", out _));
+        });
+    }
+}

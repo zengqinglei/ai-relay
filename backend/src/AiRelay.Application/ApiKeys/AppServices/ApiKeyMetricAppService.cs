@@ -28,7 +28,7 @@ public class ApiKeyMetricAppService(
             {
                 Name = x.Name,
                 Usage = x.Usage,
-                Unit = AiRelay.Domain.Shared.RelayText.Get("RequestUnit")
+                Unit = Domain.Shared.RelayText.Get("RequestUnit")
             }).ToList()
         };
 
