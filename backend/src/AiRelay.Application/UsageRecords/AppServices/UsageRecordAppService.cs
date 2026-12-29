@@ -76,6 +76,9 @@ public class UsageRecordAppService(
             query = query.Where(r => r.UserId == scopedUserId.Value);
         }
 
+        if (!string.IsNullOrWhiteSpace(input.SessionId))
+            query = query.Where(r => r.SessionId == input.SessionId);
+
         if (!string.IsNullOrWhiteSpace(input.Keyword))
         {
             var keyword = input.Keyword.Trim();

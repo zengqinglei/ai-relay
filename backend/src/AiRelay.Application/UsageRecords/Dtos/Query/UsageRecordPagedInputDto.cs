@@ -14,6 +14,9 @@ public record UsageRecordPagedInputDto : PageRequest
     /// </summary>
     public string? Keyword { get; init; }
 
+    /// <summary>精确匹配会话标识。</summary>
+    public string? SessionId { get; init; }
+
     /// <summary>
     /// 状态
     /// </summary>

@@ -131,6 +131,61 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task Provider_filter_counts_each_group_once_and_excludes_deleted_accounts()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        var prefix = Guid.NewGuid().ToString("N");
+        var match = new ProviderGroup(prefix + "-match", null, []);
+        var excluded = new ProviderGroup(prefix + "-excluded", null, []);
+        var first = new AccountToken(Provider.Claude, AuthMethod.ApiKey, prefix + "-a", 1);
+        var second = new AccountToken(Provider.Claude, AuthMethod.ApiKey, prefix + "-b", 1);
+        var deleted = new AccountToken(Provider.Claude, AuthMethod.ApiKey, prefix + "-c", 1);
+        var other = new AccountToken(Provider.OpenAI, AuthMethod.ApiKey, prefix + "-d", 1);
+        db.AddRange(match, excluded, first, second, deleted, other,
+            new ProviderGroupAccountRelation(match.Id, first.Id), new ProviderGroupAccountRelation(match.Id, second.Id),
+            new ProviderGroupAccountRelation(excluded.Id, deleted.Id), new ProviderGroupAccountRelation(excluded.Id, other.Id));
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE airelay."AccountTokens" SET "IsDeleted" = true WHERE "Id" = {deleted.Id}
+            """);
+        var page = await admin.Client.GetFromJsonAsync<JsonElement>($"/api/v1/provider-groups?keyword={prefix}&provider=Claude");
+        Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+        Assert.Equal(match.Id, Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task Session_filter_matches_exactly_and_keeps_workspace_ownership()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var owner = await CreateUserAsync(admin.Client);
+        var outsider = await CreateUserAsync(admin.Client);
+        using var member = await Factory.LoginAsync(owner.Username, TestPassword);
+        using var other = await Factory.LoginAsync(outsider.Username, TestPassword);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        var session = Guid.NewGuid().ToString("N");
+        var exact = Record(session);
+        db.AddRange(exact, Record(session + "-suffix"));
+        await db.SaveChangesAsync();
+        var path = $"/usage-records?sessionId={session}&onlyCurrentUser=false";
+        var platform = await admin.Client.GetFromJsonAsync<JsonElement>("/api/v1" + path);
+        var own = await member.Client.GetFromJsonAsync<JsonElement>("/api/v1/workspace" + path);
+        foreach (var page in new[] { platform, own })
+        {
+            Assert.Equal(1, page.GetProperty("totalCount").GetInt32());
+            Assert.Equal(exact.Id, Assert.Single(page.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        }
+        var hidden = await other.Client.GetFromJsonAsync<JsonElement>("/api/v1/workspace" + path);
+        Assert.Equal(0, hidden.GetProperty("totalCount").GetInt32());
+        Assert.Empty(hidden.GetProperty("items").EnumerateArray());
+
+        UsageRecord Record(string id) => new(Guid.NewGuid(), owner.Id, UsageSource.ApiProxy, Guid.NewGuid().ToString("N"),
+            id, null, "test", false, "POST", "/v1/messages", "sample", null, null, null, null);
+    }
+
+    [Fact]
     public async Task Workspace_reports_count_provider_cache_once_and_hide_other_users_details()
     {
         using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);

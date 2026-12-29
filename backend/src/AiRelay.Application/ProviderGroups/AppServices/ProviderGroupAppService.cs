@@ -122,6 +122,13 @@ public class ProviderGroupAppService(
             query = query.Where(g => g.Name.Contains(input.Keyword) || (g.Description != null && g.Description.Contains(input.Keyword)));
         }
 
+        if (input.Provider is { } provider)
+        {
+            query = query.Where(group => group.Relations.Any(relation =>
+                !relation.IsDeleted && relation.AccountToken != null && !relation.AccountToken.IsDeleted &&
+                relation.AccountToken.Provider == provider));
+        }
+
         if (input.AssignedUserId.HasValue)
         {
             query = query.Where(x => x.AssignedUsers.Any(y => y.UserId == input.AssignedUserId.Value));

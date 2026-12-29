@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using Leistd.Data.Paging;
 
 namespace AiRelay.Application.ProviderGroups.Dtos;
@@ -15,6 +16,8 @@ public record GetProviderGroupPagedInputDto : PageRequest
     [MaxLength(256, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Keyword { get; init; }
     
+    public Provider? Provider { get; init; }
+
     [Display(Name = "Assigned users")]
     public Guid? AssignedUserId { get; init; }
 
