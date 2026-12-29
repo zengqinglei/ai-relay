@@ -1,13 +1,14 @@
 import { glob, readFile } from 'node:fs/promises';
 
 const root = 'dist/airelay-web';
-const files = await Array.fromAsync(glob(root + '/**/stats.json'));
-if (files.length !== 1) throw new Error('Missing or ambiguous production build statistics');
-const { inputs } = JSON.parse(await readFile(files[0], 'utf8'));
-const paths = Object.keys(inputs);
+const paths = new Set();
+for await (const file of glob(root + '/browser/**/*.js.map')) {
+  const { sources } = JSON.parse(await readFile(file, 'utf8'));
+  for (const path of sources) paths.add(path);
+}
 if (
-  !paths.length ||
-  paths.some((path) => /(^|\/)_mock\/(?!core\/providers\.ts$)|environment\.pages\.ts$/.test(path))
+  !paths.size ||
+  [...paths].some((path) => /(^|\/)_mock\/(?!core\/providers\.ts$)|environment\.pages\.ts$/.test(path))
 ) {
   throw new Error(
     'Expected a production build without mock implementations or preview configuration',

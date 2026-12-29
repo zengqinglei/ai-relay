@@ -56,7 +56,7 @@ jobs:
       - run: npm ci
       - name: Verify production isolation
         run: |
-          npm run build -- --configuration=production --stats-json
+          npm run build -- --configuration=production --source-map
           node scripts/check-production.mjs
       - name: Build preview
         run: npm run build -- --configuration=pages
