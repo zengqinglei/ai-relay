@@ -147,8 +147,15 @@ internal static class LegacyDatabaseLayout
         await using var tokens = new OpenIddictDbContext(options.Options);
         await context.Database.UseTransactionAsync(transaction, ct);
         await tokens.Database.UseTransactionAsync(transaction, ct);
+        // NpgsqlMigrator 在基类创建历史表之前就会探测已施加的迁移。外层事务内即使捕获
+        // “表不存在”也会使事务中止，因此必须先使用各自的正式仓储创建历史表。
+        Console.WriteLine("Upgrade phase migration history.");
+        var history = context.GetService<IHistoryRepository>();
+        await history.CreateIfNotExistsAsync(ct);
+        await tokens.GetService<IHistoryRepository>().CreateIfNotExistsAsync(ct);
         Console.WriteLine("Upgrade phase identity migrations.");
         await context.Database.MigrateAsync(PrecedingMigration, ct);
+        Console.WriteLine("Upgrade phase application migrations.");
         await tokens.Database.MigrateAsync(ct);
         Console.WriteLine("Upgrade phase table moves.");
         foreach (var table in Tables(context))
@@ -156,7 +163,6 @@ internal static class LegacyDatabaseLayout
             await using var move = new NpgsqlCommand($"""ALTER TABLE public."{table.Name}" SET SCHEMA airelay""", db, transaction);
             await move.ExecuteNonQueryAsync(ct);
         }
-        var history = context.GetService<IHistoryRepository>();
         var stamp = history.GetInsertScript(new HistoryRow(RelayMigration, ProductInfo.GetVersion()));
         await using var record = new NpgsqlCommand(stamp, db, transaction);
         await record.ExecuteNonQueryAsync(ct);

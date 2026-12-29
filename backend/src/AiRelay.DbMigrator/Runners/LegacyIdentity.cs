@@ -129,6 +129,7 @@ internal static class LegacyIdentity
             FROM public."OpenIddictScopes";
             """, db);
         await copy.ExecuteNonQueryAsync(ct);
+        Console.WriteLine("Upgrade phase administrator.");
         await using var promote = new NpgsqlCommand("""
             UPDATE airelay."Users" SET "IsSuperAdmin" = true WHERE "Id" = $1 AND NOT "IsSuperAdmin"
             """, db);
@@ -136,6 +137,7 @@ internal static class LegacyIdentity
         await promote.ExecuteNonQueryAsync(ct);
 
         // 保留原 Admin 成员，漏分配角色的超级管理员补齐。其余角色无平台授权。
+        Console.WriteLine("Upgrade phase permission grants.");
         var names = permissions.GetAll().Select(p => p.Name)
             .Where(name => permissions.IsAvailableOn(name, MultiTenancySides.Host)).ToArray();
         await using var grant = new NpgsqlCommand("""

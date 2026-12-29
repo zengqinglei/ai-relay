@@ -35,6 +35,69 @@ jobs:
           docker run -d --name relay-redis -p 127.0.0.1::6379 redis:7-alpine
           echo "AIRELAY_TEST_POSTGRES_PORT=$(docker port relay-postgres 5432 | cut -d: -f2)" >> "$GITHUB_ENV"
           echo "AIRELAY_TEST_REDIS_PORT=$(docker port relay-redis 6379 | cut -d: -f2)" >> "$GITHUB_ENV"
+      - name: Locate prior EF script syntax in an isolated transaction
+        shell: bash
+        run: |
+          cat > tests/AiRelay.IntegrationTests/MigrationSyntaxProbe.cs <<'CS'
+          using AiRelay.Infrastructure.Persistence;
+          using Microsoft.EntityFrameworkCore;
+          using Microsoft.EntityFrameworkCore.Infrastructure;
+          using Microsoft.EntityFrameworkCore.Migrations;
+          using Npgsql;
+          using Xunit.Abstractions;
+
+          namespace AiRelay.IntegrationTests;
+
+          public sealed class MigrationSyntaxProbe(ITestOutputHelper output)
+          {
+              [Fact]
+              public async Task Report_command_category_and_position_without_values()
+              {
+                  var source = PostgreSqlTestDatabase.CreateEmptyDatabase();
+                  try
+                  {
+                      await using var db = new NpgsqlConnection(source);
+                      await db.OpenAsync();
+                      await using var tx = await db.BeginTransactionAsync();
+                      await using var business = PostgreSqlTestDatabase.CreateBusinessContext(source);
+                      await using var oauth = new OpenIddictDbContext(new DbContextOptionsBuilder<OpenIddictDbContext>()
+                          .UseNpgsql(source, pg => pg.MigrationsHistoryTable(OpenIddictDbContext.MigrationsHistoryTable, DatabaseSchema.Name))
+                          .UseOpenIddict().Options);
+                      const MigrationsSqlGenerationOptions flags = MigrationsSqlGenerationOptions.NoTransactions;
+                      var scripts = new[]
+                      {
+                          business.GetService<IMigrator>().GenerateScript(toMigration: "20261225100000_NormalizeUserEmails", options: flags),
+                          oauth.GetService<IMigrator>().GenerateScript(options: flags)
+                      };
+                      foreach (var (index, sql) in scripts.Index())
+                      {
+                          await using var command = new NpgsqlCommand(sql, db, tx);
+                          try
+                          {
+                              await command.ExecuteNonQueryAsync();
+                              output.WriteLine($"Script probe {index} completed");
+                          }
+                          catch (PostgresException error)
+                          {
+                              var multiple = error.MessageText.Contains("multiple commands", StringComparison.Ordinal);
+                              output.WriteLine($"Script probe {index} SQLSTATE {error.SqlState} routine {error.Routine} position {error.Position} multiple commands {multiple}");
+                              break;
+                          }
+                      }
+                      await tx.RollbackAsync();
+                  }
+                  finally
+                  {
+                      PostgreSqlTestDatabase.DropDatabase(source);
+                  }
+              }
+          }
+          CS
+          dotnet test tests/AiRelay.IntegrationTests -c Release --no-restore --filter "FullyQualifiedName~MigrationSyntaxProbe" --logger "console;verbosity=detailed" > "$RUNNER_TEMP/probe.log" || {
+            grep -E 'MigrationSyntaxProbe.cs.*error [A-Z]+[0-9]+' "$RUNNER_TEMP/probe.log" || true
+            exit 1
+          }
+          grep -E '^ *Script probe [0-9]+ (completed|SQLSTATE)' "$RUNNER_TEMP/probe.log"
       - name: Replay relay contracts and concurrency tests
         run: >
           dotnet test -c Release --no-build
