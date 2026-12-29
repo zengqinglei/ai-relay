@@ -35,13 +35,13 @@ describe('Account editor without preview providers', () => {
     const account = {
       id: 'one',
       name: 'Atlas',
-      authMethod: 'OAuth',
-      provider: 'Claude',
+      authMethod: 'oAuth',
+      provider: 'claude',
       providerGroupIds: ['one'],
       priority: 1,
       weight: 1,
       maxConcurrency: 1,
-      rateLimitScope: 'Account',
+      rateLimitScope: 'account',
       isCheckStreamHealth: true,
       allowOfficialClientMimic: true,
     } as AccountTokenOutputDto;
@@ -109,7 +109,7 @@ describe('Account editor without preview providers', () => {
       await ready();
       start.click();
       await fixture.whenStable();
-      expect(authorize).toHaveBeenCalledWith('Claude', 'one');
+      expect(authorize).toHaveBeenCalledWith('claude', 'one');
       expect(document.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.href).toBe(authUrl);
       expect(document.querySelector('[data-testid="demo-authorized"]')).toBeNull();
       await publish(

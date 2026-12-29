@@ -6,8 +6,8 @@
   "name": "Subscription",
   "provider": "Provider",
   "status": "Status",
-  "Success": "Succeeded",
-  "Failed": "Failed",
+  "success": "Succeeded",
+  "failed": "Failed",
   "cancelled": "Cancelled",
   "tokens": "Total tokens",
   "input": "Input tokens",
@@ -39,5 +39,5 @@
   "empty": "No matches",
   "range": "Date range",
   "sourceModel": "Requested model",
-  "InProgress": "In progress"
+  "inProgress": "In progress"
 }

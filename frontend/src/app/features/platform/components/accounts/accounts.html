@@ -48,7 +48,10 @@
         <app-stat-panel [panelTitle]="t('accounts.success')"
           ><div class="flex flex-col gap-1 p-4">
             <span class="text-2xl font-semibold tabular-nums">{{
-              stats.averageSuccessRate / 100 | appNumber: 'percent' : preferences.displayLocale()
+              stats.totalRequests24h
+                ? (stats.successfulRequests24h / stats.totalRequests24h
+                  | appNumber: 'percent' : preferences.displayLocale())
+                : '-'
             }}</span><span class="text-muted-foreground text-xs"
               >{{ t('accounts.failed') }} ·
               {{
@@ -176,9 +179,9 @@
               [tone]="
                 !row.isActive
                   ? 'muted'
-                  : row.status === 'Error'
+                  : row.status === 'error'
                     ? 'destructive'
-                    : row.status === 'Normal'
+                    : row.status === 'normal'
                       ? 'neutral'
                       : 'warning'
               "
@@ -284,7 +287,7 @@
                       {{ row.isActive ? t('accounts.disable') : t('accounts.enable') }}
                     </button>
                   }
-                  @if (canUpdate() && row.status !== 'Normal') {
+                  @if (canUpdate() && row.status !== 'normal') {
                     <button hlmDropdownMenuItem (click)="command(row, 'reset')">
                       {{ t('accounts.reset') }}
                     </button>

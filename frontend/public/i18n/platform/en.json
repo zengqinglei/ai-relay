@@ -90,7 +90,7 @@
     "active": "Active subscriptions",
     "activeInfo": "Currently active API keys",
     "expires": "Expiring within 7 days",
-    "health": "Account success rate",
+    "health": "24h success rate",
     "healthInfo": "Successful request share over the past 24 hours",
     "failed": "Failed requests",
     "models": "Model distribution",

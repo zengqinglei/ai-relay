@@ -148,3 +148,43 @@ jobs:
             frontend/playwright-report/
             frontend/test-results/
           if-no-files-found: ignore
+
+  browser:
+    name: Production browser integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: docker/setup-buildx-action@v4
+      - name: Build production image locally
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: relay-smoke:local
+          cache-from: |
+            type=gha,scope=relay-browser
+            type=gha,scope=relay-smoke
+          cache-to: type=gha,mode=max,scope=relay-browser
+      - name: Prepare Chromium and loopback TLS
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build -- --configuration=production --source-map
+          node scripts/check-production.mjs
+          npx playwright install --with-deps chromium
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=DNS:localhost' -keyout "$RUNNER_TEMP/test.key" -out "$RUNNER_TEMP/test.crt" 2>/dev/null
+      - name: Exercise production API and browser
+        run: python3 scripts/production-browser.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: production-browser
+          path: test-reports/browser
+          if-no-files-found: error

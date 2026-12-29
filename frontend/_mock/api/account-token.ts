@@ -14,33 +14,33 @@ export const accounts: AccountTokenOutputDto[] = Array.from({ length: 24 }, (_, 
   const provider = providers[i % providers.length]!;
   const status =
     i % 11 === 1
-      ? 'RateLimited'
+      ? 'rateLimited'
       : i % 13 === 2
-        ? 'Error'
+        ? 'error'
         : i % 11 === 4
-          ? 'PartiallyRateLimited'
-          : 'Normal';
+          ? 'partiallyRateLimited'
+          : 'normal';
   const lockedUntil = new Date(Date.now() + 1800000).toISOString();
   const usageToday = i % 6 === 5 ? 0 : 1354 - i * 47;
   return {
     id: `account-${i + 1}`,
-    name: `${projects[i % projects.length]} · ${provider} ${i + 1}`,
+    name: `${projects[i % projects.length]} · ${provider.charAt(0).toUpperCase() + provider.slice(1)} ${i + 1}`,
     provider,
     authMethod:
-      provider === 'Antigravity' || (i % 3 === 1 && provider !== 'OpenAICompatible')
-        ? 'OAuth'
-        : 'ApiKey',
+      provider === 'antigravity' || (i % 3 === 1 && provider !== 'openAICompatible')
+        ? 'oAuth'
+        : 'apiKey',
     status,
     isActive: i % 6 !== 5,
-    rateLimitScope: status === 'PartiallyRateLimited' ? 'Model' : 'Account',
-    limitedModels: status === 'PartiallyRateLimited' ? [{ modelKey: 'light', lockedUntil }] : [],
-    lockedUntil: status === 'RateLimited' ? lockedUntil : undefined,
+    rateLimitScope: status === 'partiallyRateLimited' ? 'model' : 'account',
+    limitedModels: status === 'partiallyRateLimited' ? [{ modelKey: 'light', lockedUntil }] : [],
+    lockedUntil: status === 'rateLimited' ? lockedUntil : undefined,
     statusDescription:
-      status === 'Error' ? 'HTTP 503' : status !== 'Normal' ? 'HTTP 429' : undefined,
+      status === 'error' ? 'HTTP 503' : status !== 'normal' ? 'HTTP 429' : undefined,
     priority: (i % 3) + 1,
     weight: 10,
     maxConcurrency: 8,
-    currentConcurrency: status === 'Normal' && usageToday ? i % 5 : 0,
+    currentConcurrency: status === 'normal' && usageToday ? i % 5 : 0,
     providerGroupIds: [`group-${(i % 4) + 1}`],
     supportedRouteProfiles: [],
     creationTime: new Date(Date.now() - (i + 2) * 86400000).toISOString(),
@@ -50,7 +50,7 @@ export const accounts: AccountTokenOutputDto[] = Array.from({ length: 24 }, (_, 
     costTotal: 267 + i * 19,
     tokensToday: usageToday * 634,
     tokensTotal: 12547297 + i * 54314,
-    successRateToday: status === 'Normal' ? 99.8 : 86.4,
+    successRateToday: status === 'normal' ? 99.8 : 86.4,
     successRateTotal: 99.1,
     allowOfficialClientMimic: false,
     isCheckStreamHealth: true,
@@ -96,7 +96,7 @@ function fields(body: CreateAccountTokenInputDto) {
     providerGroupIds,
     modelWhites,
     modelMapping,
-    rateLimitScope: rateLimitScope ?? 'Account',
+    rateLimitScope: rateLimitScope ?? 'account',
     allowOfficialClientMimic: allowOfficialClientMimic ?? false,
     isCheckStreamHealth: isCheckStreamHealth ?? true,
   };
@@ -111,7 +111,7 @@ function invalidSession(): never {
 }
 function redeem(body: CreateAccountTokenInputDto, account?: AccountTokenOutputDto) {
   if (!body.sessionId) {
-    if (body.authCode || (!account && body.authMethod === 'OAuth')) invalidSession();
+    if (body.authCode || (!account && body.authMethod === 'oAuth')) invalidSession();
     return;
   }
   const entry = authorizations.get(body.sessionId);
@@ -133,7 +133,11 @@ export const ACCOUNT_API = {
     const userId = getCurrentUser()?.id;
     if (
       !userId ||
-      (accountId && !accounts.some((item) => item.id === accountId && item.provider === provider))
+      (accountId &&
+        !accounts.some(
+          (item) =>
+            item.id === accountId && item.provider === provider && item.authMethod === 'oAuth',
+        ))
     )
       invalidSession();
     const sessionId = crypto.randomUUID();
@@ -147,11 +151,11 @@ export const ACCOUNT_API = {
   },
   'GET /api/v1/account-tokens/provider/:provider/models': ({ params }: MockRequest) => {
     const models: Record<string, string[]> = {
-      OpenAI: ['gpt-4.1', 'gpt-4.1-mini'],
-      Claude: ['claude-sonnet-4', 'claude-opus-4'],
-      Gemini: ['gemini-2.5-pro', 'gemini-2.5-flash'],
-      Antigravity: ['gemini-2.5-flash', 'claude-sonnet-4'],
-      OpenAICompatible: ['deepseek-chat', 'deepseek-reasoner'],
+      openAI: ['gpt-4.1', 'gpt-4.1-mini'],
+      claude: ['claude-sonnet-4', 'claude-opus-4'],
+      gemini: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+      antigravity: ['gemini-2.5-flash', 'claude-sonnet-4'],
+      openAICompatible: ['deepseek-chat', 'deepseek-reasoner'],
     };
     return (models[params.provider] ?? []).map((value) => ({
       label: value,
@@ -190,7 +194,7 @@ export const ACCOUNT_API = {
   },
   'POST /api/v1/account-tokens/:id/reset-status': (req: MockRequest) => {
     Object.assign(find(req, true), {
-      status: 'Normal',
+      status: 'normal',
       lockedUntil: undefined,
       statusDescription: undefined,
       limitedModels: [],
@@ -206,7 +210,7 @@ export const ACCOUNT_API = {
       provider: body.provider,
       authMethod: body.authMethod,
       isActive: true,
-      status: 'Normal',
+      status: 'normal',
       supportedRouteProfiles: [],
       currentConcurrency: 0,
       creationTime: new Date().toISOString(),

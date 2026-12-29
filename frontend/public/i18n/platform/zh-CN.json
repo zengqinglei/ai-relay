@@ -90,7 +90,7 @@
     "active": "活跃订阅",
     "activeInfo": "当前有效的 API Key 数量",
     "expires": "7 天内到期",
-    "health": "账号成功率",
+    "health": "近 24 小时成功率",
     "healthInfo": "过去 24 小时成功请求占比",
     "failed": "异常请求",
     "models": "模型分布",

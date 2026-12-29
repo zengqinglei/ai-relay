@@ -80,10 +80,10 @@ export class AccountEditor implements OnInit {
   protected readonly display = (value: string) => this.enumNames()[value] ?? '';
   protected readonly providers = providers;
   protected readonly methods = computed(() =>
-    this.draft().provider === 'Antigravity'
-      ? ['OAuth']
-      : this.draft().provider === 'OpenAICompatible'
-        ? ['ApiKey']
+    this.draft().provider === 'antigravity'
+      ? ['oAuth']
+      : this.draft().provider === 'openAICompatible'
+        ? ['apiKey']
         : authMethods,
   );
   protected readonly draft = signal({
@@ -93,8 +93,8 @@ export class AccountEditor implements OnInit {
     project: '',
     credential: '',
     code: '',
-    provider: 'OpenAI' as Provider,
-    authMethod: 'ApiKey' as AuthMethod,
+    provider: 'openAI' as Provider,
+    authMethod: 'apiKey' as AuthMethod,
     priority: 1,
     weight: 10,
     maxConcurrency: 8,
@@ -102,7 +102,7 @@ export class AccountEditor implements OnInit {
     models: [] as string[],
     custom: '',
     mapping: [] as { from: string; to: string }[],
-    rateLimitScope: 'Account' as RateLimitScope,
+    rateLimitScope: 'account' as RateLimitScope,
     isCheckStreamHealth: true,
     allowOfficialClientMimic: false,
   });
@@ -180,17 +180,17 @@ export class AccountEditor implements OnInit {
       this.authError.set(false);
       if (this.account()) return;
       const allowed =
-        provider === 'Antigravity'
-          ? 'OAuth'
-          : provider === 'OpenAICompatible'
-            ? 'ApiKey'
+        provider === 'antigravity'
+          ? 'oAuth'
+          : provider === 'openAICompatible'
+            ? 'apiKey'
             : authMethod;
       this.draft.update((d) => ({
         ...d,
         authMethod: allowed,
         credential: '',
         code: '',
-        allowOfficialClientMimic: allowed === 'OAuth',
+        allowOfficialClientMimic: allowed === 'oAuth',
       }));
     });
   }
@@ -201,16 +201,16 @@ export class AccountEditor implements OnInit {
     min(p.weight, 1);
     min(p.maxConcurrency, 0);
     validate(p.baseUrl, ({ value }) =>
-      this.provider() === 'OpenAICompatible' && !value().trim() ? { kind: 'required' } : null,
+      this.provider() === 'openAICompatible' && !value().trim() ? { kind: 'required' } : null,
     );
     validate(p.groupIds, ({ value }) => (!value().length ? { kind: 'required' } : null));
     validate(p.credential, ({ value }) =>
-      !this.demo && !this.account() && this.method() === 'ApiKey' && !value()
+      !this.demo && !this.account() && this.method() === 'apiKey' && !value()
         ? { kind: 'required' }
         : null,
     );
     validate(p.code, ({ value }) =>
-      this.method() === 'OAuth' &&
+      this.method() === 'oAuth' &&
       (!this.account() || value().trim()) &&
       (!this.authorization() || (!this.demo && !extractCode(value())))
         ? { kind: 'required' }
@@ -280,7 +280,7 @@ export class AccountEditor implements OnInit {
     try {
       const data = await firstValueFrom(this.service.authorize(provider, this.account()?.id));
       if (this.owner.destroyed || revision !== this.authorizationRevision) return;
-      if (provider !== this.provider() || this.method() !== 'OAuth') return;
+      if (provider !== this.provider() || this.method() !== 'oAuth') return;
       if (!this.demo && (!data.sessionId || new URL(data.authUrl).protocol !== 'https:'))
         throw new Error();
       this.expiry = timer(30 * 60 * 1000)
@@ -331,8 +331,8 @@ export class AccountEditor implements OnInit {
         providerGroupIds: groupIds,
         modelWhites: Array.from(new Set([...models, ...(custom.trim() ? [custom.trim()] : [])])),
         modelMapping: Object.fromEntries(mapping.map((m) => [m.from.trim(), m.to.trim()])),
-        ...(!this.demo && authMethod === 'ApiKey' && credential ? { credential } : {}),
-        ...(authMethod === 'OAuth' && session?.provider === provider && (this.demo || authCode)
+        ...(!this.demo && authMethod === 'apiKey' && credential ? { credential } : {}),
+        ...(authMethod === 'oAuth' && session?.provider === provider && (this.demo || authCode)
           ? { ...(this.demo ? {} : { authCode }), sessionId: session.sessionId }
           : {}),
       };
@@ -343,7 +343,7 @@ export class AccountEditor implements OnInit {
             : this.service.create({ ...input, provider, authMethod }),
         );
       } catch (error) {
-        if (session && authMethod === 'OAuth' && (this.demo || authCode)) {
+        if (session && authMethod === 'oAuth' && (this.demo || authCode)) {
           this.clearAuthorization();
           this.exchangeError.set(true);
           return;

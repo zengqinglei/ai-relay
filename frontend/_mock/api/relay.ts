@@ -51,7 +51,7 @@ const groupData: ProviderGroupOutputDto[] = ['Production', 'Research', 'Sandbox'
     stickySessionExpirationHours: 12,
     rateMultiplier: [1, 0.8, 0.5, 1.2][i]!,
     creationTime: iso(-86400000 * (59 - i)),
-    supportedRouteProfiles: ['ChatCompletions', 'OpenAiResponses', 'ClaudeMessages', 'GeminiBeta'],
+    supportedRouteProfiles: ['chatCompletions', 'openAiResponses', 'claudeMessages', 'geminiBeta'],
     accountCount: 6,
   }),
 );
@@ -76,7 +76,7 @@ function saveGroup(input: CreateProviderGroupInputDto, current?: ProviderGroupOu
     isPublic,
     scopeType: isPublic ? 'Public' : 'Private',
   };
-  if (current) Object.assign(current, group);
+  if (current) Object.assign(current, group, { lastModificationTime: new Date().toISOString() });
   else groupData.unshift(group);
   return groupView(group);
 }
@@ -115,6 +115,7 @@ function keyView(item: ApiKeyOutputDto) {
     username: USERS.find((u) => u.id === item.userId)?.username,
     bindings: item.bindings.map((b) => ({
       ...b,
+      apiKeyId: item.id,
       providerGroupName: groupData.find((g) => g.id === b.providerGroupId)?.name ?? '-',
     })),
   };
@@ -172,7 +173,7 @@ const history: UsageRecordOutputDto[] = Array.from({ length: 76 }, (_, i) => {
     accountTokenName: a.name,
     downModelId: model,
     upModelId: model,
-    downRequestUrl: a.provider === 'Claude' ? '/v1/messages' : '/v1/chat/completions',
+    downRequestUrl: a.provider === 'claude' ? '/v1/messages' : '/v1/chat/completions',
     downRequestMethod: 'POST',
     isStreaming: i % 3 !== 0,
     downUserAgent: 'Demo client',
@@ -180,10 +181,10 @@ const history: UsageRecordOutputDto[] = Array.from({ length: 76 }, (_, i) => {
     inputTokens,
     outputTokens,
     cacheReadTokens,
-    totalTokens: inputTokens + outputTokens + (a.provider === 'Claude' ? cacheReadTokens : 0),
-    source: 'ApiProxy',
+    totalTokens: inputTokens + outputTokens + (a.provider === 'claude' ? cacheReadTokens : 0),
+    source: 'apiProxy',
     finalCost: error ? 0 : (inputTokens + outputTokens) * 0.000012,
-    status: error ? 'Failed' : 'Success',
+    status: error ? 'failed' : 'success',
     upStatusCode: error ? 429 : 200,
     downStatusCode: error ? 429 : 200,
     durationMs: 465 + 29 * i,
@@ -197,6 +198,9 @@ function detail(req: MockRequest) {
   const request = JSON.stringify({ model: row.downModelId, stream: row.isStreaming });
   return {
     usageRecordId: row.id,
+    apiKeyName: row.apiKeyName,
+    source: row.source,
+    totalTokens: row.totalTokens,
     downRequestUrl: row.downRequestUrl,
     downRequestHeaders: 'Content-Type: application/json',
     downRequestBody: request,
@@ -214,7 +218,7 @@ function detail(req: MockRequest) {
         upRequestUrl: row.downRequestUrl,
         upStatusCode: retry ? 503 : row.upStatusCode,
         durationMs: row.durationMs,
-        status: retry ? 'Failed' : row.status,
+        status: retry ? 'failed' : row.status,
         upRequestBody: request,
         upResponseBody: retry ? 'HTTP 503' : response,
       };
@@ -255,7 +259,8 @@ const routes = {
           (k) =>
             keyword(req, k.name, k.description) &&
             matches(req, 'isActive', k.isActive) &&
-            (!req.url.includes('/workspace/') || k.userId === getCurrentUser()?.id),
+            ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') ||
+              k.userId === getCurrentUser()?.id),
         )
         .map(keyView),
       req,
@@ -280,6 +285,7 @@ const routes = {
         (r) =>
           keyword(req, r.downModelId, r.apiKeyName, r.accountTokenName) &&
           matches(req, 'sessionId', r.sessionId) &&
+          matches(req, 'source', r.source) &&
           matches(req, 'provider', r.provider) &&
           matches(req, 'status', r.status) &&
           matches(req, 'authMethod', r.authMethod) &&
@@ -288,7 +294,8 @@ const routes = {
               r.providerGroupName) &&
           (!query(req, 'startTime') || r.creationTime >= query(req, 'startTime')) &&
           (!query(req, 'endTime') || r.creationTime < query(req, 'endTime')) &&
-          (!req.url.includes('/workspace/') || r.userId === getCurrentUser()?.id),
+          ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') ||
+            r.userId === getCurrentUser()?.id),
       ),
       req,
     ),

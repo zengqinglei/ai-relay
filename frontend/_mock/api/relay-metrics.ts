@@ -20,12 +20,10 @@ function report({ queryParams, url }: MockRequest) {
           ((560 + 187 * Math.sin(i * 0.73) + 83 * Math.sin(i * 2.1) + 9 * i) * step) /
             (mine ? 14400000 : 3600000),
         );
-    return {
-      time,
-      requests,
-      inputTokens: requests * (390 + ((i * 87) % 240)),
-      outputTokens: requests * (117 + ((i * 23) % 88)),
-    };
+    const inputTokens = requests * (390 + ((i * 87) % 240));
+    const outputTokens = requests * (117 + ((i * 23) % 88));
+    const totalTokens = inputTokens + outputTokens + Math.round(inputTokens * 0.02);
+    return { time, requests, inputTokens, outputTokens, totalTokens };
   });
   const totalRequests = trend.reduce((n, row) => n + row.requests, 0);
   const totalInputTokens = trend.reduce((n, row) => n + row.inputTokens, 0);
@@ -34,10 +32,11 @@ function report({ queryParams, url }: MockRequest) {
   const failedRequests = Math.floor(totalRequests * 0.006);
   const usage = {
     totalRequests,
-    totalTokens: totalInputTokens + totalOutputTokens + Math.round(totalInputTokens * 0.02),
+    totalTokens: trend.reduce((n, row) => n + row.totalTokens, 0),
     totalInputTokens,
     totalOutputTokens,
     totalCost,
+    previousRequests: empty ? 0 : Math.round(totalRequests / 1.143),
     requestsTrend: empty ? 0 : 14.3,
     currentRps: empty ? 0 : 2.74,
     successRequests: totalRequests - failedRequests,
@@ -64,6 +63,7 @@ function report({ queryParams, url }: MockRequest) {
       const weight = [0.33, 0.26, 0.16, 0.09][k]! + Math.sin(i * 1.31 + k * 1.7) * 0.05;
       return {
         time: row.time,
+        totalTokens: Math.round(row.totalTokens * weight),
         requests: Math.round(row.requests * weight),
         inputTokens: Math.round(row.inputTokens * weight),
         outputTokens: Math.round(row.outputTokens * weight),

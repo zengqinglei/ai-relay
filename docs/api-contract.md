@@ -1,6 +1,6 @@
 # AI Relay 接口对照
 
-基线为 `767e5fe`。接口同源，时间用 UTC ISO 8601，查询时间为左闭右开。列表分页用 `offset`、`limit` 和 `{ totalCount, items }`，枚举传字符串。页面和 Mock 不作为服务端授权依据。
+基线为 `767e5fe`。接口同源，时间用 UTC ISO 8601，查询时间为左闭右开。列表分页用 `offset`、`limit` 和 `{ totalCount, items }`，普通 JSON 枚举按 WebApiJson 使用小驼峰字符串，如 openAI、openAICompatible、oAuth、apiKey、normal、rateLimited、success 和 workspaceChat。聊天和模型测试的 SSE 使用独立的 JsonOptions.WebApi，保留 Content、System 和 Error。页面和 Mock 不作为服务端授权依据。
 
 ## F1 平台仪表盘
 
@@ -15,7 +15,7 @@
 | /api/v1/account-tokens/metrics | 无 | AccountTokenMetricsOutputDto |
 | /api/v1/api-keys/metrics | 无 | SubscriptionMetricsOutputDto |
 
-趋势 `time` 为桶开始时刻。金额单位沿用 1.x 人民币，`percentage`、`averageSuccessRate` 和 `requestsTrend` 按百分数传输。用量明细及聚合的 `totalTokens` 由后端按厂商统一计算。OpenAI 与 Google 原始输入已含缓存读取，Claude 原始输入不含，前端不将缓存与输入重复相加。
+两种范围的指标均返回上期请求总数 previousRequests。上期为零时较上期显示短横线，缺失字段时沿用 requestsTrend。没有请求时成功率显示短横线。账号健康度按 successfulRequests24h 和 totalRequests24h 计算，避免将全时段平均值误标为最近一天。趋势 `time` 为桶开始时刻。金额单位沿用 1.x 人民币，`percentage`、`averageSuccessRate` 和 `requestsTrend` 按百分数传输。用量明细及聚合的 `totalTokens` 由后端按厂商统一计算。OpenAI 与 Google 原始输入已含缓存读取，Claude 原始输入不含，前端不将缓存与输入重复相加。
 
 ## F1 上游账号
 
@@ -94,3 +94,16 @@
 - 匿名入口从 GET /api/v1/auth/security-config 读取注册与找回策略。登录后的语言、主题等偏好由 PATCH /api/v1/auth/me/preferences 保存，字段见 [个人偏好 DTO](../frontend/src/app/shared/dtos/account-preferences.dto.ts)。个人安全设置通过 [账号服务](../frontend/src/app/features/account/services/account-service.ts) 调用 /api/v1/auth/me/two-factor 及其子路径。
 - 登录统计使用 GET /api/v1/platform/statistics，见 [平台统计 DTO](../frontend/src/app/features/platform/dtos/platform-statistics.dto.ts)。当前主体授权由 GET /api/v1/permissions/current 提供。无管理权限时界面隐藏操作，深链显示无权限页，接口仍须在服务端鉴权。
 - 列表成功但无数据时返回 items 为空数组、totalCount 为 0。失败保持 HTTP 错误状态，列表可单独重试。预览仅在模拟服务里构造失败，不增加业务参数。
+
+## F7 正式构建联调
+
+| 对照范围 | 实际请求和响应 |
+| --- | --- |
+| 枚举 | 修正 Mock 中的厂商、授权方式、限流范围、账号状态、路由协议、用量状态和来源，同时调整页面筛选、编辑及词条。 |
+| 账号、分组 | GET /api/v1/provider-groups 的 provider 只匹配至少有一个该厂商账号的分组，可选 lastModificationTime 表示最后修改时间。OAuth 重新授权携带 accountId，列表和编辑不依赖 fullToken。 |
+| 订阅 | bindings 项包含 apiKeyId 与 providerGroupId。创建结果可带 secret，模拟环境不签发或保存真实凭据。工作区通过独立路径隔离数据，平台可指定 onlyCurrentUser。 |
+| 用量 | 两个范围的 usage-records 支持 source 和 sessionId 精确筛选。工作区只查当前用户，即使会话标识相同也不能跨用户。详情包含 totalTokens、source 和可空的 apiKeyName。趋势及订阅趋势的每个桶使用服务端 totalTokens。 |
+| 聊天 | GET 消息的 limit 从分页基类继承。流式请求保留原始会话 ID 和图片附件，停止时取消连接。 |
+| 会话、用户、开放应用 | 同源登录、用户与角色、授权码及个人资料沿用 F5 和 F6 的模板契约。浏览器检查使用临时数据库和测试专用的本地上游。 |
+
+[浏览器联调脚本](../scripts/production-browser.mjs) 通过正式环境 URL 验证中英文与桌面、手机宽度。计费基线取自 [四种协议的请求与返回](../contracts/proxy/Cases/billing.json) 及 [独立测试价目](../contracts/proxy/prices.json)，不依赖外部模型或实时价格。

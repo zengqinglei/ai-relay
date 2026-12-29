@@ -33,8 +33,9 @@ jobs:
           npm run format:fix
           # Angular templates can wrap adjacent tags again after the first pass.
           npm run format:fix
-          git diff --binary -- . > "$RUNNER_TEMP/format.patch"
-          git diff --exit-code --stat -- .
+          npx --no-install prettier --write --config .prettierrc.js ../scripts/production-browser.mjs
+          git diff --binary -- . ../scripts/production-browser.mjs > "$RUNNER_TEMP/format.patch"
+          git diff --exit-code --stat -- . ../scripts/production-browser.mjs
           exit "$result"
       - uses: actions/upload-artifact@v7
         if: failure()

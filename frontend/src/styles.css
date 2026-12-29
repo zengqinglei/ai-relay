@@ -509,13 +509,29 @@ th[data-column-type] {
   width: var(--column-flex-width, var(--column-size, auto));
 }
 
+/* 英文数字列标题与含秒、时制标识的日期需要额外宽度，由 TableFit 读取实际下限决定折叠。 */
+:is(app-relay-table, app-role-table):lang(en) th[data-column-type='count'] {
+  width: max(8.25rem, var(--column-size));
+}
+
+:is(app-usage, app-subscriptions):lang(en) th[data-column-type='datetime'] {
+  width: max(14rem, var(--column-size));
+}
+
+:is(app-relay-table, app-open-application-table):lang(en) {
+  --action-heading: 5rem;
+}
+
 /* 操作列：内边距 + 左分隔线 + 每槽一个 icon-sm 按钮（粗指针 44px），按钮间距 2px；<sm 全部收进菜单，只剩一槽。 */
 th[data-column-type='actions'] {
   --action-slot: calc(var(--spacing) * 8);
 
-  width: calc(
-    var(--spacing) * 4 + 1px + var(--action-slots, var(--column-slots, 1)) *
-      (var(--action-slot) + 2px) - 2px
+  width: max(
+    var(--action-heading, 0px),
+    calc(
+      var(--spacing) * 4 + 1px + var(--action-slots, var(--column-slots, 1)) *
+        (var(--action-slot) + 2px) - 2px
+    )
   );
 }
 
@@ -573,6 +589,12 @@ th[data-align='end'] > button {
 
 th[data-align='center'] > button {
   margin-inline: 0;
+}
+
+/* 右对齐的英文排序按钮在列内对齐，避免负边距让按钮伸出数值列。 */
+app-role-table:lang(en) th[data-column-type='count'] > button {
+  margin-inline-end: 0;
+  padding-inline-end: 0;
 }
 
 /* 右对齐列后紧接左对齐列：两边内容各贴一侧，只隔单元格内边距，后一列左侧多留一段 */

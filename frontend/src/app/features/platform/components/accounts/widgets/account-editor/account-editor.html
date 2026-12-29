@@ -82,13 +82,13 @@
               }}</hlm-field-error>
             }
           </hlm-field>
-          @if (draft().provider === 'Gemini' || draft().provider === 'Antigravity') {
+          @if (draft().provider === 'gemini' || draft().provider === 'antigravity') {
             <hlm-field
               ><label hlmFieldLabel for="editor-project">{{ t('accounts.project') }}</label
               ><input hlmInput autocomplete="off" id="editor-project" [formField]="fields.project"
             /></hlm-field>
           }
-          @if (draft().authMethod === 'OAuth') {
+          @if (draft().authMethod === 'oAuth') {
             <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -389,8 +389,8 @@
             <hlm-select [itemToString]="display" [formField]="fields.rateLimitScope"
               ><hlm-select-trigger buttonId="editor-rate"><hlm-select-value /></hlm-select-trigger>
               <hlm-select-content *hlmSelectPortal
-                ><hlm-select-item value="Account">{{ t('accounts.account') }}</hlm-select-item
-                ><hlm-select-item value="Model">{{
+                ><hlm-select-item value="account">{{ t('accounts.account') }}</hlm-select-item
+                ><hlm-select-item value="model">{{
                   t('accounts.model')
                 }}</hlm-select-item></hlm-select-content
               ></hlm-select
