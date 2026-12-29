@@ -15,7 +15,6 @@ using Leistd.Authorization.Constants;
 using Leistd.ExceptionHandling;
 using Leistd.Timing;
 using Leistd.UnitOfWork.EntityFrameworkCore.Database;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
