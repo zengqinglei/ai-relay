@@ -10,7 +10,8 @@ public class EncryptionOptionsTests
     {
         var bytes = RandomNumberGenerator.GetBytes(32);
         var settings = new EncryptionOptions();
-        Assert.True(settings.IsKeyFormatValid());
+        Assert.False(settings.IsKeyFormatValid());
+        Assert.Throws<InvalidOperationException>(() => settings.GetKeyBytes());
         settings.Key = Convert.ToBase64String(bytes);
         Assert.True(settings.IsKeyFormatValid());
         settings.Key = Convert.ToHexString(bytes);

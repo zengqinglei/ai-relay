@@ -77,6 +77,7 @@ public sealed class ProjectWebApplicationFactory : WebApplicationFactory<Program
         // 只在 Provider 构建前读取，所以也经 UseSetting；遥测自己的用例在派生宿主上设回 false
         builder.UseSetting(TelemetryExportOptions.SdkDisabledKey, "true");
         builder.UseSetting("OAuth:UseDevelopmentCertificates", "true");
+        builder.UseSetting("Encryption:Key", Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
 
         builder.ConfigureAppConfiguration((_, configuration) =>
         {

@@ -194,6 +194,10 @@ try {
         $elapsed = [Diagnostics.Stopwatch]::StartNew()
         Push-Location -LiteralPath (Join-Path $root $step.Directory)
         try {
+            # E2E 在独立数据库中部署新宿主，密钥只供这次进程树使用。
+            if ($step.Name -eq 'frontend-e2e') {
+                $env:Encryption__Key = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+            }
             & $step.Command @($step.Arguments)
             $exitCode = $LASTEXITCODE
         }

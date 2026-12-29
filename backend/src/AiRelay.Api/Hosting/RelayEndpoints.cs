@@ -1,4 +1,5 @@
 using AiRelay.Api.Auth.Proxy;
+using AiRelay.Domain.Shared.Security.Aes.Options;
 using AiRelay.Api.Auth.Authorization;
 using AiRelay.Application.Shared;
 using Leistd.Security.Users;
@@ -16,6 +17,10 @@ internal static class RelayEndpoints
     public static void AddRelayEndpoints(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
+        services.AddOptions<EncryptionOptions>()
+            .Validate(settings => settings.IsKeyFormatValid() && !settings.UsesDefaultKey(null),
+                "Provide a unique 32-byte Encryption:Key or ENCRYPTION_KEY.")
+            .ValidateOnStart();
         services.AddOptions<DefaultProviderModelsOptions>().BindConfiguration(DefaultProviderModelsOptions.SectionName);
         services.PostConfigure<ModelPricingOptions>(options =>
         {

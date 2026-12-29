@@ -26,10 +26,47 @@ public sealed record EncryptionCheckResult(
 
 public sealed class ApiKeyEncryptionCheck(IDbContextProvider<AiRelayDbContext> contexts, IOptions<EncryptionOptions> options)
 {
+    public static async Task<EncryptionCheckResult> CheckLegacyAsync(Npgsql.NpgsqlConnection db,
+        IOptions<EncryptionOptions> settings, CancellationToken ct)
+    {
+        var (current, previous) = ApiKeyRotationService.CreateProviders(settings);
+        var fallback = new AesEncryptionProvider(Options.Create(EncryptionOptions.LegacyFallback()));
+        var unavailable = new List<Guid>();
+        var result = new EncryptionCheckResult(new(), new(), unavailable, settings.Value.IncludeFallbackKey);
+        await using var command = new Npgsql.NpgsqlCommand("""
+            SELECT "Id", "IsDeleted", "EncryptedSecret", "SecretHash" FROM public."ApiKeys" ORDER BY "Id"
+            """, db);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            var counts = reader.GetBoolean(1) ? result.Deleted : result.Active;
+            Classify(reader.GetGuid(0), reader.GetString(2), reader.GetString(3),
+                current, previous, fallback, counts, unavailable);
+        }
+        return result;
+    }
+
+    private static void Classify(Guid id, string encrypted, string hash, AesEncryptionProvider current,
+        AesEncryptionProvider? previous, AesEncryptionProvider fallback, EncryptionCounts counts, List<Guid> unavailable, int limit = int.MaxValue)
+    {
+        if (ApiKeyRotationService.TryVerify(current, encrypted, hash, out _))
+            counts.Current++;
+        else if (ApiKeyRotationService.TryVerify(previous, encrypted, hash, out _))
+            counts.Previous++;
+        else if (ApiKeyRotationService.TryVerify(fallback, encrypted, hash, out _))
+            counts.Fallback++;
+        else
+        {
+            counts.Unavailable++;
+            if (unavailable.Count < limit)
+                unavailable.Add(id);
+        }
+    }
+
     public async Task<EncryptionCheckResult> CheckAsync(CancellationToken cancellationToken = default)
     {
         var (current, previous) = ApiKeyRotationService.CreateProviders(options);
-        var fallback = new AesEncryptionProvider(Options.Create(new EncryptionOptions()));
+        var fallback = new AesEncryptionProvider(Options.Create(EncryptionOptions.LegacyFallback()));
         var unavailable = new List<Guid>();
         var result = new EncryptionCheckResult(new(), new(), unavailable, options.Value.IncludeFallbackKey);
 
@@ -41,18 +78,7 @@ public sealed class ApiKeyEncryptionCheck(IDbContextProvider<AiRelayDbContext> c
         await foreach (var row in rows.AsAsyncEnumerable().WithCancellation(cancellationToken))
         {
             var counts = row.IsDeleted ? result.Deleted : result.Active;
-            if (ApiKeyRotationService.TryVerify(current, row.EncryptedSecret, row.SecretHash, out _))
-                counts.Current++;
-            else if (ApiKeyRotationService.TryVerify(previous, row.EncryptedSecret, row.SecretHash, out _))
-                counts.Previous++;
-            else if (ApiKeyRotationService.TryVerify(fallback, row.EncryptedSecret, row.SecretHash, out _))
-                counts.Fallback++;
-            else
-            {
-                counts.Unavailable++;
-                if (unavailable.Count < 20)
-                    unavailable.Add(row.Id);
-            }
+            Classify(row.Id, row.EncryptedSecret, row.SecretHash, current, previous, fallback, counts, unavailable, limit: 20);
         }
         await transaction.CommitAsync(cancellationToken);
         return result;

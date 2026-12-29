@@ -14,7 +14,7 @@ public class EncryptionOptions
 
     /// <summary>
     /// 加密密钥（Base64 或 Hex 格式）
-    /// 如果未配置，将自动生成（仅适用于开发环境）
+    /// 宿主和迁移程序均要求显式配置。
     /// </summary>
     public string? Key { get; set; }
 
@@ -31,7 +31,7 @@ public class EncryptionOptions
     public bool RotationRequested => IncludeFallbackKey || !string.IsNullOrEmpty(PreviousKey);
 
     /// <summary>
-    /// 按实际解析逻辑检查当前配置，包括未配置时的兼容回退。
+    /// 检查当前密钥编码和长度。
     /// </summary>
     public bool IsKeyFormatValid()
     {
@@ -73,11 +73,8 @@ public class EncryptionOptions
     /// </summary>
     public byte[] GetKeyBytes()
     {
-        // 如果未配置密钥，生成一个默认的（仅用于开发环境）
-        if (string.IsNullOrEmpty(Key))
-        {
-            return GenerateDefaultKey();
-        }
+        if (string.IsNullOrWhiteSpace(Key))
+            throw new InvalidOperationException("An explicit Encryption:Key or ENCRYPTION_KEY is required.");
 
         // 尝试 Base64 解码
         try
@@ -111,13 +108,12 @@ public class EncryptionOptions
     }
 
     /// <summary>
-    /// 生成默认密钥（仅用于开发环境）
-    /// ⚠️ 生产环境必须配置 ENCRYPTION_KEY
+    /// 仅供识别历史密钥来源与显式允许的轮换使用。
     /// </summary>
+    public static EncryptionOptions LegacyFallback() => new() { Key = Convert.ToBase64String(GenerateDefaultKey()) };
+
     private static byte[] GenerateDefaultKey()
     {
-        // 使用固定种子生成确定性密钥，以便开发环境重启后仍能解密之前的数据
-        // ⚠️ 这仅用于开发环境，生产环境必须配置真实密钥
         var deterministicKey = new byte[AesConstants.AesKeyLengthBytes];
         var rng = new Random(42); // 固定种子
         rng.NextBytes(deterministicKey);

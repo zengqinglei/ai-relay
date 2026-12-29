@@ -19,3 +19,13 @@
 - 通过模板的密码验证结果触发透明升级。旧格式只有在验证成功后才切换，未登录用户保留原验证值。
 - 使用 OpenIddict 内置服务目录承载 s2s。外部服务令牌 sub 取原客户端标识，服务器验签后用受保护的授权类型声明区分本地机器主体。通过与用户标识相同的客户端标识验证隔离。
 - 对接方继续使用同一公开地址及 issuer。userinfo 的 GET、POST 均覆盖姓名、用户名、邮箱、邮箱验证状态及角色数组。
+
+## 1.x 数据升级决定记录
+
+逐标签核对了 v1.11.0 至 v1.13.2 的 15 个版本。v1.11.0 至 v1.11.2 的终点为 AddOpenIddictOAuthServer，其后各版为 AddUserIsSuperAdmin。DbMigrator 核对完整迁移序列，前者在同一事务补布尔列和 10.0.7 迁移记录。仅在没有有效超级管理员时，按 DefaultAdmin__Username 匹配原用户，匹配不到立即退出。保留旧身份表和成员关系，Admin 角色按宿主权限目录完整授予，其他角色无平台授权。外部提供商名转小写，用户标识与客户端密钥哈希保留。
+
+- 预演 `--upgrade-v1` 在 PostgreSQL 只读事务核对每张表的数量、列类型、冲突行、管理员和 API Key 来源。用临时密钥环检查加密后字段长度，不创建持久密钥。输出只含汇总、分类和冲突行标识。
+- 正式执行 `--upgrade-v1 --apply --backup-confirmed` 前停所有写入并备份。对 14 张业务表、6 张身份与 OpenIddict 表和迁移历史申请 ACCESS EXCLUSIVE NOWAIT，冲突立即退出。锁持有至提交，期间这些表的读写均阻塞。根据 [PostgreSQL ALTER TABLE](https://www.postgresql.org/docs/current/sql-altertable.html) 用 SET SCHEMA 移动表与索引。主事务不扫描用量详情，耗时主要取决于身份、API Key 和账号数量。
+- 指定新的 Encryption__Key。旧密钥可由 Encryption__PreviousKey 或 ENCRYPTION_KEY 传入。只有一个变量时用作目标密钥。仅在已确认存在旧回退密钥数据时显式提供 Encryption__IncludeFallbackKey=true。按原算法解密并校验每条记录及软删除行，轮换只改两列，随后从数据库重新验证。任何一条失败则整体回滚。
+- 上游账号按模板共享 [Data Protection 密钥环](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/implementation/key-management) 和应用名。按 [EF Core 模型缓存说明](https://learn.microsoft.com/en-us/ef/core/modeling/dynamic-model) 将密钥环实例纳入模型缓存键。换密钥时使用 `--rotate-accounts`，确认备份后追加 `--apply --backup-confirmed`。旧密钥必须保留，历史备份和其他受保护数据仍依赖它。
+- 升级提交后运行 `--clean-usage-headers --apply --backup-confirmed`。新写入与接口返回始终过滤敏感头。历史详情按主键每批最多 500 条独立提交，仅更新有变化的字段，允许在线重跑。预演省略两个写入开关，报告待处理数量。扫描时间随非空详情数量增长，写入量随受影响行增长，独立于升级停机时间。

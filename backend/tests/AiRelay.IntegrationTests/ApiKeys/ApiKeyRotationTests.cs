@@ -344,7 +344,7 @@ public class ApiKeyRotationTests : IAsyncLifetime
     private async Task<(Guid Id, string Secret)> InsertAsync(string? key)
     {
         var secret = RandomValue();
-        var encryption = new AesEncryptionProvider(Options.Create(new EncryptionOptions { Key = key }));
+        var encryption = new AesEncryptionProvider(Options.Create(key == null ? EncryptionOptions.LegacyFallback() : new EncryptionOptions { Key = key }));
         var apiKey = new ApiKey(Guid.NewGuid(), "rotation", null, encryption.Encrypt(secret), encryption.ComputeHash(secret));
         Db.ApiKeys.Add(apiKey);
         await Db.SaveChangesAsync();

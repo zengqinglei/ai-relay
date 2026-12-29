@@ -26,6 +26,8 @@ internal static class ApiKeyPostgres
         };
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddSingleton<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(
+            new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider());
         services.AddSingleton<ICurrentUser>(new CurrentUser(new AnonymousPrincipalAccessor(), Options.Create(new ClaimTypeOptions())));
         var configuration = new ConfigurationManager
         {

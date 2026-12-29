@@ -23,7 +23,7 @@ public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> c
 
         var (current, previous) = CreateProviders(options);
         var fallback = options.Value.IncludeFallbackKey
-            ? new AesEncryptionProvider(Options.Create(new EncryptionOptions()))
+            ? new AesEncryptionProvider(Options.Create(EncryptionOptions.LegacyFallback()))
             : null;
 
         var db = await contexts.GetDbContextAsync(cancellationToken);
@@ -49,7 +49,7 @@ public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> c
         {
             var settings = options.Value;
             var target = settings.GetKeyBytes();
-            var fallback = new EncryptionOptions().GetKeyBytes();
+            var fallback = EncryptionOptions.LegacyFallback().GetKeyBytes();
             if (CryptographicOperations.FixedTimeEquals(target, fallback))
                 throw new ApiKeyRotationException("Encryption:Key must differ from the built-in fallback key for rotation.");
 
@@ -79,8 +79,30 @@ public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> c
         CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var count = await RotateRowsAsync(db, current, previous, fallback, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return count;
+    }
+
+    // 升级借用外层 PostgreSQL 事务。表已移动至目标 schema，在这里不能单独提交。
+    public static async Task<int> RotateDuringUpgradeAsync(NpgsqlTransaction transaction,
+        IOptions<EncryptionOptions> options, CancellationToken cancellationToken)
+    {
+        var (current, previous) = CreateProviders(options);
+        var fallback = options.Value.IncludeFallbackKey
+            ? new AesEncryptionProvider(Options.Create(EncryptionOptions.LegacyFallback())) : null;
+        var settings = new DbContextOptionsBuilder<AiRelayDbContext>().UseNpgsql(transaction.Connection!).Options;
+        await using var db = new AiRelayDbContext(settings, serviceProvider: null);
+        await db.Database.UseTransactionAsync(transaction, cancellationToken);
+        return await RotateRowsAsync(db, current, previous, fallback, cancellationToken);
+    }
+
+    private static async Task<int> RotateRowsAsync(
+        AiRelayDbContext db, AesEncryptionProvider current, AesEncryptionProvider? previous,
+        AesEncryptionProvider? fallback, CancellationToken cancellationToken)
+    {
         var connection = (NpgsqlConnection)db.Database.GetDbConnection();
-        var tx = (NpgsqlTransaction)transaction.GetDbTransaction();
+        var tx = (NpgsqlTransaction)db.Database.CurrentTransaction!.GetDbTransaction();
 
         // 同一事务中的表锁排斥其他轮换和并发写入，等待前一个实例提交后再读取。
         await using var tableLock = new NpgsqlCommand(
@@ -128,7 +150,6 @@ public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> c
         if (verified != count)
             throw new ApiKeyRotationException($"Row count changed from {count} to {verified}.");
 
-        await transaction.CommitAsync(cancellationToken);
         return rotated;
     }
 

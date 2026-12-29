@@ -61,7 +61,8 @@ public class RelayFixture : IAsyncLifetime
             Directory.Delete(_keys, recursive: true);
     }
 
-    internal AiRelayDbContext OpenDatabase() => PostgreSqlTestDatabase.CreateBusinessContext(_database);
+    internal AiRelayDbContext OpenDatabase() => new(
+        new DbContextOptionsBuilder<AiRelayDbContext>().UseNpgsql(_database).Options, _factory.Services);
 
     internal async Task WaitForQueueAsync(Guid accountId, Task competingResponse, CancellationToken ct)
     {

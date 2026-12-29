@@ -38,7 +38,6 @@ using AiRelay.Domain.ChatSessions.Entities;
 using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.Security.Aes;
-using AiRelay.Domain.Shared.Security.Aes.Options;
 using AiRelay.Infrastructure.Shared.Security.Aes;
 using AiRelay.Domain.Shared.OAuth.Authorize;
 using AiRelay.Domain.Shared.OAuth.Google;
@@ -121,7 +120,7 @@ public static class DependencyInjection
         services.Configure<ModelPricingOptions>(configuration.GetSection(ModelPricingOptions.SectionName));
         services.Configure<UsageCleanupOptions>(configuration.GetSection(UsageCleanupOptions.SectionName));
         services.Configure<UsageLoggingOptions>(configuration.GetSection(UsageLoggingOptions.SectionName));
-        services.Configure<EncryptionOptions>(configuration.GetSection(EncryptionOptions.SectionName));
+        services.AddRelayEncryption(configuration);
         services.Configure<ProviderOAuthOptions>(configuration.GetSection("ProviderOAuth"));
         services.TryAddScoped<IUsageStatsRepository, UsageStatsRepository>();
         if (string.IsNullOrEmpty(configuration.GetConnectionString("Redis")))

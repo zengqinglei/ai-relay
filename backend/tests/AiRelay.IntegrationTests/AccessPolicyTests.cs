@@ -197,6 +197,10 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
         Assert.NotNull(account.AccessToken);
         Assert.True(CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(account.AccessToken), Encoding.UTF8.GetBytes(credential)));
+        var stored = await db.Database.SqlQuery<string>($"""
+            SELECT "AccessToken" AS "Value" FROM airelay."AccountTokens" WHERE "Id" = {id}
+            """).SingleAsync();
+        Assert.False(stored.Contains(credential, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -11,6 +11,9 @@ using Leistd.OperationRecords.EntityFrameworkCore.Entities;
 using Leistd.Settings.EntityFrameworkCore;
 using Leistd.Ddd.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.DataProtection;
 using AiRelay.Infrastructure.Persistence.EntityConfigurations;
 using Leistd.BackgroundJobs.EntityFrameworkCore;
 using Leistd.BackgroundJobs.EntityFrameworkCore.Entities;
@@ -23,6 +26,14 @@ public class AiRelayDbContext(
     DbContextOptions<AiRelayDbContext> options,
     IServiceProvider? serviceProvider) : BaseDbContext(options, serviceProvider)
 {
+    internal IDataProtectionProvider? KeyRing { get; } = serviceProvider?.GetService<IDataProtectionProvider>();
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+        optionsBuilder.ReplaceService<IModelCacheKeyFactory, AccountModelCacheKeyFactory>();
+    }
+
     public DbSet<AccountToken> AccountTokens => Set<AccountToken>();
     public DbSet<AccountFingerprint> AccountFingerprints => Set<AccountFingerprint>();
     public DbSet<UsageRecord> UsageRecords => Set<UsageRecord>();
@@ -76,6 +87,9 @@ public class AiRelayDbContext(
         modelBuilder.ConfigureBaseEntities();
         modelBuilder.ConfigureApiKeys();
         modelBuilder.ConfigureProviders();
+        var credentials = new AccountTokenProtection(KeyRing).Converter();
+        modelBuilder.Entity<AccountToken>().Property(x => x.AccessToken).HasConversion(credentials);
+        modelBuilder.Entity<AccountToken>().Property(x => x.RefreshToken).HasConversion(credentials);
         modelBuilder.ConfigureUsageRecords();
         modelBuilder.ConfigureChatSessions();
         // 认证相关实体配置

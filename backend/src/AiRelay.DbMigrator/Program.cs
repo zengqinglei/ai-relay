@@ -1,4 +1,10 @@
 using AiRelay.DbMigrator;
+using AiRelay.Domain.Shared.Security.Aes.Options;
+using AiRelay.Infrastructure;
+using AiRelay.Infrastructure.Shared.Security.Aes;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.Extensions.Options;
 using AiRelay.DbMigrator.Runners;
 using Leistd.DependencyInjection.DynamicProxy.Registration;
 using Microsoft.Extensions.Configuration;
@@ -8,6 +14,8 @@ using Microsoft.Extensions.Hosting;
 // 默认只读预演，--apply 才写库。迁移是不可逆的生产数据变更，
 // "跑一下看看"和"改掉生产库"不能是同一个动作。
 var apply = false;
+string? relayCommand = null;
+var backupConfirmed = false;
 Guid? resetTwoFactorUser = null;
 Guid? resetTwoFactorTenant = null;
 string? serviceAccessManifest = null;
@@ -16,6 +24,15 @@ for (var index = 0; index < args.Length; index++)
     var argument = args[index];
     switch (argument)
     {
+        case "--upgrade-v1" or "--rotate-accounts" or "--rotate-api-keys" or "--clean-usage-headers":
+            if (relayCommand != null) { Console.Error.WriteLine("Specify one migration command."); return 2; }
+            relayCommand = argument;
+            break;
+
+        case "--backup-confirmed":
+            backupConfirmed = true;
+            break;
+
         case "--apply":
             apply = true;
             break;
@@ -59,6 +76,18 @@ for (var index = 0; index < args.Length; index++)
     }
 }
 
+if ((relayCommand != null && (serviceAccessManifest != null || resetTwoFactorUser.HasValue)) ||
+    (backupConfirmed && (relayCommand == null || !apply)))
+{
+    Console.Error.WriteLine("Run the upgrade or rotation separately. Use --backup-confirmed only with --apply.");
+    return 2;
+}
+if (relayCommand != null && apply && !backupConfirmed)
+{
+    Console.Error.WriteLine("Back up the database and key ring, then pass --backup-confirmed.");
+    return 2;
+}
+
 if (resetTwoFactorTenant.HasValue && !resetTwoFactorUser.HasValue)
 {
     Console.Error.WriteLine("--tenant requires --reset-two-factor.");
@@ -99,8 +128,69 @@ else
 
 try
 {
+    builder.Services.AddRelayEncryption(builder.Configuration, upgrading: relayCommand == "--upgrade-v1");
+    if (relayCommand != null)
+    {
+        if (relayCommand == "--rotate-api-keys")
+        {
+            builder.Services.AddScoped<ApiKeyEncryptionCheck>();
+            builder.Services.AddScoped<ApiKeyRotationService>();
+        }
+        else if (relayCommand != "--clean-usage-headers")
+        {
+            if (relayCommand == "--upgrade-v1" && !apply)
+                builder.Services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+            else
+            {
+                builder.Services.AddAiRelayDataProtection(builder.Configuration, builder.Environment);
+                if (!apply)
+                    builder.Services.AddDataProtection().DisableAutomaticKeyGeneration();
+            }
+            builder.Services.AddScoped<LegacyUpgradeRunner>();
+        }
+    }
     using var host = builder.Build();
     await using var scope = host.Services.CreateAsyncScope();
+    var encryption = host.Services.GetRequiredService<IOptions<EncryptionOptions>>().Value;
+    if ((apply || relayCommand != null) && (!encryption.IsKeyFormatValid() || encryption.UsesDefaultKey(null)))
+    {
+        Console.Error.WriteLine("Provide a unique 32-byte Encryption:Key or ENCRYPTION_KEY.");
+        return 2;
+    }
+    if (relayCommand != null)
+    {
+        var services = scope.ServiceProvider;
+        var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+        if (relayCommand == "--rotate-api-keys")
+        {
+            var result = await services.GetRequiredService<ApiKeyEncryptionCheck>().CheckAsync(stopping);
+            Console.WriteLine($"Active {result.Active}. Deleted {result.Deleted}.");
+            foreach (var id in result.UnavailableIds)
+                Console.Error.WriteLine($"Cannot verify API key {id}.");
+            if (!result.Ready)
+                return 1;
+            if (apply)
+            {
+                var count = await services.GetRequiredService<ApiKeyRotationService>().RotateAsync(stopping);
+                Console.WriteLine($"Rotated API keys: {count}.");
+            }
+            return 0;
+        }
+        if (relayCommand == "--clean-usage-headers")
+        {
+            await UsageHeaderCleanup.RunAsync(builder.Configuration, apply, stopping);
+            return 0;
+        }
+        if (relayCommand == "--rotate-accounts" && apply)
+        {
+            // 先增加新密钥，保留旧密钥。即使后续事务回滚，原密文仍能读取。
+            var now = DateTimeOffset.UtcNow;
+            var lifetime = services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.NewKeyLifetime;
+            services.GetRequiredService<IKeyManager>().CreateNewKey(now, now.Add(lifetime));
+        }
+        return await services.GetRequiredService<LegacyUpgradeRunner>()
+            .RunAsync(relayCommand == "--upgrade-v1", apply, stopping);
+    }
     if (serviceAccessManifest is { } manifestPath)
     {
         // 预演只读；--apply 先迁移 schema、对齐内置 API，再在一个事务里应用清单
@@ -150,6 +240,14 @@ catch (OperationCanceledException)
     Console.Error.WriteLine("The command was cancelled. Check the current state before running it again.");
     return 1;
 }
+catch (Exception exception) when (relayCommand != null)
+{
+    // 驱动异常的详情可能包含业务字段。只输出类型、错误码和表名。
+    var diagnostic = exception is Npgsql.PostgresException postgres
+        ? $"{postgres.SqlState} {postgres.TableName}" : exception.GetType().Name;
+    Console.Error.WriteLine($"Database command failed ({diagnostic}). Verify database and key ring settings.");
+    return 1;
+}
 catch (Exception exception)
 {
     // 只写类型名不足以定位：迁移失败时运维需要知道是哪个目标、哪一条迁移。
@@ -169,6 +267,11 @@ static void WriteUsage()
     Console.WriteLine();
     Console.WriteLine("  (no argument)  Dry run: report pending migrations and the SQL, change nothing.");
     Console.WriteLine("  --apply        Apply the pending migrations.");
+    Console.WriteLine("  --upgrade-v1   Check a supported 1.x schema and report incompatible rows.");
+    Console.WriteLine("  --clean-usage-headers  Check or clean historical headers in batches after upgrade.");
+    Console.WriteLine("  --rotate-accounts  Check protected accounts and rotate the key ring on apply.");
+    Console.WriteLine("  --rotate-api-keys  Check API key encryption and re-encrypt on apply.");
+    Console.WriteLine("  Upgrades and rotations write only with --apply --backup-confirmed.");
     Console.WriteLine("  --reset-two-factor <user-id>  Preview turning off a user's two-factor authentication");
     Console.WriteLine("                 (secret, recovery codes and sessions) when no one can reset it online; add --apply to persist.");
     Console.WriteLine("  --service-access <file>  Preview registering the service APIs, internal service clients and grants");
