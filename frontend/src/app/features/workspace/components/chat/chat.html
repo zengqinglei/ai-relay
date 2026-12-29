@@ -109,7 +109,8 @@
                   [disabled]="sending() || loading()"
                   [attr.aria-label]="t('chat.rename')"
                   [hlmTooltip]="t('chat.rename')"
-                  data-testid="chat-rename" (click)="editing.set(true)"
+                  data-testid="chat-rename"
+                  (click)="editing.set(true)"
                 >
                   <ng-icon name="lucidePencil" />
                 </button>
@@ -217,9 +218,19 @@
                       }
                     }
                     @if (message.failedRequest; as request) {
-                      <div role="alert" class="text-destructive flex flex-wrap items-center gap-2 text-sm">
+                      <div
+                        role="alert"
+                        class="text-destructive flex flex-wrap items-center gap-2 text-sm"
+                      >
                         {{ t('chat.interrupted') }}
-                        <button hlmBtn variant="outline" size="sm" data-testid="retry-chat" [disabled]="sending() || loading() || uploading()" (click)="send(request)">
+                        <button
+                          hlmBtn
+                          variant="outline"
+                          size="sm"
+                          data-testid="retry-chat"
+                          [disabled]="sending() || loading() || uploading()"
+                          (click)="send(request)"
+                        >
                           {{ t('chat.again') }}
                         </button>
                       </div>

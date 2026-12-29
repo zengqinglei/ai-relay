@@ -126,7 +126,9 @@ export class Subscriptions {
   protected readonly columns: ColumnDef<AppTableFeatures, ApiKeyOutputDto>[] = [
     { id: 'name', ...columnType('title', { priority: 'secondary', detail: true }) },
     { id: 'status', ...columnType('status', { priority: 'primary', detail: true }) },
-    ...(this.mine ? [] : [{ id: 'owner', ...columnType('text', { priority: 'tertiary', detail: true }) }]),
+    ...(this.mine
+      ? []
+      : [{ id: 'owner', ...columnType('text', { priority: 'tertiary', detail: true }) }]),
     { id: 'bindings', ...columnType('text', { priority: 'secondary', detail: true }) },
     { id: 'today', ...columnType('count', { priority: 'secondary', detail: true }) },
     { id: 'cost', ...columnType('amount', { priority: 'tertiary', detail: true }) },

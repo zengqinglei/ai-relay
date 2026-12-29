@@ -103,7 +103,9 @@ export class Chat {
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private pending?: Subscription;
   protected readonly sessions = signal<ChatSessionOutputDto[]>([]);
-  protected readonly messages = signal<(ChatMessageOutputDto & { failedRequest?: SendChatMessageInputDto })[]>([]);
+  protected readonly messages = signal<
+    (ChatMessageOutputDto & { failedRequest?: SendChatMessageInputDto })[]
+  >([]);
   protected readonly remaining = signal(0);
   protected readonly search = signal('');
   protected readonly filter = computed(() =>
@@ -280,7 +282,10 @@ export class Chat {
   protected stop() {
     this.pending?.unsubscribe();
     this.messages.update((rows) =>
-      rows.filter((row) => row.failedRequest || row.content || row.reasoningContent || row.attachments?.length),
+      rows.filter(
+        (row) =>
+          row.failedRequest || row.content || row.reasoningContent || row.attachments?.length,
+      ),
     );
   }
   protected readonly image = inlineImage;
@@ -352,7 +357,9 @@ export class Chat {
     const creationTime = new Date().toISOString();
     const reply = crypto.randomUUID();
     this.messages.update((rows) => [
-      ...rows.map(row=> previous && row.failedRequest === previous ? {...row,failedRequest:undefined}:row),
+      ...rows.map((row) =>
+        previous && row.failedRequest === previous ? { ...row, failedRequest: undefined } : row,
+      ),
       { id: crypto.randomUUID(), content, attachments, sessionId: id, role: 'user', creationTime },
       { id: reply, sessionId: id, content: '', role: 'assistant', creationTime },
     ]);
@@ -390,7 +397,11 @@ export class Chat {
           if (following) this.scroll();
         },
         error: () => {
-          this.messages.update(rows=>rows.map(row=>row.id===reply?{...row,failedRequest:{content,attachments}}:row));
+          this.messages.update((rows) =>
+            rows.map((row) =>
+              row.id === reply ? { ...row, failedRequest: { content, attachments } } : row,
+            ),
+          );
           this.scroll();
         },
       });

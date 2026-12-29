@@ -17,8 +17,12 @@ describe('ChatMarkdown', () => {
   });
 });
 
-describe('ChatPreview',()=>{
-  it('strips list markers, emphasis and link destinations from the session preview',()=>{
-    expect(new ChatPreview().transform('**AI Relay**\n\n- Usage trends\n- [Groups](https://example.invalid/)')).toBe('AI Relay Usage trends Groups');
+describe('ChatPreview', () => {
+  it('strips list markers, emphasis and link destinations from the session preview', () => {
+    expect(
+      new ChatPreview().transform(
+        '**AI Relay**\n\n- Usage trends\n- [Groups](https://example.invalid/)',
+      ),
+    ).toBe('AI Relay Usage trends Groups');
   });
 });

@@ -344,23 +344,26 @@ try {
       }
       await page.goto(base.href + '#/workspace/chat');
       await page.getByTestId('chat-reply').first().waitFor();
-      if(name==='desktop'){
+      if (name === 'desktop') {
         await expect(page.getByTestId('session').first()).toContainText('AI Relay');
         await expect(page.getByTestId('session').first()).not.toContainText('**');
-        const compose=async(target)=>{
-          for(const state of [{isComposing:true,keyCode:13},{isComposing:false,keyCode:229}]){
-            await target.dispatchEvent('keydown',{key:'Enter',bubbles:true,...state});
+        const compose = async (target) => {
+          for (const state of [
+            { isComposing: true, keyCode: 13 },
+            { isComposing: false, keyCode: 229 },
+          ]) {
+            await target.dispatchEvent('keydown', { key: 'Enter', bubbles: true, ...state });
           }
         };
         await page.getByTestId('chat-rename').click();
-        const title=page.getByTestId('chat-title');
+        const title = page.getByTestId('chat-title');
         await title.fill('Review');
         await compose(title);
         await expect(title).toBeVisible();
         await title.press('Enter');
         await expect(title).toHaveCount(0);
         await expect(page.getByTestId('session').first()).toContainText('Review');
-        const input=page.getByTestId('chat-input');
+        const input = page.getByTestId('chat-input');
         await input.fill('Hello');
         await compose(input);
         await expect(input).toHaveValue('Hello');
