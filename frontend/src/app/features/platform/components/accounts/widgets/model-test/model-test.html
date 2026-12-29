@@ -9,18 +9,7 @@
         <div data-dialog-body class="flex flex-col gap-4">
           <hlm-field
             ><label hlmFieldLabel for="test-model">{{ t('accounts.model') }}</label
-            ><input
-              hlmInput
-              autocomplete="off"
-              id="test-model"
-              list="test-options"
-              [formField]="fields.modelId"
-            />
-            <datalist id="test-options">
-              @for (model of options(); track model.value) {
-                <option [value]="model.value">{{ model.label }}</option>
-              }
-            </datalist></hlm-field
+            ><app-model-picker fieldId="test-model" [options]="available()" [formField]="fields.modelId"/></hlm-field
           >
           <hlm-field
             ><label hlmFieldLabel for="test-message">{{ t('accounts.message') }}</label

@@ -1,3 +1,5 @@
+import {computed} from '@angular/core';
+import {ModelPicker} from '../../../../../../shared/components/model-picker/model-picker';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +15,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
-import { HlmInput } from '@spartan-ng/helm/input';
+
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { Subscription, switchMap, finalize, catchError, of } from 'rxjs';
 
@@ -29,7 +31,7 @@ import { AccountTokenService } from '../../../../services/account-token-service'
     HlmButton,
     ...HlmDialogImports,
     ...HlmFieldImports,
-    HlmInput,
+    ModelPicker,
     HlmTextarea,
   ],
   templateUrl: './model-test.html',
@@ -47,6 +49,7 @@ export class ModelTest {
     ),
     { initialValue: [] },
   );
+  protected readonly available=computed(()=>Array.from(new Set(this.options().map(option=>option.value))));
   protected readonly draft = signal({ modelId: '', message: '' });
   protected readonly fields = form(this.draft, (p) => {
     required(p.modelId);

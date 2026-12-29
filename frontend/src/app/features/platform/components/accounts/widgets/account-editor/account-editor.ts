@@ -1,3 +1,10 @@
+import {Subscription,timer,startWith} from 'rxjs';
+import {DestroyRef} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {NgIcon,provideIcons} from '@ng-icons/core';
+import {lucideArrowUp,lucideArrowDown,lucideTrash2} from '@ng-icons/lucide';
+import {HlmSkeleton} from '@spartan-ng/helm/skeleton';
+import {ModelPicker} from '../../../../../../shared/components/model-picker/model-picker';
 import {
   computed,
   effect,
@@ -40,7 +47,8 @@ import { ProviderGroupService } from '../../../../services/relay-service';
 
 @Component({
   selector: 'app-account-editor',
-  imports: [
+  providers:[provideIcons({lucideArrowUp,lucideArrowDown,lucideTrash2})],
+  imports: [NgIcon,ModelPicker,HlmSkeleton,
     DialogClose,
     FormField,
     TranslocoDirective,
@@ -100,12 +108,17 @@ export class AccountEditor implements OnInit {
     {},
     { scope: 'accounts' },
   );
-  protected readonly groups = toSignal(
-    inject(ProviderGroupService)
-      .accountGroups()
-      .pipe(catchError(() => of([]))),
-    { initialValue: [] },
-  );
+  private readonly catalog=inject(ProviderGroupService);
+  protected readonly reload=signal(0);
+  protected readonly groupResult=toSignal(toObservable(this.reload).pipe(
+    switchMap(()=>this.catalog.accountGroups().pipe(catchError(()=>of(null)),startWith(undefined)))
+  ));
+  protected readonly groups=computed(()=>this.groupResult()??[]);
+  protected readonly missing=computed(()=>{
+    const groups=this.groupResult();
+    return !!groups&&!!this.account()?.providerGroupIds.some(id=>!groups.some(g=>g.id===id));
+  });
+  protected readonly canBind=computed(()=>!!this.groupResult()&&!this.missing());
   protected groupName(id: string) {
     return this.groups().find((g) => g.id === id)?.name ?? this.unknownGroup();
   }
@@ -128,6 +141,16 @@ export class AccountEditor implements OnInit {
     sessionId: string;
   } | null>(null);
   protected readonly authorizing = signal(false);
+  private readonly owner=inject(DestroyRef);
+  private expiry?:Subscription;
+  protected readonly expired=signal(false);
+  protected readonly exchangeError=signal(false);
+  protected clearAuthorization(){
+    this.expiry?.unsubscribe();
+    this.expired.set(false);this.exchangeError.set(false);
+    this.authorization.set(null);
+    this.draft.update(d=>({...d,code:''}));
+  }
   protected readonly authError = signal(false);
   constructor() {
     effect(() => {
@@ -145,7 +168,7 @@ export class AccountEditor implements OnInit {
           : provider === 'OpenAICompatible'
             ? 'ApiKey'
             : authMethod;
-      this.authorization.set(null);
+      this.clearAuthorization();
       this.authError.set(false);
       this.draft.update((d) => ({
         ...d,
@@ -237,12 +260,14 @@ export class AccountEditor implements OnInit {
     const provider = this.provider();
     this.authorizing.set(true);
     this.authError.set(false);
-    this.authorization.set(null);
-    this.draft.update((d) => ({ ...d, code: '' }));
+    this.clearAuthorization();
     try {
       const data = await firstValueFrom(this.service.authorize(provider));
       if (provider !== this.provider() || this.method() !== 'OAuth') return;
-      if (!this.demo && new URL(data.authUrl).protocol !== 'https:') throw new Error();
+      if(!this.demo&&(!data.sessionId||new URL(data.authUrl).protocol!=='https:'))throw new Error();
+      if(!this.demo)this.expiry=timer(30*60*1000).pipe(takeUntilDestroyed(this.owner)).subscribe(()=>{
+        this.clearAuthorization();this.expired.set(true);
+      });
       this.authorization.set({ ...data, provider });
     } catch {
       this.authError.set(true);
@@ -254,6 +279,7 @@ export class AccountEditor implements OnInit {
     await navigator.clipboard.writeText(url);
   }
   protected async save() {
+    if(!this.canBind()||this.authorizing()||this.expired()||this.exchangeError())return;
     this.draft.update((d) => ({ ...d, name: d.name.trim() }));
     await this.submitForm(this.fields, this.root().nativeElement, async () => {
       const row = this.account();
@@ -285,11 +311,20 @@ export class AccountEditor implements OnInit {
           ? { authCode, sessionId: session.sessionId }
           : {}),
       };
-      await firstValueFrom(
+      try{
+        await firstValueFrom(
         row
           ? this.service.update(row.id, input)
           : this.service.create({ ...input, provider, authMethod }),
       );
+      }catch(error){
+        if(!this.demo&&authCode&&authMethod==='OAuth'){
+          this.clearAuthorization();
+          this.exchangeError.set(true);
+          return;
+        }
+        throw error;
+      }
       this.saved.emit();
       this.closed.emit();
     });

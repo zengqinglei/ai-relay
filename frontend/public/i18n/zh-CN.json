@@ -312,11 +312,13 @@
       "Account": "账号",
       "Model": "模型",
       "GeminiInternal": "Gemini 内部接口",
-      "GeminiBeta": "Gemini 测试接口",
-      "OpenAiResponses": "OpenAI 响应接口",
-      "OpenAiCodex": "Codex 接口",
-      "ChatCompletions": "聊天补全",
-      "ClaudeMessages": "Claude 消息"
-    }
+      "GeminiBeta": "Gemini API",
+      "OpenAiResponses": "OpenAI Responses API",
+      "OpenAiCodex": "OpenAI Codex",
+      "ChatCompletions": "OpenAI Chat Completions",
+      "ClaudeMessages": "Claude Messages API"
+    },
+    "modelSearch": "搜索或输入模型名",
+    "useModel": "使用 {{model}}"
   }
 }

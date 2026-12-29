@@ -80,5 +80,8 @@
   "up": "上移",
   "down": "下移",
   "reasoning": "推理过程",
-  "image": "生成的图片"
+  "image": "生成的图片",
+  "groupLoadError": "分组加载失败，未修改绑定。",
+  "expired": "授权已过期，请重新获取授权地址。",
+  "exchangeError": "授权未完成，请重新生成地址并使用新的授权码。"
 }
