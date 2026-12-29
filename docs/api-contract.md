@@ -75,7 +75,7 @@
 
 ### 工作区用量与聊天错误
 
-- 工作区列表按 WorkspaceUsageRecordOutputDto 投影，只查本人。保留 id、creationTime、source、apiKeyName、sessionId、provider、providerGroupName、downModelId、upModelId、downRequestUrl、downRequestMethod、isStreaming、downUserAgent、downClientIp、inputTokens、outputTokens、cacheReadTokens、cacheCreationTokens、totalTokens、finalCost、status、durationMs、attemptCount、upStatusCode、downStatusCode、已脱敏的 statusDescription，身份字段 userId、username 和 email 仅限本人。关键字不匹配账号名，不传 authMethod。
+- 工作区列表按 WorkspaceUsageRecordOutputDto 投影，只查本人。保留 id、creationTime、source、apiKeyName、sessionId、provider、providerGroupName、downModelId、upModelId、downRequestUrl、downRequestMethod、isStreaming、downUserAgent、downClientIp、inputTokens、outputTokens、cacheReadTokens、cacheCreationTokens、totalTokens、finalCost、status、durationMs、attemptCount、upStatusCode、downStatusCode、已脱敏的 statusDescription，不返回 userId、username 和 email。关键字不匹配账号名，不传 authMethod。
 - GET /api/v1/workspace/usage-records/{id}/detail 按 WorkspaceUsageRecordDetailOutputDto 返回 usageRecordId、totalTokens、source、apiKeyName、downRequestUrl、downRequestHeaders、downRequestBody、downResponseBody 和 attempts。保留本人的下游请求与响应，代理内部错误脱敏。尝试仅返回 attemptNumber、provider、upModelId、upStatusCode、durationMs、status、startTime、endTime 和脱敏的 statusDescription。管理范围沿用 F2，可查账号、认证方式、上游地址及经过脱敏的请求和响应。
 - 工作区 SSE 的 Error 事件支持可选 code。只有 Relay:InvalidRequest 的 content 按纯文本展示，允许编辑消息或直接重发。Relay:Unavailable、未知或缺失 code 使用本地化的服务暂不可用提示，保留重发入口。模型测试独立展示管理员可见的错误正文。联调分别验证 400 后同一账号仍可用，以及 503 在 Retry-After 到期后自动恢复。
 

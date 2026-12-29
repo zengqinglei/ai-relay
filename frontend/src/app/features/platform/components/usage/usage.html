@@ -192,8 +192,10 @@
           @if (detail(); as trace) {
             @if (row(); as item) {
               <dl class="field-panel grid grid-cols-[8rem_minmax(0,1fr)] gap-3 text-sm">
+                @if (!mine) {
                 <dt class="text-muted-foreground">{{ t('usage.user') }}</dt>
                 <dd class="break-all">{{ item.username || '-' }}</dd>
+                }
                 <dt class="text-muted-foreground">{{ t('usage.name') }}</dt>
                 <dd class="break-all">{{ item.apiKeyName || '-' }}</dd>
                 <dt class="text-muted-foreground">{{ t('usage.model') }}</dt>

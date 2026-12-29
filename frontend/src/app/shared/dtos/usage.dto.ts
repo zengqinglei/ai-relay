@@ -3,9 +3,6 @@ import { PagedRequestDto } from './paged-request.dto';
 export type UsageSource = 'apiProxy' | 'workspaceChat' | 'modelTest';
 export interface WorkspaceUsageRecordOutputDto {
   id: string;
-  userId: string;
-  username?: string;
-  email?: string;
   creationTime: string;
   source?: UsageSource;
   apiKeyName?: string;
@@ -34,6 +31,9 @@ export interface WorkspaceUsageRecordOutputDto {
 }
 
 export interface UsageRecordOutputDto extends WorkspaceUsageRecordOutputDto {
+  userId?: string;
+  username?: string;
+  email?: string;
   accountTokenName?: string;
   authMethod?: AuthMethod;
 }

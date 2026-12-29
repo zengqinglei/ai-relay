@@ -57,7 +57,7 @@ const gateway = secureServer(
     req.pipe(toApi);
   },
 );
-const invalidMessage = 'Please revise <b>input</b> **now**';
+const invalidMessage = 'Please revise **input** now';
 const upstream = createServer(async (req, res) => {
   req.resume();
   if (req.method === 'GET') {
@@ -399,7 +399,7 @@ async function authorizationCode(page, clientId) {
   check(info.ok() && (await info.json()).sub, 'user info');
 }
 const usageFields = new Set([
-  'id', 'userId', 'username', 'email', 'creationTime', 'source', 'apiKeyName', 'sessionId',
+  'id', 'creationTime', 'source', 'apiKeyName', 'sessionId',
   'provider', 'providerGroupName', 'downModelId', 'upModelId', 'downRequestUrl',
   'downRequestMethod', 'isStreaming', 'downUserAgent', 'downClientIp', 'inputTokens',
   'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'totalTokens', 'finalCost',
@@ -666,9 +666,10 @@ async function runProfile(browser, profile) {
   const final = await waitSettled(8);
   check(final.filter((r) => r.status === 'success' && r.totalTokens === 16 && close(r.finalCost, 0.315)).length === 4, 'retry settlement');
   check(final.filter((r) => r.status === 'failed' && !r.totalTokens && !r.finalCost).length === 4, 'failed settlement');
-  check(final.every((r) => !r.userId || r.userId === mine.userId), 'owner filter');
+  check((await api(page, usagePath)).totalCount === 0, 'other workspace cannot read member history');
   step(id + ' workspace response projection');
   visibleToMember(final);
+  check((await api(personal, usagePath + '&authMethod=oAuth')).totalCount === final.length, 'workspace ignores auth filter');
   for (const row of final) {
     verifyFields(row, usageFields);
     const detail = await api(personal, 'workspace/usage-records/' + row.id + '/detail');

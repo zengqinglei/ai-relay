@@ -11,7 +11,7 @@ import { accounts } from './account-token';
 import { WORKSPACE_ROUTES } from './relay';
 
 const usageFields = new Set([
-  'id', 'userId', 'username', 'email', 'creationTime', 'source', 'apiKeyName', 'sessionId',
+  'id', 'creationTime', 'source', 'apiKeyName', 'sessionId',
   'provider', 'providerGroupName', 'downModelId', 'upModelId', 'downRequestUrl',
   'downRequestMethod', 'isStreaming', 'downUserAgent', 'downClientIp', 'inputTokens',
   'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'totalTokens', 'finalCost',
@@ -48,7 +48,6 @@ describe('Workspace usage projection', () => {
     const result = read() as { items: WorkspaceUsageRecordOutputDto[] };
     expect(result.items.length).toBeGreaterThan(0);
     for (const row of result.items) {
-      expect(row.userId).toBe(USERS[0]!.id);
       expect(Object.keys(row).every((key) => usageFields.has(key))).toBe(true);
       const detail = read(row.id) as WorkspaceUsageRecordDetailOutputDto;
       expect(detail.usageRecordId).toBe(row.id);

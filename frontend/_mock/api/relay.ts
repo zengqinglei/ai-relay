@@ -196,8 +196,6 @@ const history: UsageRecordOutputDto[] = Array.from({ length: 76 }, (_, i) => {
 function personalUsage(row: UsageRecordOutputDto): WorkspaceUsageRecordOutputDto {
   return {
     id: row.id,
-    userId: row.userId,
-    username: row.username,
     creationTime: row.creationTime,
     source: row.source,
     apiKeyName: row.apiKeyName,
