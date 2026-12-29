@@ -98,8 +98,10 @@ try {
       await shot('login');
       await demo.click();
       await page.waitForURL(/#\/platform/);
-      await page.locator('app-dashboard').waitFor();
+      await page.getByTestId('relay-summary').waitFor();
       await shot('dashboard');
+await page.getByTestId('dashboard-range').locator('button').last().click();
+await page.waitForURL(/startDate=/);
       await page.goto(base.href + '#/platform/users');
       await page.reload();
       await page.locator('app-user-table').waitFor();

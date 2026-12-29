@@ -183,7 +183,9 @@
     "saveFailed": "Language wasn't saved; kept as before"
   },
   "layout": {
-    "systemSwitcher": { "title": "Switch system" },
+    "systemSwitcher": {
+      "title": "Switch system"
+    },
     "sidebar": {
       "platformHome": "Platform home",
       "platformUsers": "Platform accounts",
@@ -196,7 +198,7 @@
       "switchArea": "Switch area",
       "groupWork": "Work",
       "dashboard": "Dashboard",
-      "workbench": "Workbench",
+      "workbench": "Dashboard",
       "groupBusiness": "Business",
       "exampleModule": "Example module",
       "groupSystem": "System",
@@ -209,7 +211,15 @@
       "operationRecords": "Operation records",
       "groupIdentity": "Identity & access",
       "groupAudit": "Audit",
-      "toggle": "Toggle sidebar"
+      "toggle": "Toggle sidebar",
+      "accounts": "Accounts",
+      "groups": "Groups",
+      "subscriptions": "Subscriptions",
+      "usage": "Usage records",
+      "chat": "Chat",
+      "myKeys": "My subscriptions",
+      "myUsage": "Usage log",
+      "migrating": "Migration in progress"
     },
     "commandPalette": {
       "search": "Search",

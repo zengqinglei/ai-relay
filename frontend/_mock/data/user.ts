@@ -1,3 +1,4 @@
+import { environment } from '../../src/environments/environment';
 import { UserManagementOutputDto } from '../../src/app/features/platform/dtos/user-management.dto';
 import { UserOutputDto } from '../../src/app/shared/dtos/auth.dto';
 import { ROLES } from './authorization';
@@ -171,7 +172,7 @@ export const USERS: MockUser[] = [
 export const MOCK_TWO_FACTOR_CODE = '123456';
 
 /** Mock 部署视为配置了通行密钥的依赖方（RP ID 取当前页面的域名）。 */
-export const MOCK_PASSKEYS_AVAILABLE = true;
+export const MOCK_PASSKEYS_AVAILABLE = !environment.preview;
 
 /** 有独立因子（身份验证器或至少一把通行密钥）：满足组织"要求两步验证"，并持有恢复码。 */
 export function hasIndependentFactor(user: MockUser): boolean {

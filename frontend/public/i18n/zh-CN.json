@@ -183,7 +183,9 @@
     "saveFailed": "语言未保存，已保持原样"
   },
   "layout": {
-    "systemSwitcher": { "title": "切换系统" },
+    "systemSwitcher": {
+      "title": "切换系统"
+    },
     "sidebar": {
       "platformHome": "平台首页",
       "platformUsers": "平台账号",
@@ -196,7 +198,7 @@
       "switchArea": "切换区域",
       "groupWork": "工作",
       "dashboard": "仪表盘",
-      "workbench": "工作台",
+      "workbench": "仪表盘",
       "groupBusiness": "业务",
       "exampleModule": "示例模块",
       "groupSystem": "系统",
@@ -209,7 +211,15 @@
       "operationRecords": "操作记录",
       "groupIdentity": "身份与访问",
       "groupAudit": "审计",
-      "toggle": "折叠/展开侧边栏"
+      "toggle": "折叠/展开侧边栏",
+      "accounts": "账号管理",
+      "groups": "分组管理",
+      "subscriptions": "订阅管理",
+      "usage": "用量记录",
+      "chat": "聊天",
+      "myKeys": "我的订阅",
+      "myUsage": "用量日志",
+      "migrating": "迁移中"
     },
     "commandPalette": {
       "search": "搜索",
