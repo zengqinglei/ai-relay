@@ -11,24 +11,59 @@ import { accounts } from './account-token';
 import { WORKSPACE_ROUTES } from './relay';
 
 const usageFields = new Set([
-  'id', 'creationTime', 'source', 'apiKeyName', 'sessionId',
-  'provider', 'providerGroupName', 'downModelId', 'upModelId', 'downRequestUrl',
-  'downRequestMethod', 'isStreaming', 'downUserAgent', 'downClientIp', 'inputTokens',
-  'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'totalTokens', 'finalCost',
-  'status', 'durationMs', 'attemptCount', 'upStatusCode', 'downStatusCode', 'statusDescription',
+  'id',
+  'creationTime',
+  'source',
+  'apiKeyName',
+  'sessionId',
+  'provider',
+  'providerGroupName',
+  'downModelId',
+  'upModelId',
+  'downRequestUrl',
+  'downRequestMethod',
+  'isStreaming',
+  'downUserAgent',
+  'downClientIp',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheCreationTokens',
+  'totalTokens',
+  'finalCost',
+  'status',
+  'durationMs',
+  'attemptCount',
+  'upStatusCode',
+  'downStatusCode',
+  'statusDescription',
 ]);
 const detailFields = new Set([
-  'usageRecordId', 'totalTokens', 'source', 'apiKeyName', 'downRequestUrl',
-  'downRequestHeaders', 'downRequestBody', 'downResponseBody', 'attempts',
+  'usageRecordId',
+  'totalTokens',
+  'source',
+  'apiKeyName',
+  'downRequestUrl',
+  'downRequestHeaders',
+  'downRequestBody',
+  'downResponseBody',
+  'attempts',
 ]);
 const attemptFields = new Set([
-  'attemptNumber', 'provider', 'upModelId', 'upStatusCode', 'durationMs', 'status',
-  'startTime', 'endTime', 'statusDescription',
+  'attemptNumber',
+  'provider',
+  'upModelId',
+  'upStatusCode',
+  'durationMs',
+  'status',
+  'startTime',
+  'endTime',
+  'statusDescription',
 ]);
 
 const path = '/api/v1/workspace/usage-records';
 function read(id?: string, queryParams: Record<string, string> = {}): unknown {
-  const url = id ? path + '/' + id + '/detail' : path;
+  const url = id ? `${path}/${id}/detail` : path;
   const request: MockRequest = {
     original: new HttpRequest('GET', url),
     url,
@@ -37,7 +72,7 @@ function read(id?: string, queryParams: Record<string, string> = {}): unknown {
     queryParams,
     body: null,
   };
-  return WORKSPACE_ROUTES['GET ' + path + (id ? '/:id/detail' : '')]!(request);
+  return WORKSPACE_ROUTES[`GET ${path}${id ? '/:id/detail' : ''}`]!(request);
 }
 
 describe('Workspace usage projection', () => {

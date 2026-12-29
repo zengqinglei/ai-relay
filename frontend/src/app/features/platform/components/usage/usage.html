@@ -47,14 +47,15 @@
         />
 
         @if (!mine) {
-        <app-faceted-filter data-testid="usage-auth"
-          [label]="t('usage.auth')"
-          [value]="params().get('authMethod')"
-          [options]="methods()"
-          [clearLabel]="t('usage.clear')"
-          [emptyLabel]="t('usage.empty')"
-          (valueChange)="list.navigate({ authMethod: $event, page: 1 })"
-        />
+          <app-faceted-filter
+            data-testid="usage-auth"
+            [label]="t('usage.auth')"
+            [value]="params().get('authMethod')"
+            [options]="methods()"
+            [clearLabel]="t('usage.clear')"
+            [emptyLabel]="t('usage.empty')"
+            (valueChange)="list.navigate({ authMethod: $event, page: 1 })"
+          />
         }
         <app-faceted-filter
           [label]="t('usage.group')"
@@ -193,8 +194,8 @@
             @if (row(); as item) {
               <dl class="field-panel grid grid-cols-[8rem_minmax(0,1fr)] gap-3 text-sm">
                 @if (!mine) {
-                <dt class="text-muted-foreground">{{ t('usage.user') }}</dt>
-                <dd class="break-all">{{ item.username || '-' }}</dd>
+                  <dt class="text-muted-foreground">{{ t('usage.user') }}</dt>
+                  <dd class="break-all">{{ item.username || '-' }}</dd>
                 }
                 <dt class="text-muted-foreground">{{ t('usage.name') }}</dt>
                 <dd class="break-all">{{ item.apiKeyName || '-' }}</dd>
@@ -203,16 +204,18 @@
                 <dt class="text-muted-foreground">{{ t('usage.sourceModel') }}</dt>
                 <dd class="break-all">{{ item.downModelId || '-' }}</dd>
                 @if (!mine) {
-                  <dt data-testid="upstream-account" class="text-muted-foreground">{{ t('usage.account') }}</dt>
+                  <dt data-testid="upstream-account" class="text-muted-foreground">
+                    {{ t('usage.account') }}
+                  </dt>
                   <dd class="break-all">{{ item.accountTokenName || '-' }}</dd>
                 }
                 <dt class="text-muted-foreground">{{ t('usage.group') }}</dt>
                 <dd class="break-all">{{ item.providerGroupName || '-' }}</dd>
                 @if (!mine) {
-                <dt class="text-muted-foreground">{{ t('usage.auth') }}</dt>
-                <dd class="break-all">
-                  {{ item.authMethod ? t('relay.labels.' + item.authMethod) : '-' }}
-                </dd>
+                  <dt class="text-muted-foreground">{{ t('usage.auth') }}</dt>
+                  <dd class="break-all">
+                    {{ item.authMethod ? t('relay.labels.' + item.authMethod) : '-' }}
+                  </dd>
                 }
                 <dt class="text-muted-foreground">{{ t('usage.session') }}</dt>
                 <dd class="break-all">{{ item.sessionId || '-' }}</dd>
@@ -285,8 +288,12 @@
               <details class="rounded-lg border p-3 text-sm">
                 <summary class="cursor-pointer">
                   {{ t('usage.attempt', { n: a.attemptNumber }) }}
-                  @if (!mine && a.accountTokenName) { · {{ a.accountTokenName }} }
-                  @if (a.upStatusCode) { · {{ a.upStatusCode }} }
+                  @if (!mine && a.accountTokenName) {
+                    · {{ a.accountTokenName }}
+                  }
+                  @if (a.upStatusCode) {
+                    · {{ a.upStatusCode }}
+                  }
                 </summary>
                 <div class="mt-3 flex flex-col gap-3">
                   <p>
@@ -294,25 +301,25 @@
                     {{ a.durationMs }} ms
                   </p>
                   @if (!mine) {
-                  <p data-testid="upstream-request" class="break-all">{{ a.upRequestUrl }}</p>
-                  @if (a.upRequestHeaders; as value) {
-                    <h4 class="text-muted-foreground text-xs">{{ t('usage.headers') }}</h4>
-                    <pre
-                      class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all"
-                      >{{ value }}</pre>
-                  }
-                  @if (a.upRequestBody; as value) {
-                    <h4 class="text-muted-foreground text-xs">{{ t('usage.request') }}</h4>
-                    <pre
-                      class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all"
-                      >{{ value }}</pre>
-                  }
-                  @if (a.upResponseBody; as value) {
-                    <h4 class="text-muted-foreground text-xs">{{ t('usage.response') }}</h4>
-                    <pre
-                      class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all"
-                      >{{ value }}</pre>
-                  }
+                    <p data-testid="upstream-request" class="break-all">{{ a.upRequestUrl }}</p>
+                    @if (a.upRequestHeaders; as value) {
+                      <h4 class="text-muted-foreground text-xs">{{ t('usage.headers') }}</h4>
+                      <pre
+                        class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all"
+                        >{{ value }}</pre>
+                    }
+                    @if (a.upRequestBody; as value) {
+                      <h4 class="text-muted-foreground text-xs">{{ t('usage.request') }}</h4>
+                      <pre
+                        class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all"
+                        >{{ value }}</pre>
+                    }
+                    @if (a.upResponseBody; as value) {
+                      <h4 class="text-muted-foreground text-xs">{{ t('usage.response') }}</h4>
+                      <pre
+                        class="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-all"
+                        >{{ value }}</pre>
+                    }
                   }
                 </div>
               </details>

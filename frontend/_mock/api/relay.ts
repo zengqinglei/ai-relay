@@ -4,7 +4,11 @@ import {
   CreateProviderGroupInputDto,
 } from '../../src/app/shared/dtos/provider-group.dto';
 import { ApiKeyOutputDto, CreateApiKeyInputDto } from '../../src/app/shared/dtos/subscription.dto';
-import { UsageRecordOutputDto, WorkspaceUsageRecordOutputDto, WorkspaceUsageRecordDetailOutputDto } from '../../src/app/shared/dtos/usage.dto';
+import {
+  UsageRecordOutputDto,
+  WorkspaceUsageRecordOutputDto,
+  WorkspaceUsageRecordDetailOutputDto,
+} from '../../src/app/shared/dtos/usage.dto';
 import { MockRequest, MockResponse, MockException } from '../core/models';
 import { USERS } from '../data/user';
 import { getCurrentUser } from '../utils/current-user';
@@ -334,22 +338,29 @@ const routes = {
   },
   'GET /api/v1/usage-records': (req: MockRequest) =>
     page(
-      history.filter(
-        (r) =>
-          keyword(req, r.downModelId, r.apiKeyName, req.url.includes('/workspace/') ? undefined : r.accountTokenName) &&
-          matches(req, 'sessionId', r.sessionId) &&
-          matches(req, 'source', r.source) &&
-          matches(req, 'provider', r.provider) &&
-          matches(req, 'status', r.status) &&
-          (req.url.includes('/workspace/') || matches(req, 'authMethod', r.authMethod)) &&
-          (!query(req, 'providerGroupId') ||
-            groupData.find((g) => g.id === query(req, 'providerGroupId'))?.name ===
-              r.providerGroupName) &&
-          (!query(req, 'startTime') || r.creationTime >= query(req, 'startTime')) &&
-          (!query(req, 'endTime') || r.creationTime < query(req, 'endTime')) &&
-          ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') ||
-            r.userId === getCurrentUser()?.id),
-      ).map((row) => req.url.includes('/workspace/') ? personalUsage(row) : row),
+      history
+        .filter(
+          (r) =>
+            keyword(
+              req,
+              r.downModelId,
+              r.apiKeyName,
+              req.url.includes('/workspace/') ? undefined : r.accountTokenName,
+            ) &&
+            matches(req, 'sessionId', r.sessionId) &&
+            matches(req, 'source', r.source) &&
+            matches(req, 'provider', r.provider) &&
+            matches(req, 'status', r.status) &&
+            (req.url.includes('/workspace/') || matches(req, 'authMethod', r.authMethod)) &&
+            (!query(req, 'providerGroupId') ||
+              groupData.find((g) => g.id === query(req, 'providerGroupId'))?.name ===
+                r.providerGroupName) &&
+            (!query(req, 'startTime') || r.creationTime >= query(req, 'startTime')) &&
+            (!query(req, 'endTime') || r.creationTime < query(req, 'endTime')) &&
+            ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') ||
+              r.userId === getCurrentUser()?.id),
+        )
+        .map((row) => (req.url.includes('/workspace/') ? personalUsage(row) : row)),
       req,
     ),
   'GET /api/v1/usage-records/:id/detail': detail,

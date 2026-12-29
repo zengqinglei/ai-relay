@@ -29,14 +29,12 @@ export class PreviewStream {
             const ending =
               this.interruption === 'disconnect'
                 ? ''
-                : 'data: ' +
-                  JSON.stringify({
+                : `data: ${JSON.stringify({
                     type: 'Error',
                     code: invalid ? 'Relay:InvalidRequest' : 'Relay:Unavailable',
                     content: invalid ? '<b>Check input</b>' : 'Hidden diagnostic',
                     isComplete: true,
-                  }) +
-                  '\n\n';
+                  })}\n\n`;
             return new HttpResponse({ body: partialText + ending });
           }
           this.onComplete?.();
