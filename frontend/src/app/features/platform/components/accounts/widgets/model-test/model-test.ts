@@ -1,5 +1,3 @@
-import {inlineImage} from '../../../../../../shared/utils/inline-image';
-import {HlmTextarea} from '@spartan-ng/helm/textarea';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,8 +14,10 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInput } from '@spartan-ng/helm/input';
+import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { Subscription, switchMap, finalize, catchError, of } from 'rxjs';
 
+import { inlineImage } from '../../../../../../shared/utils/inline-image';
 import { AccountTokenOutputDto } from '../../../../dtos/account-token.dto';
 import { AccountTokenService } from '../../../../services/account-token-service';
 
@@ -29,7 +29,8 @@ import { AccountTokenService } from '../../../../services/account-token-service'
     HlmButton,
     ...HlmDialogImports,
     ...HlmFieldImports,
-    HlmInput,HlmTextarea,
+    HlmInput,
+    HlmTextarea,
   ],
   templateUrl: './model-test.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,13 +54,13 @@ export class ModelTest {
   });
   protected readonly running = signal(false);
   protected readonly failed = signal(false);
-  protected readonly system=signal('');
-  protected readonly reasoning=signal('');
-  protected readonly images=signal<string[]>([]);
-  protected key(event:KeyboardEvent){
-    if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){
+  protected readonly system = signal('');
+  protected readonly reasoning = signal('');
+  protected readonly images = signal<string[]>([]);
+  protected key(event: KeyboardEvent) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      if(!this.running())this.send();
+      if (!this.running()) this.send();
     }
   }
   protected readonly text = signal('');
@@ -74,7 +75,10 @@ export class ModelTest {
     }
     this.running.set(true);
     this.failed.set(false);
-    this.text.set('');this.system.set('');this.reasoning.set('');this.images.set([]);
+    this.text.set('');
+    this.system.set('');
+    this.reasoning.set('');
+    this.images.set([]);
     this.active = this.service
       .test(this.account().id, { modelId: modelId.trim(), message })
       .pipe(
@@ -82,13 +86,18 @@ export class ModelTest {
         finalize(() => this.running.set(false)),
       )
       .subscribe({
-        next:event=>{
-         if(event.type==='System')this.system.update(text=>text+(event.content??'')+'\n');
-         else{
-           this.text.update(text=>text+(event.content??''));
-           this.reasoning.update(text=>text+(event.reasoningContent??''));
-           if(event.inlineData)this.images.update(items=>[...items,...(event.inlineData??[]).map(inlineImage).filter(Boolean)]);
-         }
+        next: (event) => {
+          if (event.type === 'System')
+            this.system.update((text) => `${text + (event.content ?? '')}\n`);
+          else {
+            this.text.update((text) => text + (event.content ?? ''));
+            this.reasoning.update((text) => text + (event.reasoningContent ?? ''));
+            if (event.inlineData)
+              this.images.update((items) => [
+                ...items,
+                ...(event.inlineData ?? []).map(inlineImage).filter(Boolean),
+              ]);
+          }
         },
         error: () => this.failed.set(true),
       });

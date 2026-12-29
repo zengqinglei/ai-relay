@@ -1,4 +1,3 @@
-import {ReadonlyListPopover} from '../../../../shared/components/readonly-list-popover/readonly-list-popover';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,6 +40,7 @@ import { AuthorizationService } from '../../../../core/services/authorization-se
 import { LayoutService } from '../../../../core/services/layout-service';
 import { FacetedFilter } from '../../../../shared/components/faceted-filter/faceted-filter';
 import { ListFilterReset } from '../../../../shared/components/list-filter-reset/list-filter-reset';
+import { ReadonlyListPopover } from '../../../../shared/components/readonly-list-popover/readonly-list-popover';
 import { StatusSegmentFilter } from '../../../../shared/components/status-segment-filter/status-segment-filter';
 import { PERMISSIONS } from '../../../../shared/constants/permission.constants';
 import { ColumnValue } from '../../../../shared/directives/column-value';
@@ -60,7 +60,8 @@ import { GroupEditor } from './widgets/groups-editor/groups-editor';
 @Component({
   selector: 'app-groups',
   imports: [
-    ReadonlyListPopover,PageHeader,
+    ReadonlyListPopover,
+    PageHeader,
     RelayTable,
     TranslocoDirective,
     NgIcon,
@@ -93,8 +94,8 @@ import { GroupEditor } from './widgets/groups-editor/groups-editor';
 })
 export class Groups {
   private readonly service = inject(ProviderGroupService);
-  protected protocols(row:ProviderGroupOutputDto){
-    return row.supportedRouteProfiles.map(id=>({id,label:this.enumNames()[id]??id}));
+  protected protocols(row: ProviderGroupOutputDto) {
+    return row.supportedRouteProfiles.map((id) => ({ id, label: this.enumNames()[id] ?? id }));
   }
   protected readonly enumNames = translateObjectSignal('relay.labels');
   private readonly route = inject(ActivatedRoute);

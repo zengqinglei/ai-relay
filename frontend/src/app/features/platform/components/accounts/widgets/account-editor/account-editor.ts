@@ -23,7 +23,7 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { catchError, of, switchMap, firstValueFrom } from 'rxjs';
 
 import { DialogClose } from '../../../../../../core/components/dialog-close/dialog-close';
-import { injectPreviewLabels,PREVIEW_ACCOUNT } from '../../../../../../core/mock/preview-account';
+import { injectPreviewLabels, PREVIEW_ACCOUNT } from '../../../../../../core/mock/preview-account';
 import { injectFormSubmission } from '../../../../../../core/validation/form-submission';
 import { ImeGuard } from '../../../../../../shared/directives/ime-guard';
 import { KeepOpenOnHistory } from '../../../../../../shared/directives/keep-open-on-history';
@@ -63,7 +63,7 @@ export class AccountEditor implements OnInit {
   private readonly service = inject(AccountTokenService);
   private readonly submitForm = injectFormSubmission();
   private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
-  protected readonly preview=injectPreviewLabels();
+  protected readonly preview = injectPreviewLabels();
   protected readonly demo = !!inject(PREVIEW_ACCOUNT, { optional: true });
   private readonly enumNames = translateObjectSignal('relay.labels');
   protected readonly display = (value: string) => this.enumNames()[value] ?? '';
@@ -95,7 +95,11 @@ export class AccountEditor implements OnInit {
     isCheckStreamHealth: true,
     allowOfficialClientMimic: false,
   });
-  private readonly unknownGroup=translateSignal('accounts.unavailableGroup',{},{scope:'accounts'});
+  private readonly unknownGroup = translateSignal(
+    'accounts.unavailableGroup',
+    {},
+    { scope: 'accounts' },
+  );
   protected readonly groups = toSignal(
     inject(ProviderGroupService)
       .accountGroups()
@@ -126,9 +130,10 @@ export class AccountEditor implements OnInit {
   protected readonly authorizing = signal(false);
   protected readonly authError = signal(false);
   constructor() {
-    effect(()=>{
-      const group=this.groups().find(item=>item.isDefault);
-      if(!this.account()&&group)this.draft.update(d=>d.groupIds.length?d:{...d,groupIds:[group.id]});
+    effect(() => {
+      const group = this.groups().find((item) => item.isDefault);
+      if (!this.account() && group)
+        this.draft.update((d) => (d.groupIds.length ? d : { ...d, groupIds: [group.id] }));
     });
     effect(() => {
       const provider = this.provider();
@@ -216,13 +221,13 @@ export class AccountEditor implements OnInit {
   protected addMapping() {
     this.draft.update((d) => ({ ...d, mapping: [...d.mapping, { from: '', to: '' }] }));
   }
-  protected moveMapping(index:number,direction:-1|1){
-    this.draft.update(d=>{
-      const mapping=[...d.mapping];
-      const target=index+direction;
-      if(!mapping[index]||!mapping[target])return d;
-      [mapping[index],mapping[target]]=[mapping[target],mapping[index]];
-      return {...d,mapping};
+  protected moveMapping(index: number, direction: -1 | 1) {
+    this.draft.update((d) => {
+      const mapping = [...d.mapping];
+      const target = index + direction;
+      if (!mapping[index] || !mapping[target]) return d;
+      [mapping[index], mapping[target]] = [mapping[target], mapping[index]];
+      return { ...d, mapping };
     });
   }
   protected removeMapping(index: number) {

@@ -1,4 +1,3 @@
-import {injectPreviewLabels} from '../../../../core/mock/preview-account';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -32,6 +31,7 @@ import { of, catchError, map, switchMap, startWith, distinctUntilChanged } from 
 import { PageHeader } from '../../../../core/components/page-header/page-header';
 import { RelayTable } from '../../../../core/components/relay-table/relay-table';
 import { ConfirmService } from '../../../../core/feedback/confirm-service';
+import { injectPreviewLabels } from '../../../../core/mock/preview-account';
 import { AccountPreferencesService } from '../../../../core/services/account-preferences-service';
 import { AuthorizationService } from '../../../../core/services/authorization-service';
 import { LayoutService } from '../../../../core/services/layout-service';
@@ -87,7 +87,7 @@ import { SubscriptionEditor } from './widgets/subscriptions-editor/subscriptions
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Subscriptions {
-  protected readonly preview=injectPreviewLabels();
+  protected readonly preview = injectPreviewLabels();
   private readonly service = inject(SubscriptionService);
   private readonly route = inject(ActivatedRoute);
   private readonly layout = inject(LayoutService);

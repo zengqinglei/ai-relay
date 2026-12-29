@@ -109,13 +109,32 @@
             {{ row.accountCount | appNumber: 'integer' : locale() }}
           }
           @case ('routes') {
-            @let items=protocols(row);
-            @if(items[0];as first){
-              <app-readonly-list-popover [items]="items" [triggerLabel]="t('groups.routes')+' · '+row.name" [title]="t('groups.routes')" [subtitle]="row.name" [filterLabel]="t('groups.findRoute')" [emptyText]="t('groups.noRoute')">
-                <span hlmBadge variant="secondary" class="min-w-0 shrink"><span class="truncate">{{first.label}}</span></span>
-                @if(items.length>1){<span hlmBadge variant="outline" class="shrink-0 tabular-nums" data-testid="protocol-count">+{{items.length-1|appNumber:'integer':locale()}}</span>}
+            @let items = protocols(row);
+            @if (items[0]; as first) {
+              <app-readonly-list-popover
+                [items]="items"
+                [triggerLabel]="t('groups.routes') + ' · ' + row.name"
+                [title]="t('groups.routes')"
+                [subtitle]="row.name"
+                [filterLabel]="t('groups.findRoute')"
+                [emptyText]="t('groups.noRoute')"
+              >
+                <span hlmBadge variant="secondary" class="min-w-0 shrink"
+                  ><span class="truncate">{{ first.label }}</span></span
+                >
+                @if (items.length > 1) {
+                  <span
+                    hlmBadge
+                    variant="outline"
+                    class="shrink-0 tabular-nums"
+                    data-testid="protocol-count"
+                    >+{{ items.length - 1 | appNumber: 'integer' : locale() }}</span
+                  >
+                }
               </app-readonly-list-popover>
-            }@else{ - }
+            } @else {
+              -
+            }
           }
           @case ('created') {
             {{ row.creationTime | appDate: 'short' : zone() : locale() }}
