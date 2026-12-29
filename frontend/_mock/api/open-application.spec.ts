@@ -411,9 +411,7 @@ describe('service client and service API mock', () => {
     const importManifest = route('POST /api/v1/open-applications/service-access/import') as Handler;
     const exported = exportManifest({}) as ServiceAccessManifestDto;
     expect(exported.serviceApis.map((api) => api.name)).toEqual(['legacy.reports', 'orders.read']);
-    expect(exported.serviceClients.map((client) => client.clientId)).toEqual([
-      'airelay-service',
-    ]);
+    expect(exported.serviceClients.map((client) => client.clientId)).toEqual(['airelay-service']);
     expect(preview({ body: exported })).toEqual({ created: [], aligned: [], extra: [] });
 
     const manifest: ServiceAccessManifestDto = {
