@@ -1,8 +1,6 @@
-import {computed,effect} from '@angular/core';
-import {toObservable,toSignal} from '@angular/core/rxjs-interop';
-import {catchError,of,switchMap} from 'rxjs';
-import {ProviderGroupService} from '../../../../services/relay-service';
 import {
+  computed,
+  effect,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -13,6 +11,7 @@ import {
   viewChild,
   OnInit,
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField, required, maxLength, min, validate } from '@angular/forms/signals';
 import { translateObjectSignal, TranslocoDirective } from '@jsverse/transloco';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -21,7 +20,7 @@ import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { firstValueFrom } from 'rxjs';
+import { catchError, of, switchMap, firstValueFrom } from 'rxjs';
 
 import { DialogClose } from '../../../../../../core/components/dialog-close/dialog-close';
 import { PREVIEW_ACCOUNT } from '../../../../../../core/mock/preview-account';
@@ -37,6 +36,7 @@ import {
   RateLimitScope,
 } from '../../../../dtos/account-token.dto';
 import { AccountTokenService } from '../../../../services/account-token-service';
+import { ProviderGroupService } from '../../../../services/relay-service';
 
 @Component({
   selector: 'app-account-editor',
@@ -67,86 +67,223 @@ export class AccountEditor implements OnInit {
   private readonly enumNames = translateObjectSignal('relay.labels');
   protected readonly display = (value: string) => this.enumNames()[value] ?? '';
   protected readonly providers = providers;
-    protected readonly methods=computed(()=>this.draft().provider==='Antigravity'?['OAuth']:this.draft().provider==='OpenAICompatible'?['ApiKey']:authMethods);
-  protected readonly draft=signal({
-    name:'',baseUrl:'',description:'',project:'',credential:'',code:'',provider:'OpenAI' as Provider,authMethod:'ApiKey' as AuthMethod,priority:1,weight:10,maxConcurrency:8,
-    groupIds:[] as string[],models:[] as string[],custom:'',mapping:[] as {from:string;to:string}[],
-    rateLimitScope:'Account' as RateLimitScope,isCheckStreamHealth:true,allowOfficialClientMimic:false
+  protected readonly methods = computed(() =>
+    this.draft().provider === 'Antigravity'
+      ? ['OAuth']
+      : this.draft().provider === 'OpenAICompatible'
+        ? ['ApiKey']
+        : authMethods,
+  );
+  protected readonly draft = signal({
+    name: '',
+    baseUrl: '',
+    description: '',
+    project: '',
+    credential: '',
+    code: '',
+    provider: 'OpenAI' as Provider,
+    authMethod: 'ApiKey' as AuthMethod,
+    priority: 1,
+    weight: 10,
+    maxConcurrency: 8,
+    groupIds: [] as string[],
+    models: [] as string[],
+    custom: '',
+    mapping: [] as { from: string; to: string }[],
+    rateLimitScope: 'Account' as RateLimitScope,
+    isCheckStreamHealth: true,
+    allowOfficialClientMimic: false,
   });
-  protected readonly groups=toSignal(inject(ProviderGroupService).visible().pipe(catchError(()=>of([]))),{initialValue:[]});
-  protected groupName(id:string){return this.groups().find(g=>g.id===id)?.name??id;}
-  private readonly provider=computed(()=>this.draft().provider);
-  private readonly method=computed(()=>this.draft().authMethod);
-  private readonly models=toSignal(toObservable(this.provider).pipe(switchMap(provider=>this.service.models(provider,this.account()?.id).pipe(catchError(()=>of([]))))),{initialValue:[]});
-  protected readonly available=computed(()=>Array.from(new Set([...this.models().map(m=>m.value),...this.draft().models])));
-  protected readonly authorization=signal<{provider:Provider;authUrl:string;sessionId:string}|null>(null);
-  protected readonly authorizing=signal(false);
-  protected readonly authError=signal(false);
-  constructor(){
-   effect(()=>{
-     const provider=this.provider();const authMethod=this.method();
-     if(this.account())return;
-     const allowed=provider==='Antigravity'?'OAuth':provider==='OpenAICompatible'?'ApiKey':authMethod;
-     this.authorization.set(null);
-     this.authError.set(false);
-     this.draft.update(d=>({...d,authMethod:allowed,credential:'',code:'',allowOfficialClientMimic:allowed==='OAuth'}));
-   });
+  protected readonly groups = toSignal(
+    inject(ProviderGroupService)
+      .visible()
+      .pipe(catchError(() => of([]))),
+    { initialValue: [] },
+  );
+  protected groupName(id: string) {
+    return this.groups().find((g) => g.id === id)?.name ?? id;
   }
-  protected readonly fields=form(this.draft,p=>{
-    required(p.name);maxLength(p.name,128);min(p.priority,0);min(p.weight,1);min(p.maxConcurrency,0);
-    validate(p.baseUrl,({value})=>this.provider()==='OpenAICompatible'&&!value().trim()?{kind:'required'}:null);
-    validate(p.groupIds,({value})=>!value().length?{kind:'required'}:null);
-    validate(p.credential,({value})=>!this.demo&&!this.account()&&this.method()==='ApiKey'&&!value()?{kind:'required'}:null);
-    validate(p.code,({value})=>this.method()==='OAuth'&&(!this.account()||value().trim())&&(!this.authorization()||(!this.demo&&!extractCode(value())))?{kind:'required'}:null);
-    validate(p.mapping,({value})=>{
-      const pairs=value();
-      return pairs.some(row=>!row.from.trim()||!row.to.trim())||new Set(pairs.map(row=>row.from.trim())).size!==pairs.length?{kind:'modelMapping'}:null;
+  private readonly provider = computed(() => this.draft().provider);
+  private readonly method = computed(() => this.draft().authMethod);
+  private readonly models = toSignal(
+    toObservable(this.provider).pipe(
+      switchMap((provider) =>
+        this.service.models(provider, this.account()?.id).pipe(catchError(() => of([]))),
+      ),
+    ),
+    { initialValue: [] },
+  );
+  protected readonly available = computed(() =>
+    Array.from(new Set([...this.models().map((m) => m.value), ...this.draft().models])),
+  );
+  protected readonly authorization = signal<{
+    provider: Provider;
+    authUrl: string;
+    sessionId: string;
+  } | null>(null);
+  protected readonly authorizing = signal(false);
+  protected readonly authError = signal(false);
+  constructor() {
+    effect(() => {
+      const provider = this.provider();
+      const authMethod = this.method();
+      if (this.account()) return;
+      const allowed =
+        provider === 'Antigravity'
+          ? 'OAuth'
+          : provider === 'OpenAICompatible'
+            ? 'ApiKey'
+            : authMethod;
+      this.authorization.set(null);
+      this.authError.set(false);
+      this.draft.update((d) => ({
+        ...d,
+        authMethod: allowed,
+        credential: '',
+        code: '',
+        allowOfficialClientMimic: allowed === 'OAuth',
+      }));
+    });
+  }
+  protected readonly fields = form(this.draft, (p) => {
+    required(p.name);
+    maxLength(p.name, 128);
+    min(p.priority, 0);
+    min(p.weight, 1);
+    min(p.maxConcurrency, 0);
+    validate(p.baseUrl, ({ value }) =>
+      this.provider() === 'OpenAICompatible' && !value().trim() ? { kind: 'required' } : null,
+    );
+    validate(p.groupIds, ({ value }) => (!value().length ? { kind: 'required' } : null));
+    validate(p.credential, ({ value }) =>
+      !this.demo && !this.account() && this.method() === 'ApiKey' && !value()
+        ? { kind: 'required' }
+        : null,
+    );
+    validate(p.code, ({ value }) =>
+      this.method() === 'OAuth' &&
+      (!this.account() || value().trim()) &&
+      (!this.authorization() || (!this.demo && !extractCode(value())))
+        ? { kind: 'required' }
+        : null,
+    );
+    validate(p.mapping, ({ value }) => {
+      const pairs = value();
+      return pairs.some((row) => !row.from.trim() || !row.to.trim()) ||
+        new Set(pairs.map((row) => row.from.trim())).size !== pairs.length
+        ? { kind: 'modelMapping' }
+        : null;
     });
   });
-  ngOnInit(){
-    const row=this.account();if(!row)return;
-    this.draft.update(d=>({...d,project:row.extraProperties?.['project_id']??'',name:row.name,provider:row.provider,authMethod:row.authMethod,baseUrl:row.baseUrl??'',description:row.description??'',priority:row.priority,weight:row.weight,maxConcurrency:row.maxConcurrency,models:row.modelWhites??[],mapping:Object.entries(row.modelMapping??{}).map(([from,to])=>({from,to})),groupIds:row.providerGroupIds,rateLimitScope:row.rateLimitScope,isCheckStreamHealth:row.isCheckStreamHealth,allowOfficialClientMimic:row.allowOfficialClientMimic}));
+  ngOnInit() {
+    const row = this.account();
+    if (!row) return;
+    this.draft.update((d) => ({
+      ...d,
+      project: row.extraProperties?.['project_id'] ?? '',
+      name: row.name,
+      provider: row.provider,
+      authMethod: row.authMethod,
+      baseUrl: row.baseUrl ?? '',
+      description: row.description ?? '',
+      priority: row.priority,
+      weight: row.weight,
+      maxConcurrency: row.maxConcurrency,
+      models: row.modelWhites ?? [],
+      mapping: Object.entries(row.modelMapping ?? {}).map(([from, to]) => ({ from, to })),
+      groupIds: row.providerGroupIds,
+      rateLimitScope: row.rateLimitScope,
+      isCheckStreamHealth: row.isCheckStreamHealth,
+      allowOfficialClientMimic: row.allowOfficialClientMimic,
+    }));
     this.fields().reset();
   }
-  protected addModel(){
-    const model=this.draft().custom.trim();if(!model)return;
-    this.draft.update(d=>({...d,models:Array.from(new Set([...d.models,model])),custom:''}));
+  protected addModel() {
+    const model = this.draft().custom.trim();
+    if (!model) return;
+    this.draft.update((d) => ({
+      ...d,
+      models: Array.from(new Set([...d.models, model])),
+      custom: '',
+    }));
   }
-  protected addMapping(){this.draft.update(d=>({...d,mapping:[...d.mapping,{from:'',to:''}]}));}
-  protected removeMapping(index:number){this.draft.update(d=>({...d,mapping:d.mapping.filter((_,i)=>i!==index)}));}
-  protected async authorize(){
-    const provider=this.provider();this.authorizing.set(true);this.authError.set(false);this.authorization.set(null);
-    this.draft.update(d=>({...d,code:''}));
-    try{
-      const data=await firstValueFrom(this.service.authorize(provider));
-      if(provider!==this.provider()||this.method()!=='OAuth')return;
-      if(!this.demo&&new URL(data.authUrl).protocol!=='https:')throw new Error();
-      this.authorization.set({...data,provider});
-    }catch{this.authError.set(true);}finally{this.authorizing.set(false);}
+  protected addMapping() {
+    this.draft.update((d) => ({ ...d, mapping: [...d.mapping, { from: '', to: '' }] }));
   }
-  protected async copyUrl(url:string){await navigator.clipboard.writeText(url);}
-  protected async save(){
-   this.draft.update(d=>({...d,name:d.name.trim()}));
-   await this.submitForm(this.fields,this.root().nativeElement,async()=>{
-    const row=this.account();
-    const {provider,authMethod,models,mapping,project,credential,code,groupIds,custom,...settings}=this.draft();
-    const extraProperties={...row?.extraProperties};
-    if(project.trim())extraProperties['project_id']=project.trim();else delete extraProperties['project_id'];
-    const session=this.authorization();
-    const authCode=extractCode(code);
-    const input={...settings,extraProperties,providerGroupIds:groupIds,modelWhites:Array.from(new Set([...models,...(custom.trim()?[custom.trim()]:[])])),modelMapping:Object.fromEntries(mapping.map(m=>[m.from.trim(),m.to.trim()])),
-      ...(!this.demo&&authMethod==='ApiKey'&&credential?{credential}:{}),
-      ...(!this.demo&&authMethod==='OAuth'&&session?.provider===provider&&authCode?{authCode,sessionId:session.sessionId}:{})};
-    await firstValueFrom(row?this.service.update(row.id,input):this.service.create({...input,provider,authMethod}));
-    this.saved.emit();this.closed.emit();
-   });
+  protected removeMapping(index: number) {
+    this.draft.update((d) => ({ ...d, mapping: d.mapping.filter((_, i) => i !== index) }));
+  }
+  protected async authorize() {
+    const provider = this.provider();
+    this.authorizing.set(true);
+    this.authError.set(false);
+    this.authorization.set(null);
+    this.draft.update((d) => ({ ...d, code: '' }));
+    try {
+      const data = await firstValueFrom(this.service.authorize(provider));
+      if (provider !== this.provider() || this.method() !== 'OAuth') return;
+      if (!this.demo && new URL(data.authUrl).protocol !== 'https:') throw new Error();
+      this.authorization.set({ ...data, provider });
+    } catch {
+      this.authError.set(true);
+    } finally {
+      this.authorizing.set(false);
+    }
+  }
+  protected async copyUrl(url: string) {
+    await navigator.clipboard.writeText(url);
+  }
+  protected async save() {
+    this.draft.update((d) => ({ ...d, name: d.name.trim() }));
+    await this.submitForm(this.fields, this.root().nativeElement, async () => {
+      const row = this.account();
+      const {
+        provider,
+        authMethod,
+        models,
+        mapping,
+        project,
+        credential,
+        code,
+        groupIds,
+        custom,
+        ...settings
+      } = this.draft();
+      const extraProperties = { ...row?.extraProperties };
+      if (project.trim()) extraProperties['project_id'] = project.trim();
+      else delete extraProperties['project_id'];
+      const session = this.authorization();
+      const authCode = extractCode(code);
+      const input = {
+        ...settings,
+        extraProperties,
+        providerGroupIds: groupIds,
+        modelWhites: Array.from(new Set([...models, ...(custom.trim() ? [custom.trim()] : [])])),
+        modelMapping: Object.fromEntries(mapping.map((m) => [m.from.trim(), m.to.trim()])),
+        ...(!this.demo && authMethod === 'ApiKey' && credential ? { credential } : {}),
+        ...(!this.demo && authMethod === 'OAuth' && session?.provider === provider && authCode
+          ? { authCode, sessionId: session.sessionId }
+          : {}),
+      };
+      await firstValueFrom(
+        row
+          ? this.service.update(row.id, input)
+          : this.service.create({ ...input, provider, authMethod }),
+      );
+      this.saved.emit();
+      this.closed.emit();
+    });
   }
 }
 
-function extractCode(raw:string):string{
- const value=raw.trim();
- if(/^https?:/i.test(value)){
-   try{return new URL(value).searchParams.get('code')??'';}catch{return '';}
- }
- return value.startsWith('code=')?new URLSearchParams(value).get('code')??'':value;
+function extractCode(raw: string): string {
+  const value = raw.trim();
+  if (/^https?:/i.test(value)) {
+    try {
+      return new URL(value).searchParams.get('code') ?? '';
+    } catch {
+      return '';
+    }
+  }
+  return value.startsWith('code=') ? (new URLSearchParams(value).get('code') ?? '') : value;
 }

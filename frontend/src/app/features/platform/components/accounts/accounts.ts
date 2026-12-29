@@ -1,4 +1,3 @@
-import {ModelTest} from './widgets/model-test/model-test';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -75,6 +74,7 @@ import { AccountTokenOutputDto, providers, authMethods } from '../../dtos/accoun
 import { AccountTokenService } from '../../services/account-token-service';
 import { ProviderGroupService } from '../../services/relay-service';
 import { AccountEditor } from './widgets/account-editor/account-editor';
+import { ModelTest } from './widgets/model-test/model-test';
 
 @Component({
   selector: 'app-accounts',
@@ -97,7 +97,8 @@ import { AccountEditor } from './widgets/account-editor/account-editor';
     AppDate,
     AppNumber,
     TranslocoDirective,
-    ModelTest, AccountEditor,
+    ModelTest,
+    AccountEditor,
   ],
   providers: [
     provideIcons({
@@ -166,7 +167,7 @@ export class Accounts {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly total = signal(0);
-  protected readonly testing=signal<AccountTokenOutputDto|null>(null);
+  protected readonly testing = signal<AccountTokenOutputDto | null>(null);
   protected readonly editing = signal<AccountTokenOutputDto | null | undefined>(undefined);
   protected readonly details = toSignal(
     this.route.queryParamMap.pipe(

@@ -1,4 +1,3 @@
-import {PreviewStream} from '../core/preview-stream';
 import {
   AccountTokenOutputDto,
   CreateAccountTokenInputDto,
@@ -6,7 +5,8 @@ import {
 } from '../../src/app/features/platform/dtos/account-token.dto';
 import { PERMISSIONS } from '../../src/app/shared/constants/permission.constants';
 import { MockException, MockRequest, MockResponse } from '../core/models';
-import {hasPermission, requirePermission } from './authorization';
+import { PreviewStream } from '../core/preview-stream';
+import { hasPermission, requirePermission } from './authorization';
 
 const projects = ['Atlas', 'Studio', 'Orbit', 'Beacon', 'Nova', 'Delta'];
 export const accounts: AccountTokenOutputDto[] = Array.from({ length: 24 }, (_, i) => {
@@ -101,18 +101,29 @@ function fields(body: CreateAccountTokenInputDto) {
   };
 }
 
-export const ACCOUNT_API={
-  'GET /api/v1/account-tokens/oauth-url':()=>{
-   if(!hasPermission(PERMISSIONS.accounts.create))requirePermission(PERMISSIONS.accounts.update);
-   return {authUrl:'',sessionId:'preview'};
+export const ACCOUNT_API = {
+  'GET /api/v1/account-tokens/oauth-url': () => {
+    if (!hasPermission(PERMISSIONS.accounts.create)) requirePermission(PERMISSIONS.accounts.update);
+    return { authUrl: '', sessionId: 'preview' };
   },
-  'GET /api/v1/account-tokens/provider/:provider/models':({params}:MockRequest)=>{
-   const models:Record<string,string[]>={OpenAI:['gpt-4.1','gpt-4.1-mini'],Claude:['claude-sonnet-4','claude-opus-4'],Gemini:['gemini-2.5-pro','gemini-2.5-flash'],Antigravity:['gemini-2.5-flash','claude-sonnet-4'],OpenAICompatible:['deepseek-chat','deepseek-reasoner']};
-   return (models[params.provider]??[]).map(value=>({label:value,value,category:'Chat'}));
+  'GET /api/v1/account-tokens/provider/:provider/models': ({ params }: MockRequest) => {
+    const models: Record<string, string[]> = {
+      OpenAI: ['gpt-4.1', 'gpt-4.1-mini'],
+      Claude: ['claude-sonnet-4', 'claude-opus-4'],
+      Gemini: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+      Antigravity: ['gemini-2.5-flash', 'claude-sonnet-4'],
+      OpenAICompatible: ['deepseek-chat', 'deepseek-reasoner'],
+    };
+    return (models[params.provider] ?? []).map((value) => ({
+      label: value,
+      value,
+      category: 'Chat',
+    }));
   },
-  'POST /api/v1/account-tokens/:id/model-test':(req:MockRequest)=>{
-   requirePermission(PERMISSIONS.accounts.test);find(req);
-   return new PreviewStream(['Preview',' · ',req.body.modelId,' · ','OK']);
+  'POST /api/v1/account-tokens/:id/model-test': (req: MockRequest) => {
+    requirePermission(PERMISSIONS.accounts.test);
+    find(req);
+    return new PreviewStream(['Preview', ' · ', req.body.modelId, ' · ', 'OK']);
   },
   'GET /api/v1/account-tokens': ({ queryParams: q }: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.default);

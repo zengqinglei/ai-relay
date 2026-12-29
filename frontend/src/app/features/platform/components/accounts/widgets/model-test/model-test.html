@@ -1,16 +1,52 @@
 <ng-container *transloco="let t">
-<hlm-dialog state="open" (stateChanged)="$event==='closed'&&closed.emit()">
-<hlm-dialog-content *hlmDialogPortal>
-<hlm-dialog-header><h2 hlmDialogTitle>{{t('accounts.test')}}</h2><p hlmDialogDescription>{{account().name}}</p></hlm-dialog-header>
-<form novalidate (submit)="$event.preventDefault();send()">
-<div data-dialog-body class="flex flex-col gap-4">
-<hlm-field><label hlmFieldLabel for="test-model">{{t('accounts.model')}}</label><input hlmInput autocomplete="off" id="test-model" list="test-options" [formField]="fields.modelId"/>
-<datalist id="test-options">@for(model of options();track model.value){<option [value]="model.value">{{model.label}}</option>}</datalist></hlm-field>
-<hlm-field><label hlmFieldLabel for="test-message">{{t('accounts.message')}}</label><input hlmInput autocomplete="off" id="test-message" [formField]="fields.message"/></hlm-field>
-@if(failed()){<p role="alert" class="text-destructive text-sm">{{t('accounts.testFailed')}}</p>}
-<div data-testid="test-output" aria-live="polite" class="bg-muted min-h-20 rounded-lg p-4 text-sm whitespace-pre-wrap break-words">{{text()}}</div>
-</div><hlm-dialog-footer>
-@if(running()){<button hlmBtn variant="outline" type="button" (click)="stop()">{{t('accounts.stop')}}</button>}
-@else{<button hlmBtn type="submit" data-testid="test-send">{{t('accounts.run')}}</button>}
-</hlm-dialog-footer></form>
-</hlm-dialog-content></hlm-dialog></ng-container>
+  <hlm-dialog state="open" (stateChanged)="$event === 'closed' && closed.emit()">
+    <hlm-dialog-content *hlmDialogPortal>
+      <hlm-dialog-header
+        ><h2 hlmDialogTitle>{{ t('accounts.test') }}</h2>
+        <p hlmDialogDescription>{{ account().name }}</p></hlm-dialog-header
+      >
+      <form novalidate (submit)="$event.preventDefault(); send()">
+        <div data-dialog-body class="flex flex-col gap-4">
+          <hlm-field
+            ><label hlmFieldLabel for="test-model">{{ t('accounts.model') }}</label
+            ><input
+              hlmInput
+              autocomplete="off"
+              id="test-model"
+              list="test-options"
+              [formField]="fields.modelId"
+            />
+            <datalist id="test-options">
+              @for (model of options(); track model.value) {
+                <option [value]="model.value">{{ model.label }}</option>
+              }
+            </datalist></hlm-field
+          >
+          <hlm-field
+            ><label hlmFieldLabel for="test-message">{{ t('accounts.message') }}</label
+            ><input hlmInput autocomplete="off" id="test-message" [formField]="fields.message"
+          /></hlm-field>
+          @if (failed()) {
+            <p role="alert" class="text-destructive text-sm">{{ t('accounts.testFailed') }}</p>
+          }
+          <div
+            data-testid="test-output"
+            aria-live="polite"
+            class="bg-muted min-h-20 rounded-lg p-4 text-sm whitespace-pre-wrap break-words"
+          >
+            {{ text() }}
+          </div>
+        </div>
+        <hlm-dialog-footer>
+          @if (running()) {
+            <button hlmBtn variant="outline" type="button" (click)="stop()">
+              {{ t('accounts.stop') }}
+            </button>
+          } @else {
+            <button hlmBtn type="submit" data-testid="test-send">{{ t('accounts.run') }}</button>
+          }
+        </hlm-dialog-footer>
+      </form>
+    </hlm-dialog-content></hlm-dialog
+  ></ng-container
+>

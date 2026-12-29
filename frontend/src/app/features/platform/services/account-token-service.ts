@@ -1,7 +1,7 @@
-import {ChatStreamService} from '../../../core/services/chat-stream-service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
+import { ChatStreamService } from '../../../core/services/chat-stream-service';
 import { PagedResultDto } from '../../../shared/dtos/paged-result.dto';
 import {
   AccountTokenOutputDto,
@@ -13,15 +13,20 @@ import { AccountTokenMetricsOutputDto } from '../dtos/relay-metrics.dto';
 
 @Injectable({ providedIn: 'root' })
 export class AccountTokenService {
-  private readonly stream=inject(ChatStreamService);
-  authorize(provider:string){
-    return this.http.get<{authUrl:string;sessionId:string}>(this.url+'/oauth-url',{params:{provider}});
+  private readonly stream = inject(ChatStreamService);
+  authorize(provider: string) {
+    return this.http.get<{ authUrl: string; sessionId: string }>(`${this.url}/oauth-url`, {
+      params: { provider },
+    });
   }
-  models(provider:string,accountId?:string){
-    return this.http.get<{label:string;value:string;category?:string;vendor?:string}[]>(this.url+'/provider/'+encodeURIComponent(provider)+'/models',{params:accountId?{accountId}:{}});
+  models(provider: string, accountId?: string) {
+    return this.http.get<{ label: string; value: string; category?: string; vendor?: string }[]>(
+      `${this.url}/provider/${encodeURIComponent(provider)}/models`,
+      { params: accountId ? { accountId } : {} },
+    );
   }
-  test(id:string,body:{modelId:string;message:string}){
-    return this.stream.send(this.url+'/'+encodeURIComponent(id)+'/model-test',body);
+  test(id: string, body: { modelId: string; message: string }) {
+    return this.stream.send(`${this.url}/${encodeURIComponent(id)}/model-test`, body);
   }
   private readonly http = inject(HttpClient);
   private readonly url = '/api/v1/account-tokens';
