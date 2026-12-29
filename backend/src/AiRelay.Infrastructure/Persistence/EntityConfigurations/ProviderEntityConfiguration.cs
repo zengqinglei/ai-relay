@@ -25,8 +25,8 @@ internal static class ProviderEntityConfiguration
         {
 
             b.Property(e => e.Name).IsRequired().HasMaxLength(256);
-            b.Property(e => e.AccessToken).HasMaxLength(4096);
-            b.Property(e => e.RefreshToken).HasMaxLength(2048);
+            b.Property(e => e.AccessToken).HasColumnType("text");
+            b.Property(e => e.RefreshToken).HasColumnType("text");
             b.Property(e => e.BaseUrl).HasMaxLength(512);
             b.Property(e => e.Description).HasMaxLength(1024);
             b.Property(e => e.StatusDescription).HasMaxLength(512);

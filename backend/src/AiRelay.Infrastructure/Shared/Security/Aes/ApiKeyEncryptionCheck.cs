@@ -80,8 +80,25 @@ public sealed class ApiKeyEncryptionCheck(IDbContextProvider<AiRelayDbContext> c
             var counts = row.IsDeleted ? result.Deleted : result.Active;
             Classify(row.Id, row.EncryptedSecret, row.SecretHash, current, previous, fallback, counts, unavailable, limit: 20);
         }
+        var invalid = await AccountCredentialStore.ProcessAsync(
+            (Npgsql.NpgsqlConnection)db.Database.GetDbConnection(), options.Value, false, false, cancellationToken);
+        if (invalid != 0)
+            throw new ApiKeyRotationException("Cannot verify account credentials. Check the original key.");
         await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    public async Task CheckStartupAsync(CancellationToken cancellationToken)
+    {
+        if (options.Value.RotationRequested)
+            throw new InvalidOperationException("Run --rotate-api-keys separately and remove migration options before startup.");
+        var db = await contexts.GetDbContextAsync(cancellationToken);
+        var invalid = await CountIncompatibleAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        invalid += await AccountCredentialStore.ProcessAsync(
+            (Npgsql.NpgsqlConnection)db.Database.GetDbConnection(), options.Value, false, false, cancellationToken);
+        if (invalid != 0)
+            throw new InvalidOperationException("Stored API keys or accounts cannot be opened. Check Encryption:Key or complete key rotation.");
     }
 
     public async Task<int> CountIncompatibleAsync(CancellationToken cancellationToken = default)

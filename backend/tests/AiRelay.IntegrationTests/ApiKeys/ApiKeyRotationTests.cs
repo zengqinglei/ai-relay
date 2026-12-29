@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using AiRelay.Domain.ApiKeys.DomainServices;
 using AiRelay.Domain.ApiKeys.Entities;
+using AiRelay.Domain.ProviderAccounts.Entities;
+using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.ApiKeys.Repositories;
 using AiRelay.Domain.Shared.Security.Aes;
 using AiRelay.Domain.Shared.Security.Aes.Options;
@@ -77,6 +79,46 @@ public class ApiKeyRotationTests : IAsyncLifetime
         var check = _scope.ServiceProvider.GetRequiredService<ApiKeyEncryptionCheck>();
         Assert.True((await check.CheckAsync()).Ready);
         Assert.Equal(0, await check.CountIncompatibleAsync());
+    }
+
+    [PostgresFact]
+    public async Task Account_credentials_survive_refresh_and_rotate_in_the_api_key_transaction()
+    {
+        var access = Convert.ToHexString(RandomNumberGenerator.GetBytes(2048));
+        var refresh = Convert.ToHexString(RandomNumberGenerator.GetBytes(1024));
+        await using (var old = ApiKeyPostgres.CreateProvider(_database, _previous))
+        {
+            await using var scope = old.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AiRelayDbContext>();
+            var account = new AccountToken(Provider.OpenAI, AuthMethod.OAuth, "limits", 1);
+            db.AccountTokens.Add(account);
+            await db.SaveChangesAsync();
+            account.UpdateTokens(access, refresh, 3600);
+            await db.SaveChangesAsync();
+        }
+
+        await InsertAsync(_previous);
+        Assert.Equal(1, await RotateAsync());
+        var saved = await Db.AccountTokens.AsNoTracking().SingleAsync();
+        Assert.True(saved.AccessToken == access && saved.RefreshToken == refresh);
+        var stored = await Db.Database.SqlQueryRaw<bool>("""
+            SELECT "AccessToken" LIKE 'v1.%' AND length("AccessToken") > 4096
+               AND "RefreshToken" LIKE 'v1.%' AND length("RefreshToken") > 2048 AS "Value"
+            FROM airelay."AccountTokens"
+            """).SingleAsync();
+        Assert.True(stored);
+    }
+
+    [PostgresFact]
+    public async Task Invalid_account_credential_rolls_back_api_key_rotation()
+    {
+        await InsertAsync(_previous);
+        Db.AccountTokens.Add(new AccountToken(Provider.Claude, AuthMethod.ApiKey, "broken", 1, accessToken: RandomValue()));
+        await Db.SaveChangesAsync();
+        await Db.Database.ExecuteSqlRawAsync("""UPDATE airelay."AccountTokens" SET "AccessToken" = 'v0.invalid'""");
+        var before = await SnapshotAsync();
+        await Assert.ThrowsAsync<ApiKeyRotationException>(() => RotateAsync());
+        Assert.True(before.SequenceEqual(await SnapshotAsync()));
     }
 
     [PostgresFact]

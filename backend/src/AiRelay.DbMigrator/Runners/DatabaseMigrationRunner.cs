@@ -83,6 +83,7 @@ public sealed class DatabaseMigrationRunner(
         var explicitTarget = configuration.GetConnectionString("MigrationTarget");
         if (!string.IsNullOrWhiteSpace(explicitTarget))
         {
+            await LegacyDatabaseLayout.RefuseOrdinaryMigrationAsync(explicitTarget, cancellationToken);
             var target = new TenantMigrationTarget(Guid.Empty, explicitTarget);
             plans.Add(await ProcessBusinessAsync(explicitTarget, target.Fingerprint, apply, cancellationToken));
             return Report(plans);
@@ -101,6 +102,10 @@ public sealed class DatabaseMigrationRunner(
         var controlTarget = string.Equals(controlConnection, defaultConnection, StringComparison.Ordinal)
             ? "default"
             : new TenantMigrationTarget(Guid.Empty, controlConnection).Fingerprint;
+
+        await LegacyDatabaseLayout.RefuseOrdinaryMigrationAsync(defaultConnection, cancellationToken);
+        if (!string.Equals(controlConnection, defaultConnection, StringComparison.Ordinal))
+            await LegacyDatabaseLayout.RefuseOrdinaryMigrationAsync(controlConnection, cancellationToken);
 
         // OIDC 与控制面同库，但有独立上下文和迁移历史。
         plans.Add(await ProcessOpenIddictAsync(controlConnection, controlTarget, apply, cancellationToken));

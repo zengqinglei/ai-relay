@@ -73,13 +73,19 @@ public sealed class ApiKeyRotationService(IDbContextProvider<AiRelayDbContext> c
         }
     }
 
-    private static async Task<int> RotateInTransactionAsync(
+    private async Task<int> RotateInTransactionAsync(
         AiRelayDbContext db,
         AesEncryptionProvider current, AesEncryptionProvider? previous, AesEncryptionProvider? fallback,
         CancellationToken cancellationToken)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var connection = (NpgsqlConnection)db.Database.GetDbConnection();
+        await using var tableLock = new NpgsqlCommand(
+            """LOCK TABLE airelay."AccountTokens", airelay."ApiKeys" IN SHARE ROW EXCLUSIVE MODE""", connection);
+        await tableLock.ExecuteNonQueryAsync(cancellationToken);
         var count = await RotateRowsAsync(db, current, previous, fallback, cancellationToken);
+        if (await AccountCredentialStore.ProcessAsync(connection, options.Value, false, true, cancellationToken) != 0)
+            throw new ApiKeyRotationException("Cannot rotate all protected accounts.");
         await transaction.CommitAsync(cancellationToken);
         return count;
     }

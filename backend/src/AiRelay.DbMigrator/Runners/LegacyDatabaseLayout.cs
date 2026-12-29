@@ -51,6 +51,25 @@ internal static class LegacyDatabaseLayout
         "20260509093000_AddUserIsSuperAdmin"
     ];
 
+    internal static async Task RefuseOrdinaryMigrationAsync(string connection, CancellationToken ct)
+    {
+        await using var db = new NpgsqlConnection(connection);
+        try
+        {
+            await db.OpenAsync(ct);
+        }
+        catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.InvalidCatalogName)
+        {
+            return;
+        }
+        await using var command = new NpgsqlCommand("""
+            SELECT to_regclass('public."__EFMigrationsHistory"') IS NOT NULL
+              AND (to_regclass('public."ApiKeys"') IS NOT NULL OR to_regclass('public."AccountTokens"') IS NOT NULL)
+            """, db);
+        if (await command.ExecuteScalarAsync(ct) is true)
+            throw new InvalidOperationException("An existing 1.x database requires --upgrade-v1. Do not run ordinary migrations first.");
+    }
+
     internal static async Task<bool?> NeedsAdminColumnAsync(NpgsqlConnection db, CancellationToken ct)
     {
         await using var check = new NpgsqlCommand("""
@@ -123,6 +142,7 @@ internal static class LegacyDatabaseLayout
             await ExecuteAsync($"""ALTER TABLE public."{table.Name}" SET SCHEMA airelay""");
         var history = context.GetService<IHistoryRepository>();
         await ExecuteAsync(history.GetInsertScript(new HistoryRow(RelayMigration, ProductInfo.GetVersion())));
+        await ExecuteAsync(context.GetService<IMigrator>().GenerateScript(fromMigration: RelayMigration, options: flags));
 
         async Task ExecuteAsync(string sql)
         {

@@ -17,11 +17,14 @@ OLD = "ghcr.io/zengqinglei/ai-relay:" + VERSION
 IMAGE = "relay-smoke:local"
 URL = "https://localhost:18080"
 DATABASE = "fresh"
+PG = "18" if VERSION == "fresh" else "15"
+CLIENT_IMAGE = "ghcr.io/zengqinglei/ai-relay:v1.13.2"
 UPSTREAM = secrets.token_hex(32)
 PASSWORD = "Smoke-v2!" + secrets.token_hex(14)
 KEY = secrets.token_hex(32)
 REFRESH = secrets.token_hex(32)
 SETTINGS = {
+    "Upgrade__ApplicationRole": "relay_app",
     "ASPNETCORE_URLS": "http://127.0.0.1:18080",
     "ASPNETCORE_ENVIRONMENT": "Production",
     "DefaultAdmin__Username": "admin",
@@ -68,6 +71,8 @@ def run_image(image, *command, name=None, overrides=None):
                 f"Host=127.0.0.1;Port=15432;Database={DATABASE};Username=postgres;Include Error Detail=false",
                 **(overrides or {})}
     flags = ["--network", "host"] if name else ["--network", "host", "--rm"]
+    if image != IMAGE:
+        settings["ConnectionStrings__Redis"] = "127.0.0.1:16379,abortConnect=false"
     if image == IMAGE:
         flags += ["--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev", "-v", f"relay-{DATABASE}:/data"]
     if name:
@@ -132,6 +137,10 @@ def request(path, data=None, cookie=None, expected=(200, 201, 204), api_key=None
         conn.request("GET" if data is None else "POST", path, body, headers)
         response = conn.getresponse()
         raw = response.read()
+        if response.status not in expected and response.status >= 500:
+            logs = docker("logs", "--tail", "160", "relay-app", check=False)
+            frames = re.findall(rb"(?:\b[A-Za-z.]{1,90}Exception\b|at AiRelay\.[A-Za-z.]{1,130}\()", logs.stdout + logs.stderr)
+            print("Exception types and frames", sorted(set(item.decode() for item in frames))[:18], flush=True)
         require(response.status in expected, f"{path} returned {response.status}")
         if path.endswith("session-login"):
             cookies = [v.split(";", 1)[0] for k, v in response.getheaders() if k.lower() == "set-cookie"]
@@ -144,6 +153,9 @@ def request(path, data=None, cookie=None, expected=(200, 201, 204), api_key=None
 
 def start(image, overrides=None):
     print("Starting " + DATABASE + " with " + image, flush=True)
+    if image == IMAGE and VERSION != "fresh":
+        overrides = {"ConnectionStrings__Default":
+                     f"Host=127.0.0.1;Port=15432;Database={DATABASE};Username=relay_app", **(overrides or {})}
     run_image(image, name="relay-app", overrides=overrides)
     for _ in range(90):
         try:
@@ -183,10 +195,16 @@ def proxy(api_key, schema, database=None):
 def seed():
     admin = login()
     group = request("/api/v1/provider-groups", {"name": "smoke-group"}, admin)
+    if VERSION != "fresh":
+        group["id"] = sql("""SELECT "Id" FROM public."ProviderGroups" WHERE "IsDefault" AND NOT "IsDeleted" LIMIT 1""")
     request("/api/v1/account-tokens", {
         "name": "smoke-account", "provider": "OpenAICompatible", "authMethod": "ApiKey",
         "credential": UPSTREAM, "baseUrl": "http://127.0.0.1:18087", "modelWhites": ["smoke-model"],
         "providerGroupIds": [group["id"]]}, admin)
+    if VERSION != "fresh":
+        key = request("/api/v1/api-keys/default/default-models", cookie=admin)["apiKey"]
+        sql("""UPDATE public."ApiKeys" SET "Name"='smoke-key' WHERE "Name"='default'""")
+        return admin, key["secret"], group["id"]
     key = request("/api/v1/api-keys", {"name": "smoke-key",
                   "bindings": [{"providerGroupId": group["id"], "priority": 1}]}, admin)
     return admin, key["secret"], group["id"]
@@ -219,27 +237,83 @@ def fresh():
     stop()
 
 
-def legacy():
-    start(OLD)
-    admin, api_key, group_id = seed()
-    request("/api/v1/users", {"username": "member", "email": "member@example.test",
-            "password": PASSWORD, "roles": ["Member"]}, admin)
-    login("member")
+def create_service(admin):
     service = request("/api/v1/open-applications", {
         "clientId": "smoke-service", "displayName": "Smoke service",
         "applicationType": "web", "clientType": "confidential", "consentType": "implicit",
         "permissions": ["ept:token", "gt:client_credentials", "scp:s2s"]}, admin)
     secret = service["clientSecret"]
     service_token(secret)
+    return secret
+
+
+def schema_signature(database):
+    return sql("""
+        SELECT t.relname || ':column:' || a.attname || ':' || format_type(a.atttypid, a.atttypmod)
+            || ':' || a.attnotnull || ':' || coalesce(pg_get_expr(d.adbin, d.adrelid), '')
+        FROM pg_attribute a JOIN pg_class t ON t.oid = a.attrelid
+        LEFT JOIN pg_attrdef d ON d.adrelid = t.oid AND d.adnum = a.attnum
+        WHERE t.relnamespace = 'airelay'::regnamespace AND t.relkind='r' AND a.attnum > 0 AND NOT a.attisdropped
+        UNION ALL SELECT tablename || ':index:' || indexname || ':' || indexdef FROM pg_indexes WHERE schemaname='airelay'
+        UNION ALL SELECT t.relname || ':constraint:' || c.conname || ':' || pg_get_constraintdef(c.oid)
+          FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid WHERE t.relnamespace = 'airelay'::regnamespace
+        ORDER BY 1
+    """, database).splitlines()
+
+
+def legacy():
+    global DATABASE
+    if VERSION == "v1.11.0":
+        # 该版本已有 OpenIddict 表但没有创建客户端的 HTTP 接口。
+        # 在单独数据库由 1.13.2 生成合成客户端，仅导入这一行，源库始终仅由原版启动。
+        docker("pull", CLIENT_IMAGE)
+        sql("CREATE DATABASE clients", "postgres")
+        DATABASE = "clients"
+        start(CLIENT_IMAGE)
+        secret = create_service(login())
+        stop()
+        client_data = docker("exec", "relay-db", "pg_dump", "-U", "postgres", "--data-only",
+                             "-t", 'public."OpenIddictApplications"', DATABASE).stdout
+        DATABASE = "fresh"
+    start(OLD)
+    admin, api_key, group_id = seed()
+    request("/api/v1/users", {"username": "member", "email": "member@example.test",
+            "password": PASSWORD, "roles": ["Member"]}, admin)
+    login("member")
+    if VERSION != "v1.11.0":
+        secret = create_service(admin)
     proxy(api_key, "public")
     stop()
+    if VERSION == "v1.11.0":
+        docker("exec", "-i", "relay-db", "psql", "-Xq", "-v", "ON_ERROR_STOP=1",
+               "-U", "postgres", "-d", DATABASE, stdin=client_data)
+    sql("CREATE DATABASE original TEMPLATE fresh", "postgres")
     # 同一个旧库的第二条订阅由旧镜像按原回退方式签发。
     start(OLD, {"Encryption__Key": ""})
-    fallback = request("/api/v1/api-keys", {"name": "legacy",
-                       "bindings": [{"providerGroupId": group_id, "priority": 1}]}, login())["secret"]
+    fallback = request("/api/v1/api-keys/default/default-models", cookie=login("member"))["apiKey"]["secret"]
     proxy(fallback, "public")
     stop()
 
+    sql("CREATE DATABASE fallback TEMPLATE fresh", "postgres")
+    sql("""DELETE FROM public."UsageRecords";
+           DELETE FROM public."ApiKeyProviderGroupBindings" WHERE "ApiKeyId" IN
+             (SELECT "Id" FROM public."ApiKeys" WHERE "Name"='smoke-key');
+           DELETE FROM public."ApiKeys" WHERE "Name"='smoke-key'""", "fallback")
+    target = secrets.token_hex(32)
+    for database, token, extra in (("original", api_key, {"Encryption__PreviousKey": KEY}),
+                                   ("fallback", fallback, {"Encryption__IncludeFallbackKey": "true"})):
+        DATABASE = database
+        print("Verifying " + database + " key source", flush=True)
+        settings = {"Encryption__Key": target, **extra}
+        before = snapshot()
+        migrate("--upgrade-v1", overrides=settings)
+        require(before == snapshot(), "Source preview modified data")
+        migrate("--upgrade-v1", *APPLY, overrides=settings)
+        SETTINGS["Encryption__Key"] = target
+        start(IMAGE)
+        proxy(token, "airelay")
+        stop()
+    DATABASE = "fresh"
     # 外部身份由本地合成的唯一标识代表，无需连接第三方站点。
     sql(f"""
         INSERT INTO public."ExternalLoginConnections"
@@ -252,14 +326,22 @@ def legacy():
         UPDATE public."UsageRecordAttemptDetails" SET "UpRequestHeaders" =
           E'api-key: synthetic\\nApi_Key: synthetic\\nx-api-key: synthetic\\nKeep: safe';
     """)
+    start(OLD, {"Encryption__Key": KEY})
+    request("/api/v1/account-tokens", {"name": "limits", "provider": "OpenAICompatible", "authMethod": "ApiKey",
+            "credential": "x" * 2048, "baseUrl": "http://127.0.0.1:18087", "modelWhites": ["limits"]}, login())
+    stop()
+    sql("""UPDATE public."AccountTokens" SET "AccessToken" = repeat('x', 4096), "RefreshToken" = repeat('r', 2048) WHERE "Name" = 'limits'""")
     oid = sql("""SELECT 'public."UsageRecords"'::regclass::oid""")
     total = sql('SELECT count(*) FROM public."UsageRecords"')
     backup = docker("exec", "relay-db", "pg_dump", "-U", "postgres", "-Fc", DATABASE).stdout
     print("Checking version, preflight, key sources and backup confirmation", flush=True)
-    target = secrets.token_hex(32)
     options = {"Encryption__Key": target, "ENCRYPTION_KEY": KEY, "Encryption__IncludeFallbackKey": "true"}
     upgrade = "--upgrade-v1"
     baseline = snapshot()
+    migrate(success=False, contains="--upgrade-v1")
+    migrate("--apply", success=False, contains="--upgrade-v1")
+    require(baseline == snapshot(), "Ordinary migrations modified an existing source")
+    migrate(upgrade, success=False, overrides={**options, "OAuth__Issuer": ""}, contains="OAuth:Issuer")
     migrate(upgrade, "--apply", success=False, contains="backup-confirmed", overrides=options)
     migrate(upgrade, success=False, contains="original key",
             overrides={"Encryption__Key": target, "Encryption__IncludeFallbackKey": "true"})
@@ -275,6 +357,18 @@ def legacy():
     require(snapshot() == unknown, "Unexpected schema was modified")
     sql("""DELETE FROM public."__EFMigrationsHistory" WHERE "MigrationId" = '20990101000000_Unknown'""")
 
+    docker("exec", "-d", "relay-db", "psql", "-U", "postgres", "-d", DATABASE, "-c",
+           """BEGIN; UPDATE public."ApiKeys" SET "Name"="Name"; SELECT pg_sleep(8); COMMIT;""")
+    for _ in range(60):
+        if sql("""SELECT count(*) FROM pg_locks WHERE relation = 'public."ApiKeys"'::regclass
+                   AND mode='RowExclusiveLock' AND granted""") != "0":
+            break
+        time.sleep(.1)
+    migrate(upgrade, *APPLY, success=False, contains="Stop writers", overrides=options)
+    for _ in range(100):
+        if sql("""SELECT count(*) FROM pg_locks WHERE relation = 'public."ApiKeys"'::regclass AND granted""") == "0":
+            break
+        time.sleep(.1)
     # 轮换已完成、上游凭据将要写入时强制出错，验证包含 DDL 的整个事务。
     sql("""
         CREATE FUNCTION public.reject_upgrade() RETURNS trigger LANGUAGE plpgsql AS
@@ -295,6 +389,8 @@ def legacy():
     require(sql(f"""SELECT count(*) FROM airelay."AccountTokens" WHERE "Name" = 'smoke-account'
                AND "AccessToken" <> '{UPSTREAM}' AND "RefreshToken" <> '{REFRESH}'""") == "1",
             "Account protection missing")
+    require(sql("""SELECT count(*) FROM airelay."AccountTokens" WHERE "Name"='limits' AND
+        length("AccessToken")>4096 AND length("RefreshToken")>2048""") == "1", "Lost maximum length credentials")
     require(sql("""SELECT count(*) FROM airelay."Users" WHERE "Username"='admin' AND "IsSuperAdmin" """) == "1",
             "Administrator not identified")
     require(sql("""SELECT count(*) FROM airelay."PermissionGrantRecords" p
@@ -308,7 +404,15 @@ def legacy():
         require(sql(f"""SELECT bool_and("{field}" = 'Keep: safe') FROM airelay."{table}" """) == "t",
                 "Header cleanup failed")
     migrate("--clean-usage-headers", *APPLY, contains="cleaned: 0")
-    migrate("--rotate-accounts", *APPLY)
+    sql("CREATE DATABASE reference", "postgres")
+    migrate("--apply", overrides={"ConnectionStrings__Default": "Host=127.0.0.1;Port=15432;Database=reference;Username=postgres"})
+    diff = set(schema_signature("reference")) ^ set(schema_signature(DATABASE))
+    for item in sorted(diff)[:20]:
+        print("Schema difference", item[:240], flush=True)
+    require(not diff, "Fresh and upgraded schemas differ")
+    rotated = secrets.token_hex(32)
+    migrate("--rotate-api-keys", *APPLY, overrides={"Encryption__Key": rotated, "Encryption__PreviousKey": target})
+    SETTINGS["Encryption__Key"] = rotated
     start(IMAGE)
     admin = login()
     member = login("member")
@@ -343,13 +447,14 @@ def main():
     require(uid not in (b"", b"root", b"0"), "Image user must be non-root")
     if VERSION != "fresh":
         docker("pull", OLD)
+        docker("run", "-d", "--name", "relay-redis", "-p", "127.0.0.1:16379:6379", "redis:7-alpine")
     docker("run", "-d", "--name", "relay-db", "-p", "127.0.0.1:15432:5432",
-           "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17-alpine")
+           "-e", "POSTGRES_HOST_AUTH_METHOD=trust", f"postgres:{PG}-alpine")
     for _ in range(60):
         if docker("exec", "relay-db", "pg_isready", "-U", "postgres", "-h", "127.0.0.1", check=False).returncode == 0:
             break
         time.sleep(1)
-    sql("CREATE DATABASE " + DATABASE, "postgres")
+    sql("CREATE ROLE relay_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE; CREATE DATABASE " + DATABASE, "postgres")
     upstream = ThreadingHTTPServer(("127.0.0.1", 18087), Upstream)
     threading.Thread(target=upstream.serve_forever, daemon=True).start()
     if VERSION == "fresh":
@@ -363,5 +468,6 @@ if __name__ == "__main__" and os.getenv("GITHUB_ACTIONS") == "true":
     try:
         main()
     finally:
-        docker("rm", "-f", "relay-app", "relay-db", check=False)
-        docker("volume", "rm", "relay-" + DATABASE, check=False)
+        docker("rm", "-f", "relay-app", "relay-db", "relay-redis", check=False)
+        for name in ("original", "fallback", "fresh", "clients"):
+            docker("volume", "rm", "relay-" + name, check=False)

@@ -58,7 +58,8 @@ EXPOSE 8080
 COPY --from=api-build /app .
 COPY --from=migrator-build /app ./migrator/
 RUN install -d -o app -g app -m 0700 /data
-ENV HOME=/data DOTNET_CLI_HOME=/data DataProtection__KeysPath=/data/keys
+COPY --from=api-build --chown=app:app /app/model_pricing.json /data/model_pricing.json
+ENV HOME=/data DOTNET_CLI_HOME=/data DataProtection__KeysPath=/data/keys ModelPricing__LocalPath=/data/model_pricing.json
 VOLUME ["/data"]
 
 # 拷贝前端构建结果到后端的 wwwroot 目录，让 ASP.NET Core 直接托管静态 SPA 文件

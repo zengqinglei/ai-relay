@@ -13,7 +13,8 @@ using Leistd.Ddd.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.AspNetCore.DataProtection;
+using AiRelay.Domain.Shared.Security.Aes.Options;
+using Microsoft.Extensions.Options;
 using AiRelay.Infrastructure.Persistence.EntityConfigurations;
 using Leistd.BackgroundJobs.EntityFrameworkCore;
 using Leistd.BackgroundJobs.EntityFrameworkCore.Entities;
@@ -26,7 +27,7 @@ public class AiRelayDbContext(
     DbContextOptions<AiRelayDbContext> options,
     IServiceProvider? serviceProvider) : BaseDbContext(options, serviceProvider)
 {
-    internal IDataProtectionProvider? KeyRing { get; } = serviceProvider?.GetService<IDataProtectionProvider>();
+    internal EncryptionOptions? Encryption { get; } = serviceProvider?.GetService<IOptions<EncryptionOptions>>()?.Value;
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -87,9 +88,9 @@ public class AiRelayDbContext(
         modelBuilder.ConfigureBaseEntities();
         modelBuilder.ConfigureApiKeys();
         modelBuilder.ConfigureProviders();
-        var credentials = new AccountTokenProtection(KeyRing).Converter();
-        modelBuilder.Entity<AccountToken>().Property(x => x.AccessToken).HasConversion(credentials);
-        modelBuilder.Entity<AccountToken>().Property(x => x.RefreshToken).HasConversion(credentials);
+        var credentials = new AccountTokenProtection(Encryption);
+        modelBuilder.Entity<AccountToken>().Property(x => x.AccessToken).HasConversion(credentials.Converter("AccessToken"));
+        modelBuilder.Entity<AccountToken>().Property(x => x.RefreshToken).HasConversion(credentials.Converter("RefreshToken"));
         modelBuilder.ConfigureUsageRecords();
         modelBuilder.ConfigureChatSessions();
         // 认证相关实体配置

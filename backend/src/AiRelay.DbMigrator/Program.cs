@@ -2,8 +2,6 @@ using AiRelay.DbMigrator;
 using AiRelay.Domain.Shared.Security.Aes.Options;
 using AiRelay.Infrastructure;
 using AiRelay.Infrastructure.Shared.Security.Aes;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.Options;
 using AiRelay.DbMigrator.Runners;
 using Leistd.DependencyInjection.DynamicProxy.Registration;
@@ -24,7 +22,7 @@ for (var index = 0; index < args.Length; index++)
     var argument = args[index];
     switch (argument)
     {
-        case "--upgrade-v1" or "--rotate-accounts" or "--rotate-api-keys" or "--clean-usage-headers":
+        case "--upgrade-v1" or "--rotate-api-keys" or "--clean-usage-headers":
             if (relayCommand != null) { Console.Error.WriteLine("Specify one migration command."); return 2; }
             relayCommand = argument;
             break;
@@ -138,14 +136,6 @@ try
         }
         else if (relayCommand != "--clean-usage-headers")
         {
-            if (relayCommand == "--upgrade-v1" && !apply)
-                builder.Services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
-            else
-            {
-                builder.Services.AddAiRelayDataProtection(builder.Configuration, builder.Environment);
-                if (!apply)
-                    builder.Services.AddDataProtection().DisableAutomaticKeyGeneration();
-            }
             builder.Services.AddScoped<LegacyUpgradeRunner>();
         }
     }
@@ -159,6 +149,7 @@ try
     }
     if (relayCommand != null)
     {
+        await host.StartAsync();
         var services = scope.ServiceProvider;
         var stopping = host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
         if (relayCommand == "--rotate-api-keys")
@@ -181,15 +172,8 @@ try
             await UsageHeaderCleanup.RunAsync(builder.Configuration, apply, stopping);
             return 0;
         }
-        if (relayCommand == "--rotate-accounts" && apply)
-        {
-            // 先增加新密钥，保留旧密钥。即使后续事务回滚，原密文仍能读取。
-            var now = DateTimeOffset.UtcNow;
-            var lifetime = services.GetRequiredService<IOptions<KeyManagementOptions>>().Value.NewKeyLifetime;
-            services.GetRequiredService<IKeyManager>().CreateNewKey(now, now.Add(lifetime));
-        }
         return await services.GetRequiredService<LegacyUpgradeRunner>()
-            .RunAsync(relayCommand == "--upgrade-v1", apply, stopping);
+            .RunAsync(apply, stopping);
     }
     if (serviceAccessManifest is { } manifestPath)
     {
@@ -269,8 +253,7 @@ static void WriteUsage()
     Console.WriteLine("  --apply        Apply the pending migrations.");
     Console.WriteLine("  --upgrade-v1   Check a supported 1.x schema and report incompatible rows.");
     Console.WriteLine("  --clean-usage-headers  Check or clean historical headers in batches after upgrade.");
-    Console.WriteLine("  --rotate-accounts  Check protected accounts and rotate the key ring on apply.");
-    Console.WriteLine("  --rotate-api-keys  Check API key encryption and re-encrypt on apply.");
+    Console.WriteLine("  --rotate-api-keys  Check API key and account encryption and re-encrypt both on apply.");
     Console.WriteLine("  Upgrades and rotations write only with --apply --backup-confirmed.");
     Console.WriteLine("  --reset-two-factor <user-id>  Preview turning off a user's two-factor authentication");
     Console.WriteLine("                 (secret, recovery codes and sessions) when no one can reset it online; add --apply to persist.");
