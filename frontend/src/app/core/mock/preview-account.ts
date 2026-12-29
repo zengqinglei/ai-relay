@@ -7,7 +7,7 @@ export const PREVIEW_ACCOUNT = new InjectionToken<{
   password: string;
   label: Record<
     string,
-    { login: string; preview: string; simulate: string; granted: string; demo: string }
+    { login: string; preview: string; simulate: string; granted: string; demo: string; badge:string; badgeTag:string }
   >;
 }>('PREVIEW_ACCOUNT');
 

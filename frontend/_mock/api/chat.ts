@@ -122,7 +122,16 @@ export const CHAT_API = {
             { length: 20 },
             (_, i) => `\n\n${`Streaming ${i + 1} · ${row.modelId}\n\n`.repeat(5)}`,
           )
-        : ['**', row.modelId, '**', '\n\n', 'Preview', ' · ', 'Streaming', ...(scenario === 'error' || scenario === 'disconnect' ? [] : [' · ', 'OK'])];
+        : [
+            '**',
+            row.modelId,
+            '**',
+            '\n\n',
+            'Preview',
+            ' · ',
+            'Streaming',
+            ...(scenario === 'error' || scenario === 'disconnect' ? [] : [' · ', 'OK']),
+          ];
     return new PreviewStream(
       parts,
       () => append(row, 'assistant', parts.join('')),

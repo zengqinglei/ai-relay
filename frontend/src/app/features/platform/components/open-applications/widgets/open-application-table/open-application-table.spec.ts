@@ -208,14 +208,14 @@ describe('OpenApplicationTable', () => {
         '[data-testid="open-app-permissions-summary"]',
       )!;
       expect(summary.textContent).toMatch(NOT_CONFIGURED);
-      expect(summary.textContent).toContain('(3)');
+      expect(cell.querySelector('[data-testid="permission-count"]')?.textContent).toContain('+3');
       const panel = await openPanel(
         cell.querySelector<HTMLElement>('[data-readonly-list-trigger]')!,
       );
       expect(panelLabels(panel)).toEqual(permissions);
     });
 
-    it('keeps the grant summary and the total on the trigger', async () => {
+    it('keeps the first grant and remaining count on the trigger', async () => {
       const permissions = ['gt:authorization_code', 'gt:refresh_token', 'ept:token'];
       const host = await render([{ ...application('portal', 'Portal'), permissions }]);
       const cell = cellOf(host, 'Capabilities|colPermissions');
@@ -223,8 +223,8 @@ describe('OpenApplicationTable', () => {
       const summary = cell.querySelector<HTMLElement>(
         '[data-testid="open-app-permissions-summary"]',
       )!;
-      expect(summary.textContent).toContain('authorization_code / refresh_token');
-      expect(summary.textContent).toContain('(3)');
+      expect(summary.textContent).toMatch(/Authorization code|openApp\.permission\.authorizationCode/);
+      expect(cell.querySelector('[data-testid="permission-count"]')?.textContent).toContain('+2');
       expect(
         cell.querySelector('[data-readonly-list-trigger]')!.getAttribute('aria-label'),
       ).toMatch(/Portal/);

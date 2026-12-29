@@ -6,7 +6,8 @@ import {
 } from '../../src/app/shared/dtos/account-token.dto';
 import { MockException, MockRequest, MockResponse } from '../core/models';
 import { PreviewStream } from '../core/preview-stream';
-import { hasPermission, requirePermission } from './authorization';
+import {getCurrentUser} from '../utils/current-user';
+import { requirePermission } from './authorization';
 
 const projects = ['Atlas', 'Studio', 'Orbit', 'Beacon', 'Nova', 'Delta'];
 export const accounts: AccountTokenOutputDto[] = Array.from({ length: 24 }, (_, i) => {
@@ -101,10 +102,27 @@ function fields(body: CreateAccountTokenInputDto) {
   };
 }
 
+const authorizations=new Map<string,{userId:string;provider:string;accountId:string;expires:number}>();
+function invalidSession():never{throw new MockException(400,{code:'Relay:InvalidRequest'});}
+function redeem(body:CreateAccountTokenInputDto,account?:AccountTokenOutputDto){
+  if(!body.sessionId){
+    if(body.authCode||(!account && body.authMethod==='OAuth'))invalidSession();
+    return;
+  }
+  const entry=authorizations.get(body.sessionId);
+  authorizations.delete(body.sessionId);
+  if(!entry||entry.userId!==getCurrentUser()?.id||entry.provider!==(account?.provider??body.provider)||entry.accountId!==(account?.id??'')||entry.expires<=Date.now())invalidSession();
+}
 export const ACCOUNT_API = {
-  'GET /api/v1/account-tokens/oauth-url': () => {
-    if (!hasPermission(PERMISSIONS.accounts.create)) requirePermission(PERMISSIONS.accounts.update);
-    return { authUrl: '', sessionId: 'preview' };
+  'GET /api/v1/account-tokens/oauth-url': ({queryParams}:MockRequest) => {
+    const accountId=String(queryParams['accountId']??'');
+    const provider=String(queryParams['provider']??'');
+    requirePermission(accountId?PERMISSIONS.accounts.update:PERMISSIONS.accounts.create);
+    const userId=getCurrentUser()?.id;
+    if(!userId || (accountId && !accounts.some(item=>item.id===accountId&&item.provider===provider)))invalidSession();
+    const sessionId=crypto.randomUUID();
+    authorizations.set(sessionId,{accountId,userId,provider,expires:Date.now()+30*60*1000});
+    return { authUrl:'',sessionId };
   },
   'GET /api/v1/account-tokens/provider/:provider/models': ({ params }: MockRequest) => {
     const models: Record<string, string[]> = {
@@ -160,6 +178,7 @@ export const ACCOUNT_API = {
   },
   'POST /api/v1/account-tokens': ({ body }: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.create);
+    redeem(body);
     const account: AccountTokenOutputDto = {
       ...fields(body),
       id: crypto.randomUUID(),
@@ -182,8 +201,11 @@ export const ACCOUNT_API = {
     accounts.unshift(account);
     return account;
   },
-  'PUT /api/v1/account-tokens/:id': (req: MockRequest) =>
-    Object.assign(find(req, true), fields(req.body)),
+  'PUT /api/v1/account-tokens/:id': (req: MockRequest) => {
+    const row=find(req,true);
+    redeem(req.body,row);
+    return Object.assign(row, fields(req.body));
+  },
   'PATCH /api/v1/account-tokens/:id/enable': (req: MockRequest) => toggle(req, true),
   'PATCH /api/v1/account-tokens/:id/disable': (req: MockRequest) => toggle(req, false),
 };

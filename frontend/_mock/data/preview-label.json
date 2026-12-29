@@ -4,13 +4,17 @@
     "simulate": "模拟授权",
     "granted": "已完成演示授权",
     "preview": "演示环境，请勿输入真实凭据",
-    "demo": "预览中不会生成真实密钥"
+    "demo": "预览中不会生成真实密钥",
+    "badge": "AI Relay 2.0 开发中",
+    "badgeTag": "预览"
   },
   "en": {
     "login": "Sign in with the demo account",
     "simulate": "Simulate authorization",
     "granted": "Demo authorization completed",
     "preview": "Demo mode. Do not enter real credentials.",
-    "demo": "No real key is issued in the preview"
+    "demo": "No real key is issued in the preview",
+    "badge": "AI Relay 2.0 in development",
+    "badgeTag": "Preview"
   }
 }

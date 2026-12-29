@@ -4,7 +4,7 @@
     disableClose
     [closeOnOutsidePointerEvents]="false"
     state="open"
-    (stateChanged)="$event === 'closed' && closed.emit()"
+    (stateChanged)="$event === 'closed' && close()"
   >
     <hlm-dialog-content appImeGuard *hlmDialogPortal [showCloseButton]="false" class="sm:max-w-2xl">
       <hlm-dialog-header
@@ -441,6 +441,6 @@
         #guard="appDialogClose"
         [dirty]="fields().dirty()"
         [busy]="fields().submitting()"
-        (dismissed)="closed.emit()"
+        (dismissed)="close()"
       /> </hlm-dialog-content></hlm-dialog
 ></ng-container>

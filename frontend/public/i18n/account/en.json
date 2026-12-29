@@ -252,21 +252,21 @@
     },
     "note": "Open source · Self-hosted · Multi-provider",
     "register": {
-      "headlineLead": "Sign up and get",
-      "headlineAccent": "a workspace ready to use",
-      "subtitle": "Getting started takes about a minute",
+      "headlineLead": "Join AI Relay",
+      "headlineAccent": "Use multiple models",
+      "subtitle": "Choose a group to start a chat or create an API subscription.",
       "highlights": {
         "protection": {
           "title": "Sign-in protection on by default",
           "description": "Repeated failures lock the account; turn on two-factor any time"
         },
         "workspace": {
-          "title": "Your own workspace",
-          "description": "Profile, preferences and signed-in devices in one place"
+          "title": "Chats and subscriptions",
+          "description": "Switch models and manage API access by project."
         },
         "access": {
-          "title": "Access that follows your role",
-          "description": "Administrators grant features by role, so you see what you need"
+          "title": "Usage and costs",
+          "description": "Review requests, tokens and cost by model."
         }
       }
     }

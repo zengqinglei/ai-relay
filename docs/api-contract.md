@@ -58,7 +58,7 @@
 
 ## F3 账号授权和测试
 
-- GET /api/v1/account-tokens/oauth-url 传 provider，返回 authUrl、sessionId。按 1.x 将授权码或回调 URL 中的 code 与 sessionId 一并提交账号创建或更新。Antigravity 仅 OAuth，OpenAICompatible 仅 ApiKey。预览只模拟成功状态，不访问厂商。
+- GET /api/v1/account-tokens/oauth-url 新建仅传 provider，需要 App.AccountTokens.Create。重新授权还须传目标 accountId，需要 App.AccountTokens.Update。返回 authUrl、sessionId。会话绑定当前用户、厂商和用途，有效 30 分钟，领取后无论成功与否均失效。过期、重复或上下文不符返回 HTTP 400 和 Relay:InvalidRequest，保留其他输入并重新获取授权。按 1.x 将授权码或回调 URL 中的 code 与 sessionId 一并提交账号创建或更新。Antigravity 仅 OAuth，OpenAICompatible 仅 ApiKey。预览只模拟成功状态，不访问厂商。
 - GET /api/v1/account-tokens/provider/{provider}/models 可传 accountId，返回 label、value 及可选 category、vendor。白名单为 modelWhites 数组，映射为 modelMapping 对象。关联分组用 providerGroupIds。
 - POST /api/v1/account-tokens/{id}/model-test 传 modelId 和 message。SSE data 为 ChatStreamEvent，支持 content、reasoningContent 和 isComplete 或 [DONE] 结束标记。取消订阅中止 HTTP 请求。
 

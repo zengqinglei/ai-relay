@@ -6,8 +6,6 @@
     "docs": "文档"
   },
   "hero": {
-    "badgeTag": "预览",
-    "badge": "AI Relay 2.0 开发中",
     "titleLead": "一个入口，连接多种模型",
     "titleAccent": "每次调用都有记录",
     "subtitle": "在一个工作区使用 OpenAI、Claude 和 Gemini。按团队分配订阅，跟踪模型调用、缓存命中和费用。",
@@ -34,10 +32,6 @@
     "identityDesc": "分别授予查看、创建和编辑权限，通过操作记录追踪重要变更。",
     "subscriptionTitle": "按项目管理订阅",
     "subscriptionDesc": "为不同项目建立订阅，按顺序绑定分组，并按需设置到期时间。"
-  },
-  "stats": {
-    "capabilities": "种核心功能",
-    "languages": "种界面语言"
   },
   "cta": {
     "title": "进入 AI Relay",

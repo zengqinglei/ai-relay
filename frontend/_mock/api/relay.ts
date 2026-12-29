@@ -311,7 +311,10 @@ export const RELAY_API = Object.fromEntries(
         requirePermission(
           (key.includes('/api-keys') ? PERMISSIONS.subscriptions : PERMISSIONS.groups)[action],
         );
-      if (key === 'GET /api/v1/provider-groups' && sessionStorage.getItem('previewListFailure') === 'groups') {
+      if (
+        key === 'GET /api/v1/provider-groups' &&
+        sessionStorage.getItem('previewListFailure') === 'groups'
+      ) {
         sessionStorage.removeItem('previewListFailure');
         throw new MockException(503);
       }
