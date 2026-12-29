@@ -42,6 +42,23 @@ public sealed class IdentityCompatibilityTests(ProjectWebApplicationFactory fact
         Assert.Equal(HttpStatusCode.Forbidden, workspace.StatusCode);
         using var users = await client.GetAsync("/api/v1/users");
         Assert.Equal(HttpStatusCode.Forbidden, users.StatusCode);
+        using var machineDirectory = await client.GetAsync("/internal/v1/systems");
+        Assert.Equal(HttpStatusCode.OK, machineDirectory.StatusCode);
+
+        // 同一用户的标识和用户名分别与两个机器客户端重合。授权码令牌仍是用户，不能进入机器目录。
+        await CreateServiceClientAsync(admin.Client, member.Username, [resource]);
+        using var login = await Factory.LoginAsync(member.Username, TestPassword);
+        var (webId, webSecret) = await CreateClientAsync(admin.Client, "profile", resource);
+        var personal = await AuthorizeAndExchangeAsync(Factory, login, webId, webSecret, $"profile {resource}");
+        using var human = CreateHttpsClient(Factory);
+        human.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", personal.AccessToken);
+        var info = await human.GetFromJsonAsync<JsonElement>("/connect/userinfo");
+        Assert.Equal(member.Id, info.GetProperty("sub").GetGuid());
+        Assert.Equal(member.Username, info.GetProperty("preferred_username").GetString());
+        using var userWorkspace = await human.GetAsync("/api/v1/workspace/api-keys");
+        Assert.Equal(HttpStatusCode.OK, userWorkspace.StatusCode);
+        using var denied = await human.GetAsync("/internal/v1/systems");
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
     }
 
     [Fact]
