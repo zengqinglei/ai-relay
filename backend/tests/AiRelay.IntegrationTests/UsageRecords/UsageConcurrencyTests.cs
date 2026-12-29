@@ -12,6 +12,7 @@ using AiRelay.Domain.ChatSessions.Entities;
 using AiRelay.Domain.ChatSessions.Repositories;
 using Microsoft.Extensions.Options;
 using AiRelay.Domain.ProviderAccounts.Entities;
+using AiRelay.Domain.Shared.ExternalServices.ModelProvider;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.ProviderGroups.Repositories;
@@ -268,17 +269,19 @@ public class UsageConcurrencyTests : IAsyncLifetime
     public async Task ChatSessionAppService_SendMessageAsync_InsertsBothMessagesOnce()
     {
         var userId = Guid.NewGuid();
-        var session = new ChatSession(userId, "session", null, "model");
-        First.Add(session);
+        var group = new ProviderGroup("chat", null);
+        var session = new ChatSession(userId, "session", group.Id, "a");
+        First.AddRange(group, new ProviderGroupAccountRelation(group.Id, _account.Id), session);
         await First.SaveChangesAsync();
         First.ChangeTracker.Clear();
         var services = _first.ServiceProvider;
+        var models = services.GetRequiredService<IModelProvider>();
         var service = new ChatSessionAppService(
             services.GetRequiredService<IChatSessionRepository>(),
             services.GetRequiredService<IRepository<ChatMessage, Guid>>(),
             services.GetRequiredService<IProviderGroupRepository>(),
             services.GetRequiredService<IProviderGroupAccountRelationRepository>(),
-            new ChatExecution(), null!, null!, null!, null!, new CurrentUser(new Principal(userId), Options.Create(new ClaimTypeOptions())),
+            new ChatExecution(), new(null!, models), models, null!, new CurrentUser(new Principal(userId), Options.Create(new ClaimTypeOptions())),
             services.GetRequiredService<IQueryableAsyncExecuter>(), NullLogger<ChatSessionAppService>.Instance);
         await foreach (var item in service.SendMessageAsync(session.Id, new() { Content = "question" },
                            new WorkspaceChatRequestContextDto(new Dictionary<string, string>(), "/chat", null)))

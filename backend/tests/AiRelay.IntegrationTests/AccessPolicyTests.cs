@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
+using AiRelay.Domain.ProviderAccounts.Entities;
+using AiRelay.Domain.ProviderGroups.Entities;
 using AiRelay.Domain.UsageRecords.Entities;
 using AiRelay.Domain.UsageRecords.ValueObjects;
 using AiRelay.Api.Auth.Authorization;
@@ -189,6 +191,39 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
         var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
         var account = await db.AccountTokens.SingleAsync(x => x.Id == id);
         Assert.True(string.Equals(account.AccessToken, credential, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Chat_rechecks_group_and_model_visibility_and_hides_foreign_sessions()
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var user = await CreateUserAsync(admin.Client);
+        using var member = await Factory.LoginAsync(user.Username, TestPassword);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        var group = new ProviderGroup("private", null, [user.Id]);
+        var account = new AccountToken(Provider.Claude, AuthMethod.ApiKey, "limited", 1, modelWhites: ["available"]);
+        db.AddRange(group, account, new ProviderGroupAccountRelation(group.Id, account.Id));
+        await db.SaveChangesAsync();
+        const string sessions = "/api/v1/chat-sessions";
+        var options = $"{sessions}/model-options?providerGroupId={group.Id}";
+        using var warmed = await member.Client.GetAsync(options);
+        warmed.EnsureSuccessStatusCode();
+        using var denied = await admin.Client.GetAsync(options);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var unavailable = await member.Client.PostAsJsonAsync(sessions, new { providerGroupId = group.Id, modelId = "other" });
+        Assert.Equal(HttpStatusCode.NotFound, unavailable.StatusCode);
+        using var created = await member.Client.PostAsJsonAsync(sessions, new { providerGroupId = group.Id, modelId = "available" });
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var path = $"{sessions}/{id}";
+        using var foreign = await admin.Client.GetAsync(path);
+        using var messages = await admin.Client.GetAsync($"{path}/messages");
+        using var send = await admin.Client.PostAsJsonAsync($"{path}/messages", new { content = "message" });
+        using var delete = await admin.Client.DeleteAsync(path);
+        foreach (var response in new[] { foreign, messages, send, delete })
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.False(await db.ChatMessages.AnyAsync(x => x.SessionId == id));
     }
 
     // 仅比较行版本，无需读取列值。被拒操作会留下审计记录，认证也会更新会话最后活动时间。

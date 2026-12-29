@@ -20,7 +20,6 @@ using AiRelay.Domain.Shared.Errors;
 using Leistd.ObjectMapping.Abstractions;
 using Leistd.Security.Users;
 
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace AiRelay.Application.ChatSessions.AppServices;
@@ -37,13 +36,10 @@ public class ChatSessionAppService(
     AccountModelResolverDomainService accountModelResolver,
     IModelProvider modelProvider,
     IObjectMapper objectMapper,
-    IMemoryCache memoryCache,
     ICurrentUser currentUser,
     IQueryableAsyncExecuter asyncExecuter,
     ILogger<ChatSessionAppService> logger) : BaseAppService, IChatSessionAppService
 {
-    private static readonly TimeSpan ModelOptionsCacheDuration = TimeSpan.FromMinutes(5);
-
     public async Task<List<ChatSessionOutputDto>> GetListAsync(CancellationToken cancellationToken = default)
     {
         var userId = currentUser.Id!.Value;
@@ -106,20 +102,7 @@ public class ChatSessionAppService(
 
     public async Task<ChatSessionOutputDto> CreateAsync(CreateChatSessionInputDto input, CancellationToken cancellationToken = default)
     {
-        if (input.ProviderGroupId.HasValue)
-        {
-            await EnsureProviderGroupAsync(input.ProviderGroupId.Value, cancellationToken);
-        }
-
-        if (input.AccountId.HasValue)
-        {
-            if (!input.ProviderGroupId.HasValue)
-            {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "Select a provider group for a fixed account");
-            }
-
-            await EnsureAccountBelongsToGroupAsync(input.ProviderGroupId.Value, input.AccountId.Value, cancellationToken);
-        }
+        await EnsureModelAsync(input.ProviderGroupId, input.AccountId, input.ModelId, cancellationToken);
 
         var session = new ChatSession(
             currentUser.Id!.Value,
@@ -137,22 +120,8 @@ public class ChatSessionAppService(
     {
         var session = await GetOwnedSessionAsync(id, includeMessages: false, cancellationToken);
         var providerGroupId = input.UseAutoProviderGroup ? null : input.ProviderGroupId ?? session.ProviderGroupId;
-        var accountId = input.AccountId ?? session.AccountId;
-
-        if (input.ProviderGroupId.HasValue)
-        {
-            await EnsureProviderGroupAsync(providerGroupId!.Value, cancellationToken);
-        }
-
-        if (accountId.HasValue)
-        {
-            if (!providerGroupId.HasValue)
-            {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "Select a provider group for a fixed account");
-            }
-
-            await EnsureAccountBelongsToGroupAsync(providerGroupId.Value, accountId.Value, cancellationToken);
-        }
+        if (input.ProviderGroupId.HasValue || input.UseAutoProviderGroup || input.AccountId.HasValue || input.ModelId != null)
+            await EnsureModelAsync(providerGroupId, input.AccountId, input.ModelId ?? session.ModelId, cancellationToken);
 
         session.Update(input.Title, input.ProviderGroupId, input.ModelId, input.AccountId, input.UseAutoProviderGroup);
         await chatSessionRepository.UpdateAsync(session, cancellationToken: cancellationToken);
@@ -172,15 +141,12 @@ public class ChatSessionAppService(
         Guid? providerGroupId = null,
         CancellationToken cancellationToken = default)
     {
-        var cacheKey = providerGroupId.HasValue
-            ? $"workspace-chat:model-options:{providerGroupId.Value:N}"
-            : $"workspace-chat:model-options:all:{currentUser.Id!.Value:N}";
+        return await ResolveVisibleModelsAsync(providerGroupId, null, cancellationToken);
+    }
 
-        if (memoryCache.TryGetValue(cacheKey, out IReadOnlyList<ChatModelOptionOutputDto>? cached) && cached != null)
-        {
-            return cached;
-        }
-
+    private async Task<IReadOnlyList<ChatModelOptionOutputDto>> ResolveVisibleModelsAsync(
+        Guid? providerGroupId, Guid? accountId, CancellationToken cancellationToken)
+    {
         List<AccountToken> accounts;
         HashSet<Guid> visibleGroupIds = [];
         // accountId → 首个可见 groupId 的 lookup（仅无指定 providerGroupId 时使用）
@@ -188,7 +154,8 @@ public class ChatSessionAppService(
         Dictionary<Guid, ProviderGroup> groupLookup;
         if (providerGroupId.HasValue)
         {
-            await EnsureProviderGroupAsync(providerGroupId.Value, cancellationToken);
+            var group = await providerGroupRepository.GetVisibleByIdAsync(providerGroupId.Value, currentUser.Id!.Value, cancellationToken)
+                ?? throw new BusinessException(RelayErrorCodes.NotFound, "Group not found.");
 
             var candidates = await relationRepository.GetCandidatesAsync(providerGroupId.Value, cancellationToken: cancellationToken);
             accounts = candidates
@@ -197,8 +164,6 @@ public class ChatSessionAppService(
                 .DistinctBy(x => x.Id)
                 .ToList();
 
-            var group = await providerGroupRepository.GetVisibleByIdAsync(providerGroupId.Value, currentUser.Id!.Value, cancellationToken)
-                ?? throw new BusinessException(RelayErrorCodes.NotFound, $"Group not found: {providerGroupId.Value}");
             groupLookup = new Dictionary<Guid, ProviderGroup>(1) { [group.Id] = group };
         }
         else
@@ -222,7 +187,7 @@ public class ChatSessionAppService(
         }
 
         var result = new Dictionary<string, ChatModelOptionOutputDto>(StringComparer.OrdinalIgnoreCase);
-        foreach (var account in accounts.Where(x => x.IsAvailable()))
+        foreach (var account in accounts.Where(x => (!accountId.HasValue || x.Id == accountId) && x.IsAvailable()))
         {
             foreach (var model in await ResolveModelOptionsAsync(account, cancellationToken))
             {
@@ -262,7 +227,6 @@ public class ChatSessionAppService(
             .ThenBy(x => x.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        memoryCache.Set(cacheKey, output, ModelOptionsCacheDuration);
         return output;
     }
 
@@ -273,11 +237,13 @@ public class ChatSessionAppService(
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         var session = await GetOwnedSessionAsync(id, includeMessages: true, cancellationToken);
+        await EnsureModelAsync(session.ProviderGroupId, session.AccountId, session.ModelId, cancellationToken);
         var userMessage = session.CreateUserMessage(input.Content, input.Attachments);
 
         await chatSessionRepository.UpdateAsync(session, cancellationToken: cancellationToken);
         await chatMessageRepository.InsertAsync(userMessage, cancellationToken: cancellationToken);
-        session.Messages.Add(userMessage);
+        if (!session.Messages.Contains(userMessage))
+            session.Messages.Add(userMessage);
 
         var assistantContent = new StringBuilder();
         var assistantReasoningContent = new StringBuilder();
@@ -349,25 +315,15 @@ public class ChatSessionAppService(
         return session;
     }
 
-    private async Task EnsureProviderGroupAsync(Guid providerGroupId, CancellationToken cancellationToken)
+    private async Task EnsureModelAsync(Guid? groupId, Guid? accountId, string modelId, CancellationToken cancellationToken)
     {
-        if (await providerGroupRepository.GetVisibleByIdAsync(providerGroupId, currentUser.Id!.Value, cancellationToken) == null)
-        {
-            throw new BusinessException(RelayErrorCodes.NotFound, $"Group not found: {providerGroupId}");
-        }
-    }
+        if (accountId.HasValue && !groupId.HasValue)
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Select a provider group for a fixed account.");
 
-    private async Task EnsureAccountBelongsToGroupAsync(Guid providerGroupId, Guid accountId, CancellationToken cancellationToken)
-    {
-        var relationQuery = await relationRepository.GetQueryableAsync(cancellationToken);
-        var exists = await asyncExecuter.AnyAsync(
-            relationQuery.Where(x => x.ProviderGroupId == providerGroupId && x.AccountTokenId == accountId && x.IsActive),
-            cancellationToken);
-
-        if (!exists)
-        {
-            throw new BusinessException(RelayErrorCodes.NotFound, $"Account {accountId} is not bound to group {providerGroupId}");
-        }
+        // 分组授权可随时收回。模型目录仍由领域服务缓存，每次操作重新核对当前可见范围。
+        var options = await ResolveVisibleModelsAsync(groupId, accountId, cancellationToken);
+        if (!options.Any(option => string.Equals(option.Value, modelId, StringComparison.OrdinalIgnoreCase)))
+            throw new BusinessException(RelayErrorCodes.NotFound, "Model not found.");
     }
 
     private async Task<IReadOnlyList<ChatModelOptionOutputDto>> ResolveModelOptionsAsync(

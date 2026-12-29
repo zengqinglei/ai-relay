@@ -77,7 +77,7 @@ public sealed class ChatSessionController(
                 await Response.Body.FlushAsync(cancellationToken);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (Response.HasStarted && ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Chat stream failed: SessionId={SessionId}", id);
 

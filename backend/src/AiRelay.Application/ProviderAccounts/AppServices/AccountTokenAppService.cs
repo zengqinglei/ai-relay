@@ -3,6 +3,7 @@ using AiRelay.Application.Permissions.Provider;
 using Leistd.OperationRecords.Models;
 using Leistd.OperationRecords.Recording;
 using Leistd.Data.Querying;
+using Leistd.UnitOfWork;
 using AiRelay.Application.Shared.Paging;
 using AiRelay.Application.ProviderAccounts.Dtos;
 using AiRelay.Domain.ProviderAccounts.DomainServices;
@@ -32,6 +33,7 @@ namespace AiRelay.Application.ProviderAccounts.AppServices;
 /// 账户令牌应用服务
 /// </summary>
 public class AccountTokenAppService(
+    IUnitOfWorkManager unitOfWorkManager,
     IOperationRecorder operationRecorder,
     IRepository<AccountToken, Guid> accountTokenRepository,
     IRepository<ProviderGroupAccountRelation, Guid> relationRepository,
@@ -493,6 +495,8 @@ public class AccountTokenAppService(
         await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenCreated,
             OperationTarget.For(accountToken.Id), PermissionConstant.AccountTokens.Create, cancellationToken);
         logger.LogInformation("Created account: {Name}({Provider}-{AuthMethod})", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
+        if (unitOfWorkManager.Current is { } unit)
+            await unit.SaveChangesAsync(cancellationToken);
         return await GetAsync(accountToken.Id, cancellationToken);
     }
 
@@ -614,6 +618,8 @@ public class AccountTokenAppService(
         await operationRecorder.RecordSucceededAsync(OperationRecordActions.AccountTokenUpdated,
             OperationTarget.For(id), PermissionConstant.AccountTokens.Update, cancellationToken);
         logger.LogInformation("Updated account: {Name}({Provider}-{AuthMethod})", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
+        if (unitOfWorkManager.Current is { } unit)
+            await unit.SaveChangesAsync(cancellationToken);
         return await GetAsync(id, cancellationToken);
     }
 
