@@ -113,3 +113,30 @@
 | 会话、用户、开放应用 | 同源登录、用户与角色、授权码及个人资料沿用 F5 和 F6 的模板契约。浏览器检查使用临时数据库和测试专用的本地上游。 |
 
 [浏览器联调脚本](../scripts/production-browser.mjs) 通过正式环境 URL 验证中英文与桌面、手机宽度。计费基线取自 [四种协议的请求与返回](../contracts/proxy/Cases/billing.json) 及 [独立测试价目](../contracts/proxy/prices.json)，不依赖外部模型或实时价格。
+
+## 2.0 候选版本页面清单
+
+下表为正式构建的同源路径。预览在 /ai-relay/ 下使用哈希路由，登录入口为 /ai-relay/#/auth/login。部分入口受注册策略、登录状态或管理权限控制。
+
+| 区域 | 页面与路径 |
+| --- | --- |
+| 公开入口 | 首页 `/`，旧入口 `/landing` 回到首页。登录、注册和找回在 `/auth/login`、`/auth/register`、`/auth/forgot-password`。 |
+| 身份验证 | `/auth/` 下的 two-factor、two-factor-setup、step-up、external-callback/:provider、logout-confirm、login-expired 和 logout-expired。无权限页为 `/forbidden`。 |
+| 平台业务 | `/platform` 仪表盘，子页 accounts（账号、授权、模型测试）、groups（分组）、subscriptions（订阅和 API Key）、usage（用量及详情）。 |
+| 平台管理 | `/platform/` 下的 open-applications、users、roles、operation-records、sign-ins、settings 及各设置分组，分别管理开放应用、用户、角色、操作记录、登录统计和系统设置。 |
+| 工作区 | `/workspace/` 下的 dashboard、chat、subscriptions 和 usage，分别提供个人仪表盘、聊天、我的订阅和用量日志。个人资料、安全和偏好位于 `/workspace/settings/` 下的 profile、security 和 preferences。 |
+
+### 与 1.x 的差异
+
+- 自定义上游返回 400、413、422 时，先按厂商专用规则处理签名、配额与限流。普通请求错误不触发共享账号熔断。每个候选账号仅尝试一次，允许再换一个账号。最终仍被拒绝时，代理返回最后一次上游状态和错误体。
+- 工作区用量改用字段白名单。前文列出了列表、详情与每次尝试的可见字段。管理端仍能查看脱敏后的上游诊断。客户端应使用服务端的 totalTokens，避免把已包含缓存命中的输入再次累加。
+- 聊天的请求错误可编辑后提交，也可直接重发。仅公开允许的错误文本。服务暂时不可用时提示稍后重试，不向个人用户显示账号、上游地址或内部异常。
+- 熔断时长向上取整并限制在 5 到 216000 秒之间。缓存、账号和模型状态、事件共用同一截止时间。联调使用 3 秒 Retry-After，观察账号从限流恢复正常后立即重发。
+- 开放应用移除 consentType，沿用模板的隐式同意行为。外部客户端仍可通过授权码和 PKCE 登录。前文给出了分页、枚举、语言偏好和个人访问范围的约定。
+
+### 已知限制
+
+- 历史 [bill-internal-json 返回 503 的运行](https://github.com/zengqinglei/ai-relay/actions/runs/52451511158) 缺少逐次诊断，原因未确认。后续的独立重放和连接复用检查不能反推当时的原因。
+- 不配置 Redis 时，账号并发上限不生效。需要限制并发的环境应配置 Redis。
+- Antigravity 经 `/v1/messages` 返回的用量仍需真实上游验证。联调使用受控模拟上游，未连接真实 AI 厂商或外部第三方登录。开放应用的本地授权码验证不覆盖第三方身份提供商。
+- 预览只使用演示数据。正式镜像与升级步骤见[部署和回退说明](operations/runbooks/relay-v2.md)。
