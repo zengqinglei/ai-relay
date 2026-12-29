@@ -170,7 +170,8 @@
     "slashNotAllowed": "Must not contain a slash (/).",
     "tenantDomainPattern": "Enter a domain such as example.com, without a port, path or wildcard.",
     "tenantChoiceRequired": "Choose the tenant to sign in to.",
-    "modelMapping": "Enter both model names. Each source must be unique."
+    "modelMapping": "Enter both model names. Each source must be unique.",
+    "invalidTime": "Enter a 24-hour time, for example 14:30."
   },
   "menu": {
     "platformManagement": "Platform management",

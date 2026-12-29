@@ -1,3 +1,4 @@
+import {formatAppDate} from '../../pipes/app-date-pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,7 +7,7 @@ import {
   inject,
   input,
   model,
-  output,
+  output,signal,
 } from '@angular/core';
 import { FormValueControl, transformedValue } from '@angular/forms/signals';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -56,6 +57,17 @@ export class DateTimeField implements FormValueControl<string | null> {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly id = `date-time-${++DateTimeField.sequence}`;
   protected readonly field = inject(BrnFieldControl);
+  readonly locale=input<string>();
+  protected readonly formatDay=computed(()=>{
+    const locale=this.locale();
+    return (date:Date)=>formatAppDate(date,'date',undefined,locale);
+  });
+  protected readonly editing=signal(false);
+  protected readonly displayTime=computed(()=>{
+    const time=this.parts().time;
+    if(!this.locale()||this.editing()||!validTime(time))return time;
+    return formatAppDate('2000-01-01T'+time+':00Z','time','UTC',this.locale());
+  });
   readonly label = input.required<string>();
   readonly timeZone = input.required<string | null>();
   readonly value = model<string | null>(null);
@@ -68,6 +80,7 @@ export class DateTimeField implements FormValueControl<string | null> {
       time: iso ? zonedClockTime(iso, this.zone()) : '',
     }),
     parse: ({ date, time }) => {
+      if(time&&!validTime(time))return {value:null,error:{kind:'invalidTime'}};
       if (!date || !time) return { value: null };
       const value = zonedDateTimeIso(date, time, this.zone());
       return value ? { value } : { value: null, error: { kind: 'nonexistentTime' } };
@@ -77,4 +90,8 @@ export class DateTimeField implements FormValueControl<string | null> {
   focus(options?: FocusOptions): void {
     this.host.nativeElement.querySelector('button')!.focus(options);
   }
+}
+
+function validTime(input:string){
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(input);
 }

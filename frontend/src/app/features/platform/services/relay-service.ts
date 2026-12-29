@@ -1,3 +1,6 @@
+import {expand,EMPTY,reduce,map} from 'rxjs';
+import {AuthorizationService} from '../../../core/services/authorization-service';
+import {PERMISSIONS} from '../../../shared/constants/permission.constants';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
@@ -29,6 +32,16 @@ export class ProviderGroupService {
     return this.http.get<PagedResultDto<ProviderGroupOutputDto>>(this.url, {
       params: new HttpParams({ fromObject: { ...query } }),
     });
+  }
+  private readonly auth=inject(AuthorizationService);
+  // Private groups may be managed without being available for personal subscriptions.
+  accountGroups(){
+    if(!this.auth.has(PERMISSIONS.groups.default))return this.visible();
+    const next=(offset:number)=>this.list({offset,limit:100}).pipe(map(page=>({...page,offset})));
+    return next(0).pipe(expand(page=>{
+      const offset=page.offset+page.items.length;
+      return page.items.length&&offset<page.totalCount?next(offset):EMPTY;
+    }),reduce((groups,page)=>groups.concat(page.items),[] as ProviderGroupOutputDto[]));
   }
   visible() {
     return this.http.get<ProviderGroupOutputDto[]>(`${this.url}/visible`);

@@ -23,5 +23,7 @@
   "clear": "Clear",
   "empty": "No matches",
   "default": "Default group",
-  "accounts": "Linked accounts"
+  "accounts": "Linked accounts",
+  "findRoute": "Filter protocols",
+  "noRoute": "No matching protocols"
 }

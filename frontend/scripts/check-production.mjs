@@ -16,9 +16,11 @@ if (
     'Expected a production build without mock implementations or preview configuration',
   );
 }
-for await (const file of glob(root + '/browser/**/*.js')) {
+const labels=JSON.parse(await readFile('_mock/data/preview-label.json','utf8'));
+const markers=['MOCK_ROUTE_NOT_FOUND',...Object.values(labels).flatMap(language=>Object.values(language))];
+for await (const file of glob(root + '/browser/**/*.{js,json,html}')) {
   const code = await readFile(file, 'utf8');
-  if (code.includes('Sign in with the demo account') || code.includes('MOCK_ROUTE_NOT_FOUND')) {
+  if (markers.some(marker=>code.includes(marker))) {
     throw new Error('Preview content found in production');
   }
 }

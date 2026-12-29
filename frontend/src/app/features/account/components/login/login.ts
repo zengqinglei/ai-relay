@@ -136,7 +136,7 @@ export class Login implements OnInit {
   protected readonly preview = inject(PREVIEW_ACCOUNT, { optional: true });
 
   protected get previewLabel(): string | undefined {
-    return this.preview?.label[this.transloco.getActiveLang()];
+    return this.preview?.label[this.transloco.getActiveLang()]?.login;
   }
 
   protected async signInDemo(): Promise<void> {

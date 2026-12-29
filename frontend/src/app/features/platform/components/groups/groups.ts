@@ -1,3 +1,4 @@
+import {ReadonlyListPopover} from '../../../../shared/components/readonly-list-popover/readonly-list-popover';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -59,7 +60,7 @@ import { GroupEditor } from './widgets/groups-editor/groups-editor';
 @Component({
   selector: 'app-groups',
   imports: [
-    PageHeader,
+    ReadonlyListPopover,PageHeader,
     RelayTable,
     TranslocoDirective,
     NgIcon,
@@ -92,6 +93,9 @@ import { GroupEditor } from './widgets/groups-editor/groups-editor';
 })
 export class Groups {
   private readonly service = inject(ProviderGroupService);
+  protected protocols(row:ProviderGroupOutputDto){
+    return row.supportedRouteProfiles.map(id=>({id,label:this.enumNames()[id]??id}));
+  }
   protected readonly enumNames = translateObjectSignal('relay.labels');
   private readonly route = inject(ActivatedRoute);
   private readonly layout = inject(LayoutService);

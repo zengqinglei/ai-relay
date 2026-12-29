@@ -98,12 +98,12 @@
                 (click)="authorize()"
                 data-testid="account-authorize"
               >
-                {{ demo ? t('accounts.simulate') : t('accounts.authorize') }}
+                {{ demo ? preview()?.simulate : t('accounts.authorize') }}
               </button>
               @if (authorization(); as session) {
                 @if (demo) {
                   <span data-testid="demo-authorized" class="text-sm">{{
-                    t('accounts.granted')
+                    preview()?.granted
                   }}</span>
                 } @else {
                   <a hlmBtn [href]="session.authUrl" target="_blank" rel="noopener noreferrer">{{
@@ -139,7 +139,7 @@
             }
           } @else {
             @if (demo) {
-              <p class="text-muted-foreground text-sm">{{ t('accounts.preview') }}</p>
+              <p class="text-muted-foreground text-sm">{{ preview()?.preview }}</p>
             }
             <hlm-field>
               <label hlmFieldLabel for="editor-credential">{{ t('accounts.credential') }}</label>
@@ -150,7 +150,6 @@
                 class="w-full"
                 autocomplete="new-password"
                 [formField]="fields.credential"
-                [placeholder]="account() ? t('accounts.keep') : ''"
               />
               @if (account()) {
                 <p class="text-muted-foreground text-xs">{{ t('accounts.keep') }}</p>

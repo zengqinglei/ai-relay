@@ -13,7 +13,7 @@ import { injectFormSubmission } from './form-submission';
   imports: [DateTimeField, FormField, ...HlmFieldImports],
   template: `
     <hlm-field>
-      <app-date-time-field label="Appointment" [timeZone]="zone()" [formField]="fields.at" />
+      <app-date-time-field label="Appointment" [locale]="locale()" [timeZone]="zone()" [formField]="fields.at" />
       @for (error of fields.at().errors(); track error.kind) {
         <hlm-field-error [validator]="error.kind">{{ error.kind }}</hlm-field-error>
       }
@@ -21,6 +21,7 @@ import { injectFormSubmission } from './form-submission';
   `,
 })
 class Host {
+  readonly locale=signal<string|undefined>(undefined);
   readonly zone = signal('America/New_York');
   readonly data = signal<{ at: string | null }>({ at: null });
   readonly fields = form(this.data, (path) => required(path.at));
@@ -55,6 +56,22 @@ describe('DateTimeField', () => {
     return { fixture, host: fixture.componentInstance, picker, time, changeTime, root };
   }
 
+  it('uses the selected language for the calendar and clock without changing the instant',async()=>{
+    const {host,root,time,fixture,changeTime}=await setup();
+    host.zone.set('UTC');
+    host.locale.set('zh-CN');
+    host.data.set({at:'2026-12-30T15:02:00.000Z'});
+    await fixture.whenStable();
+    expect(root.innerText).toContain('2026-12-30');
+    expect(time.value).toBe('15:02');
+    host.locale.set('en-US');
+    await fixture.whenStable();
+    expect(root.innerText).toContain('Dec');
+    expect(time.value).toContain('PM');
+    expect(host.data().at).toBe('2026-12-30T15:02:00.000Z');
+    await changeTime('26:00');
+    expect(host.fields.at().invalid()).toBe(true);
+  });
   it('waits for submit, converts a complete pair and clears both inputs', async () => {
     const { host, root, time, picker, changeTime, fixture } = await setup();
     const date = root.querySelector('hlm-date-picker-trigger button') as HTMLButtonElement;

@@ -31,6 +31,8 @@ jobs:
           result=0
           npm run lint:ts:fix || result=$?
           npm run format:fix
+          # Angular templates can wrap adjacent tags again after the first pass.
+          npm run format:fix
           git diff --binary -- . > "$RUNNER_TEMP/format.patch"
           git diff --exit-code --stat -- .
           exit "$result"

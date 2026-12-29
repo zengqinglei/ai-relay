@@ -14,7 +14,7 @@ const SLOTS = {
   charge: {
     style: 'currency',
     currency: 'CNY',
-    minimumFractionDigits: 4,
+    minimumFractionDigits: 6,
     maximumFractionDigits: 6,
   },
   decimal: { maximumFractionDigits: 2 },

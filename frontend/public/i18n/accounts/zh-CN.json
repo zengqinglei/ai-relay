@@ -36,7 +36,6 @@
   "test": "模型测试",
   "summary": "配置上游连接和请求调度策略",
   "keep": "留空保留已有凭据",
-  "preview": "演示环境，请勿输入真实凭据",
   "created": "创建时间",
   "totalCalls": "累计请求",
   "totalCost": "累计费用",
@@ -72,11 +71,10 @@
   "open": "前往授权",
   "copy": "复制授权链接",
   "callback": "授权码或回调地址",
-  "simulate": "模拟授权",
-  "granted": "已完成演示授权",
   "modelOptions": "可选模型",
   "needsAuth": "请先完成授权",
   "requireGroup": "请选择至少一个分组",
   "baseRequired": "请填写上游地址",
-  "authError": "无法获取授权链接，请重试。"
+  "authError": "无法获取授权链接，请重试。",
+  "unavailableGroup": "不可见分组"
 }

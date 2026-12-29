@@ -66,11 +66,12 @@
             </hlm-field>
           }
           @if (demo) {
-            <p class="text-muted-foreground text-sm">{{ t('subscriptions.demo') }}</p>
+            <p class="text-muted-foreground text-sm">{{ preview()?.demo }}</p>
           }
           <hlm-field
             ><app-date-time-field
               [formField]="fields.expiresAt"
+              [locale]="preferences.displayLocale()"
               [timeZone]="preferences.timeZone() ?? null"
               [label]="t('subscriptions.expires')"
             />

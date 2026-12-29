@@ -1,4 +1,16 @@
 {
-  "zh-CN": "使用演示账号登录",
-  "en": "Sign in with the demo account"
+  "zh-CN": {
+    "login": "使用演示账号登录",
+    "simulate": "模拟授权",
+    "granted": "已完成演示授权",
+    "preview": "演示环境，请勿输入真实凭据",
+    "demo": "预览中不会生成真实密钥"
+  },
+  "en": {
+    "login": "Sign in with the demo account",
+    "simulate": "Simulate authorization",
+    "granted": "Demo authorization completed",
+    "preview": "Demo mode. Do not enter real credentials.",
+    "demo": "No real key is issued in the preview"
+  }
 }
