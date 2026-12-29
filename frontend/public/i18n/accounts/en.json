@@ -76,5 +76,9 @@
   "requireGroup": "Select at least one group",
   "baseRequired": "Enter an upstream URL",
   "authError": "Could not load the authorization link. Retry.",
-  "unavailableGroup": "Unavailable group"
+  "unavailableGroup": "Unavailable group",
+  "up": "Move up",
+  "down": "Move down",
+  "reasoning": "Reasoning",
+  "image": "Generated image"
 }

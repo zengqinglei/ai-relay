@@ -24,11 +24,13 @@
           >
           <hlm-field
             ><label hlmFieldLabel for="test-message">{{ t('accounts.message') }}</label
-            ><input hlmInput autocomplete="off" id="test-message" [formField]="fields.message"
-          /></hlm-field>
+            ><textarea hlmTextarea autocomplete="off" id="test-message" [formField]="fields.message" (keydown)="key($event)"></textarea></hlm-field>
           @if (failed()) {
             <p role="alert" class="text-destructive text-sm">{{ t('accounts.testFailed') }}</p>
           }
+          @if(system()){<p class="text-muted-foreground text-xs whitespace-pre-wrap">{{system()}}</p>}
+          @if(reasoning()){<details class="text-muted-foreground text-sm"><summary>{{t('accounts.reasoning')}}</summary><p class="whitespace-pre-wrap">{{reasoning()}}</p></details>}
+          @for(src of images();track $index){<img [src]="src" [alt]="t('accounts.image')" class="max-w-full rounded-lg"/>}
           <div
             data-testid="test-output"
             aria-live="polite"

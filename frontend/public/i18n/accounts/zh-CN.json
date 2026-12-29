@@ -76,5 +76,9 @@
   "requireGroup": "请选择至少一个分组",
   "baseRequired": "请填写上游地址",
   "authError": "无法获取授权链接，请重试。",
-  "unavailableGroup": "不可见分组"
+  "unavailableGroup": "不可见分组",
+  "up": "上移",
+  "down": "下移",
+  "reasoning": "推理过程",
+  "image": "生成的图片"
 }
