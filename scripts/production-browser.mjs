@@ -86,9 +86,9 @@ const upstream = createServer(async (req, res) => {
     return res.end();
   }
   if (mode === 'error') {
-    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '120' });
     return res.end(
-      JSON.stringify({ error: { type: 'invalid_request_error', message: 'Request failed' } }),
+      JSON.stringify({ error: { type: 'overloaded_error', message: 'Request failed' } }),
     );
   }
   res.writeHead(200, { 'Content-Type': 'text/event-stream' });
@@ -147,11 +147,15 @@ const api = async (page, path, data, expected = [200, 201, 204]) => {
   return reply.json;
 };
 // Exercise independent checks even when a prior check failed. Never emit exception messages or request data.
+function reportFailure(error) {
+  const line = error.stack?.match(/production-browser\.mjs:(\d+):/)?.[1];
+  console.error('Failure in', phase, error.name, 'line', line);
+}
 async function verify(action) {
   try {
     await action();
   } catch (error) {
-    console.error('Failure in', phase, error.name);
+    reportFailure(error);
     process.exitCode = 1;
   } finally {
     current = null;
@@ -422,7 +426,9 @@ async function runProfile(browser, profile) {
     });
     const created = accounts[provider];
     check(
-      created.provider === provider && created.authMethod === 'apiKey' && created.status === 'normal',
+      created.provider === provider &&
+        created.authMethod === 'apiKey' &&
+        created.status === 'normal',
       'account enum serialization',
     );
   }
@@ -571,7 +577,7 @@ async function runProfile(browser, profile) {
   check(
     stopped?.sessionId === sessionId &&
       stopped.source === 'workspaceChat' &&
-      ['failed', 'success'].includes(stopped.status),
+      stopped.status === 'failed',
     'stopped request not finalized',
   );
   check(
@@ -588,8 +594,16 @@ async function runProfile(browser, profile) {
   await send('error');
   await last.getByTestId('retry-chat').waitFor();
   await capture(personal, id + '-retry');
+  const failed = await waitSettled(3);
+  const outage = failed.find((r) => !afterStop.some((prior) => prior.id === r.id));
+  check(outage?.status === 'failed' && outage.totalTokens === 0, 'failed chat settlement');
+  // A custom upstream responding with 503 opens the circuit. Recover via the public
+  // management endpoint before the user retries the message on this pinned account.
+  step(id + ' upstream recovery');
   mode = 'ok';
-  await last.getByTestId('retry-chat').click();
+  await api(page, 'account-tokens/' + accounts.openAICompatible.id + '/reset-status', {});
+  step(id + ' resend failed message');
+  await personal.getByTestId('retry-chat').click();
   await expect(last).toContainText('First part complete', { timeout: 15000 });
   await expect(personal.getByTestId('retry-chat')).toHaveCount(0);
   await capture(personal, id + '-chat');
@@ -611,7 +625,10 @@ async function runProfile(browser, profile) {
   check(stats.previousRequests === 0 && stats.totalRequests === final.length, 'member requests');
   check(
     stats.totalTokens === final.reduce((sum, r) => sum + r.totalTokens, 0) &&
-      close(stats.totalCost, final.reduce((sum, r) => sum + r.finalCost, 0)),
+      close(
+        stats.totalCost,
+        final.reduce((sum, r) => sum + r.finalCost, 0),
+      ),
     'member billing',
   );
   await personal.goto('/workspace/dashboard');
@@ -635,7 +652,7 @@ try {
     await runProfile(browser, profile);
   if (!process.exitCode) console.log('Production checks passed');
 } catch (error) {
-  console.error('Failure in', phase, error.name);
+  reportFailure(error);
   process.exitCode = 1;
 } finally {
   await browser.close();
