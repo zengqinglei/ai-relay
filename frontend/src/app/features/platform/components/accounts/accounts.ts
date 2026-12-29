@@ -1,3 +1,4 @@
+import {HlmSkeleton} from '@spartan-ng/helm/skeleton';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -78,7 +79,7 @@ import { ModelTest } from './widgets/model-test/model-test';
 
 @Component({
   selector: 'app-accounts',
-  imports: [
+  imports: [HlmSkeleton,
     NgIcon,
     HlmButton,
     StatusBadge,
@@ -138,15 +139,17 @@ export class Accounts {
     {},
     { scope: 'accounts' },
   );
-  protected readonly groups = toSignal(
+  private readonly accountGroups = toSignal(
     inject(ProviderGroupService)
       .accountGroups()
       .pipe(
         map((groups) => groups.map((g) => ({ value: g.id, label: g.name }))),
-        catchError(() => of([])),
+        catchError(() => of(null)),
       ),
-    { initialValue: [] },
+
   );
+  protected readonly groups=computed(()=>this.accountGroups()??[]);
+  protected readonly loadingGroups=computed(()=>this.accountGroups()===undefined);
   protected groupNames(ids: string[]) {
     return ids
       .map((id) => this.groups().find((g) => g.value === id)?.label ?? this.unknownGroup())

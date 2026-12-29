@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable,InjectionToken } from '@angular/core';
 import { expand, EMPTY, reduce, map } from 'rxjs';
 
 import { AuthorizationService } from '../../../core/services/authorization-service';
@@ -61,10 +61,11 @@ export class ProviderGroupService {
   }
 }
 
+export const WORKSPACE_API=new InjectionToken<string>('Workspace API');
 @Injectable({ providedIn: 'root' })
 export class SubscriptionService {
   private readonly http = inject(HttpClient);
-  private readonly url = '/api/v1/api-keys';
+  private readonly url = (inject(WORKSPACE_API,{optional:true})??'/api/v1')+'/api-keys';
   list(query: GetSubscriptionsInputDto) {
     return this.http.get<PagedResultDto<ApiKeyOutputDto>>(this.url, {
       params: new HttpParams({ fromObject: { ...query } }),
@@ -96,7 +97,7 @@ export class SubscriptionService {
 @Injectable({ providedIn: 'root' })
 export class UsageRecordService {
   private readonly http = inject(HttpClient);
-  private readonly url = '/api/v1/usage-records';
+  private readonly url = (inject(WORKSPACE_API,{optional:true})??'/api/v1')+'/usage-records';
   list(query: UsageRecordPagedInputDto) {
     return this.http.get<PagedResultDto<UsageRecordOutputDto>>(this.url, {
       params: new HttpParams({ fromObject: { ...query } }),

@@ -92,5 +92,4 @@ export interface GetSubscriptionsInputDto extends PagedRequestDto {
   isActive?: boolean;
 
   /** 是否仅显示当前用户 */
-  onlyCurrentUser?: boolean;
 }

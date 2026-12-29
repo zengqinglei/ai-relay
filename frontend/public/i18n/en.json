@@ -312,11 +312,13 @@
       "Account": "Account",
       "Model": "Model",
       "GeminiInternal": "Gemini internal",
-      "GeminiBeta": "Gemini beta",
-      "OpenAiResponses": "OpenAI Responses",
-      "OpenAiCodex": "OpenAI Codex",
-      "ChatCompletions": "Chat completions",
-      "ClaudeMessages": "Claude Messages"
-    }
+      "GeminiBeta": "Gemini Developer API",
+      "OpenAiResponses": "Responses API",
+      "OpenAiCodex": "Codex API",
+      "ChatCompletions": "Chat Completions API",
+      "ClaudeMessages": "Messages API"
+    },
+    "modelSearch": "Search or enter a model",
+    "useModel": "Use {{model}}"
   }
 }

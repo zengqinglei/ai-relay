@@ -80,5 +80,8 @@
   "up": "Move up",
   "down": "Move down",
   "reasoning": "Reasoning",
-  "image": "Generated image"
+  "image": "Generated image",
+  "groupLoadError": "Groups could not be loaded. Bindings are unchanged.",
+  "expired": "Authorization expired. Request a new link.",
+  "exchangeError": "Authorization did not complete. Request a new link and use a fresh code."
 }

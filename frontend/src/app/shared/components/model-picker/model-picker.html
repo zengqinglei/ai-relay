@@ -1,0 +1,17 @@
+<ng-container *transloco="let t">
+<hlm-combobox [value]="value()" [disabled]="disabled()" (valueChange)="choose($event)" (searchChange)="filter($event)" (closed)="search.set(''); touch.emit()">
+<hlm-combobox-trigger [buttonId]="fieldId()" class="w-full justify-between font-normal">
+<span class="min-w-0 truncate">{{value()||t('relay.modelSearch')}}</span>
+</hlm-combobox-trigger>
+<hlm-combobox-content *hlmComboboxPortal>
+<hlm-combobox-input [inputId]="fieldId()+'-search'" [triggerAriaLabel]="t('relay.modelSearch')" [placeholder]="t('relay.modelSearch')" />
+<div hlmComboboxList>
+<hlm-combobox-empty>{{t('relay.modelSearch')}}</hlm-combobox-empty>
+@for(option of options();track option){
+<hlm-combobox-item [value]="option"><span class="break-all">{{option}}</span></hlm-combobox-item>
+}
+@if(custom();as name){<hlm-combobox-item [value]="name" data-testid="custom-model-option"><span class="break-all">{{t('relay.useModel',{model:name})}}</span></hlm-combobox-item>}
+</div>
+</hlm-combobox-content>
+</hlm-combobox>
+</ng-container>

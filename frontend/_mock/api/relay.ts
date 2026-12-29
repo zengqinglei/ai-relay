@@ -166,7 +166,7 @@ const history: UsageRecordOutputDto[] = Array.from({ length: 76 }, (_, i) => {
     id: `request-${i + 1}`,
     userId: k.userId,
     username: USERS.find((u) => u.id === k.userId)?.username,
-    creationTime: iso(-120000 - i * 1500000),
+    creationTime: iso(-i * 1500000),
     apiKeyName: k.name,
     sessionId: `session-${Math.floor(i / 3)}`,
     provider: a.provider,
@@ -258,7 +258,7 @@ const routes = {
           (k) =>
             keyword(req, k.name, k.description) &&
             matches(req, 'isActive', k.isActive) &&
-            (query(req, 'onlyCurrentUser') !== 'true' || k.userId === getCurrentUser()?.id),
+            (!req.url.includes('/workspace/') || k.userId === getCurrentUser()?.id),
         )
         .map(keyView),
       req,
@@ -291,7 +291,7 @@ const routes = {
               r.providerGroupName) &&
           (!query(req, 'startTime') || r.creationTime >= query(req, 'startTime')) &&
           (!query(req, 'endTime') || r.creationTime < query(req, 'endTime')) &&
-          (query(req, 'onlyCurrentUser') !== 'true' || r.userId === getCurrentUser()?.id),
+          (!req.url.includes('/workspace/') || r.userId === getCurrentUser()?.id),
       ),
       req,
     ),
@@ -318,3 +318,21 @@ export const RELAY_API = Object.fromEntries(
     },
   ]),
 );
+
+export const WORKSPACE_ROUTES=Object.fromEntries(
+ Object.entries(routes).filter(([key])=>!key.includes('/provider-groups')).map(([key,handler])=>[
+ key.replace('/api/v1/','/api/v1/workspace/'),(req:MockRequest)=>{
+  const user=getCurrentUser();
+  if(!user)throw new MockException(401);
+  if(req.params.id){
+    const owner=key.includes('/api-keys')?find(keys,req).userId:find(history,req).userId;
+    if(owner!==user.id)throw new MockException(404);
+  }
+  return handler(req);
+ }
+ ]));
+export function myMetrics(){
+ if(!getCurrentUser())throw new MockException(401);
+ const own=keys.filter(k=>k.userId===getCurrentUser()?.id);
+ return {totalSubscriptions:own.length,activeSubscriptions:own.filter(k=>k.isActive).length,expiringSoon:own.filter(k=>k.expiresAt&&Date.parse(k.expiresAt)>now&&Date.parse(k.expiresAt)<now+7*86400000).length,totalUsageToday:own.reduce((sum,k)=>sum+k.usageToday,0),usageGrowthRate:4.3,topUsageKeys:own.slice(0,3).map(k=>({name:k.name,usage:k.usageToday}))};
+}

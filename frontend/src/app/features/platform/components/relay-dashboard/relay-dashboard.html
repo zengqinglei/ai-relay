@@ -1,7 +1,7 @@
 <ng-container *transloco="let t">
   <div class="@container flex flex-col gap-6 p-4 sm:p-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-2xl font-semibold tracking-tight">{{ t('platform.relay.title') }}</h2>
+      <h2 class="text-2xl font-semibold tracking-tight">{{ text() }}</h2>
       @if (allowed()) {
         <div class="flex flex-wrap items-center gap-2">
           <hlm-toggle-group
@@ -143,7 +143,7 @@
             </div>
           </div></app-stat-panel
         >
-        <app-stat-panel [panelTitle]="t('platform.relay.health')">
+        @if(stats.accounts;as accounts){<app-stat-panel [panelTitle]="t('platform.relay.health')">
           <button
             statPanelAction
             hlmBtn
@@ -157,17 +157,23 @@
           <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
             <div class="flex items-center justify-between gap-2">
               <span class="text-base font-semibold tracking-tight sm:text-2xl">{{
-                stats.accounts.averageSuccessRate / 100 | appNumber: 'percent' : locale()
+                accounts.averageSuccessRate / 100 | appNumber: 'percent' : locale()
               }}</span>
             </div>
             <div class="text-muted-foreground flex flex-wrap gap-x-2 text-xs">
               {{ t('platform.relay.failed') }}
-              <span [class.text-destructive]="stats.accounts.abnormalRequests24h > 0">{{
-                stats.accounts.abnormalRequests24h | appNumber: 'integer' : locale()
+              <span [class.text-destructive]="accounts.abnormalRequests24h > 0">{{
+                accounts.abnormalRequests24h | appNumber: 'integer' : locale()
               }}</span>
             </div>
           </div></app-stat-panel
         >
+        }@else{
+        <app-stat-panel [panelTitle]="t('platform.relay.tokens')">
+        <div class="flex flex-col gap-2 p-3 sm:p-4 tabular-nums">
+        <span class="text-base font-semibold tracking-tight sm:text-2xl">{{stats.usage.totalTokens | appNumber:'compact':locale()}}</span>
+        <span class="text-muted-foreground text-xs">{{t('platform.relay.success')}} {{(stats.usage.totalRequests?stats.usage.successRequests/stats.usage.totalRequests:0)|appNumber:'percent':locale()}}</span>
+        </div></app-stat-panel>}
       </div>
       <div class="grid gap-4 @4xl:grid-cols-3">
         @for (chart of charts(); track $index) {
@@ -238,10 +244,32 @@
           }
         }
       </div>
+      @if(stats.recent;as recent){
+        <app-stat-panel [panelTitle]="t('platform.relay.recent')">
+          <div class="divide-y px-4">
+            @for(row of recent.items;track row.id){
+            <a routerLink="/workspace/usage" [queryParams]="{detail:row.id,startTime:query()?.start,endTime:query()?.end}" class="hover:bg-muted grid grid-cols-2 gap-2 py-3 text-sm tabular-nums sm:grid-cols-4" data-testid="recent-row">
+            <span class="break-all font-medium">{{row.downModelId}}</span>
+            <span class="text-right sm:text-start">{{row.totalTokens|appNumber:'integer':locale()}} {{t('platform.relay.tokens')}}</span>
+            <span [class.text-destructive]="row.status==='Failed'">{{row.finalCost|appNumber:'charge':locale()}}</span>
+            <span class="text-muted-foreground text-right">{{row.creationTime|appDate:'full':zone():locale()}}</span>
+            </a>
+            } @empty {<app-list-empty icon="lucideChartLine" [title]="t('platform.relay.empty')" />}
+          </div>
+        </app-stat-panel>
+      }
       <div class="flex flex-wrap items-center justify-between gap-2">
+        @if(mine){
+          <div class="flex flex-wrap gap-2">
+            <a hlmBtn variant="outline" size="sm" routerLink="/workspace/chat">{{t('platform.relay.chat')}}</a>
+            <a hlmBtn variant="outline" size="sm" routerLink="/workspace/subscriptions">{{t('platform.relay.keys')}}</a>
+            <a hlmBtn variant="outline" size="sm" routerLink="/workspace/usage">{{t('platform.relay.logs')}}</a>
+          </div>
+        }@else{
         <a hlmBtn variant="outline" size="sm" routerLink="/platform/sign-ins">{{
           t('platform.relay.identity')
         }}</a>
+}
         <div class="flex flex-wrap items-center gap-2 text-sm">
           {{ t('platform.relay.auto') }}
           <hlm-toggle-group

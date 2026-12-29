@@ -1,0 +1,96 @@
+<ng-container *transloco="let t">
+<div class="flex h-full min-h-0 flex-col gap-4 p-4 sm:p-6">
+  <div class="flex items-center justify-between gap-3">
+    <h2 class="text-2xl font-semibold tracking-tight">{{ t('chat.title') }}</h2>
+    <button hlmBtn data-testid="chat-new" [disabled]="loading()||sending()||!groups().length||!options().length" (click)="create()"><ng-icon name="lucidePlus"/>{{t('chat.new')}}</button>
+  </div>
+  @if(error()){
+    <div role="alert" class="text-destructive flex flex-wrap items-center gap-2 text-sm">
+      {{retryInput()?t('chat.interrupted'):t('chat.failed')}} <button hlmBtn variant="outline" size="sm" data-testid="retry-chat" (click)="retry()">{{retryInput()?t('chat.again'):t('chat.retry')}}</button>
+    </div>
+  }
+  <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-4 md:grid-cols-[15rem_minmax(0,1fr)] md:grid-rows-1">
+    <aside class="flex min-h-0 min-w-0 flex-col gap-3">
+      <input #filterInput hlmInput type="search" autocomplete="off" class="hidden md:flex" [attr.aria-label]="t('chat.search')" [placeholder]="t('chat.search')" [value]="search()" (input)="search.set(filterInput.value)" />
+      <nav class="flex min-w-0 gap-1 overflow-auto md:flex-col" [attr.aria-label]="t('chat.history')">
+        @for(item of filter();track item.id){
+          <button hlmBtn [variant]="active()?.id===item.id?'secondary':'ghost'" class="h-auto shrink-0 flex-col items-start gap-1 px-3 py-2 text-left md:w-full" [attr.aria-current]="active()?.id===item.id?'true':null" data-testid="session" (click)="select(item.id)" [disabled]="loading()">
+            <span class="max-w-48 truncate">{{item.title}}</span>
+            <span class="text-muted-foreground hidden w-full truncate text-xs font-normal md:block">{{item.lastMessagePreview||item.modelId}}</span>
+          </button>
+        } @empty { @if(!loading()){<p class="text-muted-foreground p-2 text-sm">{{t('chat.empty')}}</p>} }
+      </nav>
+    </aside>
+    @if(active();as session){
+      <section class="bg-card text-card-foreground flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border">
+        <header class="flex flex-col gap-3 border-b p-3 sm:px-5">
+          <div class="flex min-w-0 items-center gap-1">
+            @if(editing()){
+              <input hlmInput #title autocomplete="off" [attr.aria-label]="t('chat.rename')" maxlength="128" [value]="session.title" (keydown.enter)="change({title:title.value.trim()})" (keydown.escape)="editing.set(false)" />
+              <button hlmBtn variant="ghost" size="icon-sm" [attr.aria-label]="t('chat.save')" (click)="change({title:title.value.trim()})"><ng-icon name="lucideCheck"/></button>
+              <button hlmBtn variant="ghost" size="icon-sm" [attr.aria-label]="t('chat.cancel')" (click)="editing.set(false)"><ng-icon name="lucideX"/></button>
+            }@else{
+              <h3 class="min-w-0 flex-1 truncate font-semibold">{{session.title}}</h3>
+              <button hlmBtn variant="ghost" size="icon-sm" [disabled]="sending()||loading()" [attr.aria-label]="t('chat.rename')" (click)="editing.set(true)"><ng-icon name="lucidePencil"/></button>
+              <button hlmBtn variant="ghost" size="icon-sm" [disabled]="sending()||loading()" [attr.aria-label]="t('chat.delete')" (click)="remove(session)"><ng-icon name="lucideTrash2"/></button>
+            }
+          </div>
+          <div class="grid min-w-0 grid-cols-2 items-end gap-2 sm:max-w-md">
+            <hlm-select [itemToString]="groupName" [value]="group()||'auto'" [disabled]="sending()||loading()" (valueChange)="changeGroup($event)">
+              <hlm-select-trigger class="w-full" [attr.aria-label]="t('chat.group')"><hlm-select-value/></hlm-select-trigger>
+              <hlm-select-content *hlmSelectPortal><hlm-select-group><hlm-select-item value="auto">{{t('chat.automatic')}}</hlm-select-item>
+                @for(groupItem of groups();track groupItem.id){<hlm-select-item [value]="groupItem.id">{{groupItem.name}}</hlm-select-item>}
+              </hlm-select-group></hlm-select-content>
+            </hlm-select>
+            <app-model-picker fieldId="chat-model" [options]="modelNames()" [value]="model()" [disabled]="sending()||loading()" (valueChange)="change({modelId:$event})" />
+
+          </div>
+        </header>
+        <div class="min-h-0 flex-1 overflow-y-auto" #viewport data-testid="chat-scroll">
+          <div class="mx-auto flex max-w-3xl flex-col gap-5 p-4 sm:p-6" role="log" aria-live="polite">
+            @if(loading()){<hlm-skeleton class="h-10 w-2/3"/>}
+            @else if(!sending()&&remaining()>0&&messages().length){<button hlmBtn variant="ghost" size="sm" (click)="load(session.id,messages()[0].id)">{{t('chat.older')}}</button>}
+            @for(message of messages();track message.id){
+              @if(message.role==='user'){
+                <p class="bg-muted max-w-[90%] self-end rounded-xl px-4 py-2 text-sm break-words whitespace-pre-wrap">{{message.content}}</p>
+                @for(part of message.attachments;track $index){@if(image(part);as src){
+                 <img data-testid="sent-image" class="max-h-44 max-w-full self-end rounded-lg" [src]="src" [alt]="t('chat.image')"/>
+                }}
+              }@else{
+                <article class="flex min-w-0 flex-col gap-2 text-sm leading-6" data-testid="chat-reply">
+                  <span class="text-muted-foreground text-xs font-medium">{{t('chat.reply')}} · {{message.creationTime | appDate:'time':preferences.timeZone():preferences.displayLocale()}}</span>
+                  @if(message.reasoningContent){<details class="text-muted-foreground"><summary>{{t('chat.reasoning')}}</summary><div [innerHTML]="message.reasoningContent|chatMarkdown"></div></details>}
+                  <div class="break-words [&_a]:underline [&_li]:ms-4 [&_ol]:list-decimal [&_p+p]:mt-2 [&_pre]:overflow-auto [&_pre]:rounded-md [&_pre]:bg-muted [&_pre]:p-3 [&_ul]:list-disc" [innerHTML]="message.content|chatMarkdown"></div>
+                  @for(attachment of message.attachments;track $index){@if(image(attachment);as src){<img class="max-w-full rounded-lg" [src]="src" [alt]="t('chat.image')"/>}}
+                  @if($last&&sending()){<span class="text-muted-foreground text-xs">{{t('chat.streaming')}}</span>}
+                </article>
+              }
+            }@empty{ @if(!loading()){<app-list-empty icon="lucideMessagesSquare" [title]="t('chat.ask')" />}}
+          </div>
+        </div>
+        @if(invalidFile()){<p role="alert" class="text-destructive px-4 text-sm">{{t('chat.invalidImage')}}</p>}
+        @if(files().length){
+         <div class="mx-auto flex w-full max-w-3xl gap-2 overflow-x-auto px-4">
+          @for(part of files();track $index){
+            <button type="button" hlmBtn variant="outline" [attr.aria-label]="t('chat.removeImage')" (click)="removeFile($index)" data-testid="remove-image">
+             <img class="size-6 rounded object-cover" [src]="image(part)" [alt]="t('chat.image')"/><ng-icon name="lucideX"/>
+            </button>
+          }
+         </div>
+        }
+        <div class="mx-auto flex w-full max-w-3xl items-end gap-2 p-3 sm:p-5">
+          <input hidden #upload type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" (change)="attach(upload)" data-testid="chat-file"/>
+          <button hlmBtn type="button" variant="outline" size="icon" [attr.aria-label]="t('chat.attach')" [disabled]="uploading()||loading()||sending()" (click)="upload.click()"><ng-icon name="lucidePaperclip"/></button>
+          <textarea #promptInput hlmTextarea data-testid="chat-input" [disabled]="loading()" rows="2" class="min-w-0 flex-1 resize-none" [attr.aria-label]="t('chat.ask')" [placeholder]="t('chat.ask')" [value]="draft()" (input)="draft.set(promptInput.value)" (keydown)="key($event)"></textarea>
+          @if(sending()){
+            <button hlmBtn size="icon" [attr.aria-label]="t('chat.stop')" (click)="stop()" data-testid="chat-stop"><ng-icon name="lucideSquare"/></button>
+          }@else{
+            <button hlmBtn size="icon" [attr.aria-label]="t('chat.send')" (click)="send()" data-testid="chat-send" [disabled]="uploading()||loading()||!draft().trim()"><ng-icon name="lucideArrowUp"/></button>
+          }
+        </div>
+      </section>
+    }@else if(loading()){<hlm-skeleton class="h-72"/>}
+    @else{ <app-list-empty icon="lucideMessagesSquare" [title]="groups().length?t('chat.empty'):t('chat.noGroups')"/>}
+  </div>
+</div>
+</ng-container>
