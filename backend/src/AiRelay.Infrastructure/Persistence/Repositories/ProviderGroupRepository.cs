@@ -60,6 +60,9 @@ public class ProviderGroupRepository(
         }
     }
 
+    public async Task<IQueryable<ProviderGroup>> GetWithAssignmentsAsync(CancellationToken cancellationToken)
+        => (await GetQueryableAsync(cancellationToken)).Include(group => group.AssignedUsers);
+
     public async Task<ProviderGroup?> GetWithDetailsAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var dbSet = await GetDbSetAsync(cancellationToken);

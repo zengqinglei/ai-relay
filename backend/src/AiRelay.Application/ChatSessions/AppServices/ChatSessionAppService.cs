@@ -343,7 +343,7 @@ public class ChatSessionAppService(
 
         if (session == null)
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"Chat session not found: {id}");
+            throw new BusinessException(RelayErrorCodes.NotFound, $"Chat session not found: {id}");
         }
 
         return session;

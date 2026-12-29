@@ -11,6 +11,8 @@ public interface IProviderGroupRepository : IRepository<ProviderGroup, Guid>
     /// <summary>
     /// 获取包含详情的分组
     /// </summary>
+    Task<IQueryable<ProviderGroup>> GetWithAssignmentsAsync(CancellationToken cancellationToken);
+
     Task<ProviderGroup?> GetWithDetailsAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<List<ProviderGroup>> GetVisibleGroupsAsync(Guid userId, CancellationToken cancellationToken = default);

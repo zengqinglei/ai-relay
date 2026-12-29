@@ -31,6 +31,22 @@ public class PermissionDefinitionProvider : IPermissionDefinitionProvider
             displayName: "Dashboard"
         );
 
+        // 宿主数据只授给宿主主体。查看与维护分开登记，订阅和用量另有数据归属检查。
+        var accounts = workGroup.AddPermission(PermissionConstant.AccountTokens.Default, MultiTenancySides.Host, displayName: "Upstream accounts");
+        accounts.AddChild(PermissionConstant.AccountTokens.Create, displayName: CreateText);
+        accounts.AddChild(PermissionConstant.AccountTokens.Update, displayName: EditText);
+        accounts.AddChild(PermissionConstant.AccountTokens.Delete, displayName: DeleteText);
+        accounts.AddChild(PermissionConstant.AccountTokens.Test, displayName: "Test models");
+        var groups = workGroup.AddPermission(PermissionConstant.ProviderGroups.Default, MultiTenancySides.Host, displayName: "Provider groups");
+        groups.AddChild(PermissionConstant.ProviderGroups.Create, displayName: CreateText);
+        groups.AddChild(PermissionConstant.ProviderGroups.Update, displayName: EditText);
+        groups.AddChild(PermissionConstant.ProviderGroups.Delete, displayName: DeleteText);
+        var keys = workGroup.AddPermission(PermissionConstant.ApiKeys.Default, MultiTenancySides.Host, displayName: "Subscriptions");
+        keys.AddChild(PermissionConstant.ApiKeys.Create, displayName: CreateText);
+        keys.AddChild(PermissionConstant.ApiKeys.Update, displayName: EditText);
+        keys.AddChild(PermissionConstant.ApiKeys.Delete, displayName: DeleteText);
+        workGroup.AddPermission(PermissionConstant.UsageRecords.Default, MultiTenancySides.Host, displayName: "Usage records");
+
         // 身份与访问：谁能进来——用户、角色与租户
         var identityGroup = context.GetOrAddGroup(PermissionConstant.Groups.Identity, displayName: "Identity & access");
 

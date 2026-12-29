@@ -1,4 +1,7 @@
 using AiRelay.Api.Auth.Proxy;
+using AiRelay.Api.Auth.Authorization;
+using AiRelay.Application.Shared;
+using Leistd.Security.Users;
 using AiRelay.Application.ApiKeys.Options;
 using AiRelay.Api.Middlewares.SmartProxy;
 using AiRelay.Api.Middlewares.SmartProxy.ErrorHandling;
@@ -18,6 +21,12 @@ internal static class RelayEndpoints
         {
             if (string.IsNullOrWhiteSpace(options.LocalPath))
                 options.LocalPath = Path.Combine(builder.Environment.ContentRootPath, "model_pricing.json");
+        });
+        services.AddScoped(provider =>
+        {
+            var http = provider.GetRequiredService<IHttpContextAccessor>().HttpContext;
+            var platform = http?.GetEndpoint()?.Metadata.GetMetadata<PlatformRelayAttribute>() != null;
+            return new RelayDataScope(provider.GetRequiredService<ICurrentUser>(), platform);
         });
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(AuthenticationSchemes.ApiKey, null);

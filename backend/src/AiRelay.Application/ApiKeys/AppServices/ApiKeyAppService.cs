@@ -1,3 +1,4 @@
+using AiRelay.Application.Shared;
 using AiRelay.Application.ApiKeys.Dtos;
 using AiRelay.Application.ApiKeys.Options;
 using AiRelay.Domain.ApiKeys.DomainServices;
@@ -6,10 +7,7 @@ using AiRelay.Domain.ApiKeys.Repositories;
 using AiRelay.Domain.ProviderGroups.DomainServices;
 using AiRelay.Domain.ProviderGroups.Repositories;
 using AiRelay.Domain.Shared.Security.Aes;
-using AiRelay.Domain.Users.Constants;
-using AiRelay.Domain.Users.Repositories;
 using AiRelay.Domain.Users.Entities;
-using AiRelay.Domain.Users.Specifications;
 using Leistd.Ddd.Application.AppServices;
 using Leistd.Data.Paging;
 using Leistd.Ddd.Domain.Repositories;
@@ -35,7 +33,7 @@ public class ApiKeyAppService(
     IOptions<DefaultProviderModelsOptions> defaultProviderModelsOptions,
     IDistributedLock distributedLock,
     ICurrentUser currentUser,
-    IUserRepository userRoles) : BaseAppService, IApiKeyAppService
+    RelayDataScope scope) : BaseAppService, IApiKeyAppService
 {
     public async Task<ApiKeyOutputDto> CreateAsync(CreateApiKeyInputDto input, CancellationToken cancellationToken = default)
     {
@@ -68,7 +66,7 @@ public class ApiKeyAppService(
     {
         logger.LogInformation("Updating API key {Id}...", id);
 
-        var apiKey = await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetWithDetailsAsync(id, cancellationToken), id, cancellationToken);
+        var apiKey = RequireAccessibleApiKey(await apiKeyRepository.GetWithDetailsAsync(id, cancellationToken), id);
         var bindings = input.Bindings?.Select(b => (b.Priority, b.ProviderGroupId)).ToList();
         await EnsureBindingsAccessibleAsync(bindings?.Select(x => x.ProviderGroupId).ToList() ?? [], cancellationToken);
 
@@ -88,7 +86,7 @@ public class ApiKeyAppService(
     {
         logger.LogInformation("Deleting API key {Id}...", id);
 
-        await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id, cancellationToken);
+        RequireAccessibleApiKey(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id);
         await apiKeyDomainService.DeleteAsync(id, cancellationToken);
         logger.LogInformation("Deleted API key (ID: {Id})", id);
     }
@@ -97,7 +95,7 @@ public class ApiKeyAppService(
     {
         logger.LogInformation("Enabling API key {Id}...", id);
 
-        await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id, cancellationToken);
+        RequireAccessibleApiKey(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id);
         await apiKeyDomainService.EnableAsync(id, newExpiresAt, cancellationToken);
         logger.LogInformation("Enabled API key (ID: {Id})", id);
     }
@@ -106,14 +104,14 @@ public class ApiKeyAppService(
     {
         logger.LogInformation("Disabling API key {Id}...", id);
 
-        await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id, cancellationToken);
+        RequireAccessibleApiKey(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id);
         await apiKeyDomainService.DisableAsync(id, cancellationToken);
         logger.LogInformation("Disabled API key (ID: {Id})", id);
     }
 
     public async Task<ApiKeyOutputDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var apiKey = await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetWithDetailsAsync(id, cancellationToken), id, cancellationToken);
+        var apiKey = RequireAccessibleApiKey(await apiKeyRepository.GetWithDetailsAsync(id, cancellationToken), id);
         var contextItems = new Dictionary<string, object>();
 
         var result = objectMapper.Map<ApiKey, ApiKeyOutputDto>(apiKey, contextItems);
@@ -130,7 +128,7 @@ public class ApiKeyAppService(
             input.Offset,
             input.Limit,
             input.Sorting,
-            await ResolveScopedUserIdAsync(input.OnlyCurrentUser, cancellationToken),
+            scope.OwnerId(input.OnlyCurrentUser),
             cancellationToken);
 
         if (apiKeys.Count == 0)
@@ -249,41 +247,11 @@ public class ApiKeyAppService(
         }
     }
 
-    private async Task<ApiKey> RequireAccessibleApiKeyAsync(ApiKey? apiKey, Guid id, CancellationToken cancellationToken)
+    private ApiKey RequireAccessibleApiKey(ApiKey? apiKey, Guid id)
     {
-        if (apiKey == null)
-        {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"API key not found: {id}");
-        }
-
-        if (apiKey.UserId != currentUser.Id!.Value && !await IsAdminAsync(cancellationToken))
-        {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"API key not found: {id}");
-        }
-
+        if (apiKey == null || (scope.OwnerId() is { } ownerId && apiKey.UserId != ownerId))
+            throw new BusinessException(RelayErrorCodes.NotFound, $"API key not found: {id}");
         return apiKey;
-    }
-
-    private async Task<Guid?> ResolveScopedUserIdAsync(bool? onlyCurrentUser, CancellationToken cancellationToken)
-    {
-        return UserScopeSpecifications.ResolveScopedUserId(currentUser.Id!.Value, await IsAdminAsync(cancellationToken), onlyCurrentUser);
-    }
-
-    private async Task<bool> IsAdminAsync(CancellationToken cancellationToken)
-    {
-        if (UserScopeSpecifications.IsAdmin(currentUser))
-        {
-            return true;
-        }
-
-        var user = await userRepository.GetByIdAsync(currentUser.Id!.Value, cancellationToken);
-        if (user?.IsSuperAdmin == true)
-        {
-            return true;
-        }
-
-        var roles = await userRoles.GetRoleNamesAsync(currentUser.Id!.Value, cancellationToken);
-        return roles.Contains(AdminConstant.RoleName, StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task FillOwnerInfoAsync(List<ApiKeyOutputDto> items, CancellationToken cancellationToken)
@@ -322,7 +290,7 @@ public class ApiKeyAppService(
         var invalidIds = providerGroupIds.Where(x => !visibleGroupIds.Contains(x)).Distinct().ToList();
         if (invalidIds.Count > 0)
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"Group access denied: {string.Join(", ", invalidIds)}");
+            throw new BusinessException(RelayErrorCodes.Forbidden, $"Group access denied: {string.Join(", ", invalidIds)}");
         }
     }
 }
