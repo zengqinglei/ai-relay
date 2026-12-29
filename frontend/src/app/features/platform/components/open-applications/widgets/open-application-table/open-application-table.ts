@@ -292,7 +292,9 @@ export class OpenApplicationTable {
 
   /** 已授予的授权方式摘要；一个都没有时为空串，由模板给出"未配置"。 */
   firstGrant(application: OpenApplicationOutputDto): string {
-    return application.permissions.find(permission=>permission.startsWith('gt:'))?.slice(3) ?? '';
+    return (
+      application.permissions.find((permission) => permission.startsWith('gt:'))?.slice(3) ?? ''
+    );
   }
 
   hasPkce(application: OpenApplicationOutputDto): boolean {

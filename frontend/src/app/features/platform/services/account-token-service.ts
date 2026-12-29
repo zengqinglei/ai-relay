@@ -14,9 +14,9 @@ import { AccountTokenMetricsOutputDto } from '../../../shared/dtos/relay-metrics
 @Injectable({ providedIn: 'root' })
 export class AccountTokenService {
   private readonly stream = inject(ChatStreamService);
-  authorize(provider: string, accountId?:string) {
+  authorize(provider: string, accountId?: string) {
     return this.http.get<{ authUrl: string; sessionId: string }>(`${this.url}/oauth-url`, {
-      params: accountId ? {provider,accountId}:{provider},
+      params: accountId ? { provider, accountId } : { provider },
     });
   }
   models(provider: string, accountId?: string) {

@@ -269,8 +269,7 @@
               >
                 <span class="break-all font-medium">{{ row.downModelId }}</span>
                 <span class="text-end sm:text-start"
-                  >{{ row.totalTokens | appNumber: 'integer' : locale() }}
-                  Token</span
+                  >{{ row.totalTokens | appNumber: 'integer' : locale() }} Token</span
                 >
                 <span [class.text-destructive]="row.status === 'Failed'">{{
                   row.finalCost | appNumber: 'charge' : locale()
