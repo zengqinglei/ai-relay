@@ -1,23 +1,25 @@
-import {myMetrics} from './relay';
-import {getCurrentUser} from '../utils/current-user';
-import {MockException} from '../core/models';
 import { PERMISSIONS } from '../../src/app/shared/constants/permission.constants';
-import { MockRequest } from '../core/models';
+import { MockException, MockRequest } from '../core/models';
+import { getCurrentUser } from '../utils/current-user';
 import { requirePermission } from './authorization';
+import { myMetrics } from './relay';
 
-function report({ queryParams,url }: MockRequest) {
-  const mine=url.includes('/workspace/');
-  if(!getCurrentUser())throw new MockException(401);
-  if(!mine)requirePermission(PERMISSIONS.dashboard.default);
+function report({ queryParams, url }: MockRequest) {
+  const mine = url.includes('/workspace/');
+  if (!getCurrentUser()) throw new MockException(401);
+  if (!mine) requirePermission(PERMISSIONS.dashboard.default);
   const start = Date.parse(String(queryParams['startTime'] ?? '')) || Date.now() - 7 * 86400000;
   const end = Date.parse(String(queryParams['endTime'] ?? '')) || Date.now();
   const step = end - start <= 86400000 ? 3600000 : end - start <= 604800000 ? 21600000 : 86400000;
-  const empty=mine&&!myMetrics().totalSubscriptions;
+  const empty = mine && !myMetrics().totalSubscriptions;
   const trend = Array.from({ length: Math.min(366, Math.ceil((end - start) / step)) }, (_, i) => {
     const time = new Date(start + i * step).toISOString();
-    const requests = empty?0:Math.round(
-      ((560 + 187 * Math.sin(i * 0.73) + 83 * Math.sin(i * 2.1) + 9 * i) * step) / (mine?14400000:3600000),
-    );
+    const requests = empty
+      ? 0
+      : Math.round(
+          ((560 + 187 * Math.sin(i * 0.73) + 83 * Math.sin(i * 2.1) + 9 * i) * step) /
+            (mine ? 14400000 : 3600000),
+        );
     return {
       time,
       requests,
@@ -31,7 +33,8 @@ function report({ queryParams,url }: MockRequest) {
   const totalCost = totalInputTokens * 0.000012 + totalOutputTokens * 0.000045;
   const failedRequests = Math.floor(totalRequests * 0.006);
   const usage = {
-    totalRequests, totalTokens:totalInputTokens+totalOutputTokens+Math.round(totalInputTokens*0.02),
+    totalRequests,
+    totalTokens: totalInputTokens + totalOutputTokens + Math.round(totalInputTokens * 0.02),
     totalInputTokens,
     totalOutputTokens,
     totalCost,
@@ -68,14 +71,14 @@ function report({ queryParams,url }: MockRequest) {
     });
     return { apiKeyName, trend: points, totalRequests: points.reduce((n, p) => n + p.requests, 0) };
   });
-  return { usage, trend:empty?[]:trend, models:empty?[]:models, keys };
+  return { usage, trend: empty ? [] : trend, models: empty ? [] : models, keys };
 }
 
 export const RELAY_METRICS_API = {
- 'GET /api/v1/workspace/usage/query/metrics':(req:MockRequest)=>report(req).usage,
- 'GET /api/v1/workspace/usage/query/trend':(req:MockRequest)=>report(req).trend,
- 'GET /api/v1/workspace/usage/query/model-distribution':(req:MockRequest)=>report(req).models,
- 'GET /api/v1/workspace/api-keys/metrics':myMetrics,
+  'GET /api/v1/workspace/usage/query/metrics': (req: MockRequest) => report(req).usage,
+  'GET /api/v1/workspace/usage/query/trend': (req: MockRequest) => report(req).trend,
+  'GET /api/v1/workspace/usage/query/model-distribution': (req: MockRequest) => report(req).models,
+  'GET /api/v1/workspace/api-keys/metrics': myMetrics,
   'GET /api/v1/usage/query/metrics': (req: MockRequest) => report(req).usage,
   'GET /api/v1/usage/query/trend': (req: MockRequest) => report(req).trend,
   'GET /api/v1/usage/query/top-api-keys': (req: MockRequest) => report(req).keys,

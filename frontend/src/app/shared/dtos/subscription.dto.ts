@@ -1,4 +1,4 @@
-import { PagedRequestDto } from '../../../shared/dtos/paged-request.dto';
+import { PagedRequestDto } from './paged-request.dto';
 import { RouteProfile } from './account-token.dto';
 
 /**

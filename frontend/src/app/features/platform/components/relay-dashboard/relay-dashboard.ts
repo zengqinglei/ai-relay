@@ -1,4 +1,3 @@
-import {AppDate} from '../../../../shared/pipes/app-date-pipe';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,6 +25,7 @@ import { LayoutService } from '../../../../core/services/layout-service';
 import { ListEmpty } from '../../../../shared/components/list-empty/list-empty';
 import { StatPanel } from '../../../../shared/components/stat-panel/stat-panel';
 import { PERMISSIONS } from '../../../../shared/constants/permission.constants';
+import { AppDate } from '../../../../shared/pipes/app-date-pipe';
 import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
 import { dateRangeFormatter } from '../../../../shared/utils/date-range-query';
 import { sparklineOf } from '../../../../shared/utils/stat-trend';
@@ -62,7 +62,8 @@ import { trendOptions } from './trend-options';
     ...HlmTooltipImports,
     ListEmpty,
     StatPanel,
-    AppNumber,AppDate,
+    AppNumber,
+    AppDate,
   ],
   providers: [provideIcons({ lucideInfo, lucideCalendar, lucideRefreshCw, lucideChartLine })],
   templateUrl: './relay-dashboard.html',
@@ -75,9 +76,9 @@ export class RelayDashboard {
   private readonly authorization = inject(AuthorizationService);
   private readonly metrics = inject(RelayMetricsService);
   private readonly preferences = inject(AccountPreferencesService);
-  protected readonly mine=this.route.snapshot.data['mine']===true;
-  protected readonly allowed = computed(() =>this.mine||
-    this.authorization.has(PERMISSIONS.dashboard.default),
+  protected readonly mine = this.route.snapshot.data['mine'] === true;
+  protected readonly allowed = computed(
+    () => this.mine || this.authorization.has(PERMISSIONS.dashboard.default),
   );
   protected readonly locale = this.preferences.displayLocale;
   protected readonly zone = computed(() => resolveDisplayTimeZone(this.preferences.timeZone()));
@@ -92,7 +93,7 @@ export class RelayDashboard {
   private readonly range = computed(
     () =>
       parseRange(this.params().get('startDate'), this.params().get('endDate'), this.today()) ??
-      presetRange(this.mine?'today':'7d', this.today()),
+      presetRange(this.mine ? 'today' : '7d', this.today()),
   );
   protected readonly preset = computed(() => presetOf(this.range(), this.today()));
   protected readonly pickerRange = computed<[Date, Date]>(() => [
@@ -102,7 +103,7 @@ export class RelayDashboard {
   protected readonly maxPickerDate = computed(() => fromCalendarDate(this.today()));
   protected readonly formatPickerRange = computed(() => dateRangeFormatter(this.locale()));
   protected readonly refresh = signal(0);
-  protected readonly period = signal(this.mine?30:0);
+  protected readonly period = signal(this.mine ? 30 : 0);
   protected readonly tokens = signal(false);
   protected readonly query = computed(() =>
     this.allowed()
@@ -119,7 +120,9 @@ export class RelayDashboard {
       switchMap((q) =>
         q
           ? (q.period ? timer(0, q.period * 1000) : of(0)).pipe(
-              switchMap(() => this.metrics.load(q.start, q.end,this.mine).pipe(catchError(() => of(null)))),
+              switchMap(() =>
+                this.metrics.load(q.start, q.end, this.mine).pipe(catchError(() => of(null))),
+              ),
             )
           : EMPTY,
       ),
@@ -131,7 +134,11 @@ export class RelayDashboard {
       'var(--chart-1)',
     ),
   );
-  protected readonly text = translateSignal(this.mine?'platform.relay.workspace':'platform.relay.title', {}, { scope: 'platform' });
+  protected readonly text = translateSignal(
+    this.mine ? 'platform.relay.workspace' : 'platform.relay.title',
+    {},
+    { scope: 'platform' },
+  );
   private readonly requests = translateSignal('platform.relay.requests', {}, { scope: 'platform' });
   private readonly input = translateSignal('platform.relay.input', {}, { scope: 'platform' });
   private readonly output = translateSignal('platform.relay.output', {}, { scope: 'platform' });
@@ -162,11 +169,9 @@ export class RelayDashboard {
       points: k.trend.map((p) => ({ time: p.time, count: p.requests })),
     }));
     const end = this.query()?.end ?? '';
-    const chart=trendOptions('usage',this.text(),series,this.zone(),this.locale(),end);
-    if(this.mine)return [chart];
-    return [chart,
-      trendOptions('keys', this.byKey(), keys, this.zone(), this.locale(), end),
-    ];
+    const chart = trendOptions('usage', this.text(), series, this.zone(), this.locale(), end);
+    if (this.mine) return [chart];
+    return [chart, trendOptions('keys', this.byKey(), keys, this.zone(), this.locale(), end)];
   });
   constructor() {
     effect(() => this.layout.title.set(this.text()));
@@ -182,7 +187,7 @@ export class RelayDashboard {
     this.navigateTo(
       range?.[0] && range[1]
         ? { startDate: toCalendarDate(range[0]), endDate: toCalendarDate(range[1]) }
-        : presetRange(this.mine?'today':'7d', this.today()),
+        : presetRange(this.mine ? 'today' : '7d', this.today()),
     );
   }
   private navigateTo(range: CalendarRange): void {

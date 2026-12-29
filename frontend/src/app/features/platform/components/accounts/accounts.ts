@@ -1,4 +1,3 @@
-import {HlmSkeleton} from '@spartan-ng/helm/skeleton';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -29,6 +28,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSheetImports } from '@spartan-ng/helm/sheet';
+import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
 import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { ColumnDef, PaginationState } from '@tanstack/angular-table';
 import {
@@ -52,6 +52,7 @@ import { ConfirmService } from '../../../../core/feedback/confirm-service';
 import { AccountPreferencesService } from '../../../../core/services/account-preferences-service';
 import { AuthorizationService } from '../../../../core/services/authorization-service';
 import { LayoutService } from '../../../../core/services/layout-service';
+import { ProviderGroupService } from '../../../../core/services/relay-service';
 import { FacetedFilter } from '../../../../shared/components/faceted-filter/faceted-filter';
 import { ListFilterReset } from '../../../../shared/components/list-filter-reset/list-filter-reset';
 import { StatPanel } from '../../../../shared/components/stat-panel/stat-panel';
@@ -60,6 +61,11 @@ import { StatusSegmentFilter } from '../../../../shared/components/status-segmen
 import { PERMISSIONS } from '../../../../shared/constants/permission.constants';
 import { ColumnValue } from '../../../../shared/directives/column-value';
 import { ToolbarFit } from '../../../../shared/directives/toolbar-fit';
+import {
+  AccountTokenOutputDto,
+  providers,
+  authMethods,
+} from '../../../../shared/dtos/account-token.dto';
 import { AppDate } from '../../../../shared/pipes/app-date-pipe';
 import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
 import { columnType } from '../../../../shared/utils/table-column-meta';
@@ -71,15 +77,14 @@ import {
   lastPageWhenEmptied,
 } from '../../../../shared/utils/table-query-state';
 import { smViewportSignal } from '../../../../shared/utils/table-viewport';
-import { AccountTokenOutputDto, providers, authMethods } from '../../dtos/account-token.dto';
 import { AccountTokenService } from '../../services/account-token-service';
-import { ProviderGroupService } from '../../services/relay-service';
 import { AccountEditor } from './widgets/account-editor/account-editor';
 import { ModelTest } from './widgets/model-test/model-test';
 
 @Component({
   selector: 'app-accounts',
-  imports: [HlmSkeleton,
+  imports: [
+    HlmSkeleton,
     NgIcon,
     HlmButton,
     StatusBadge,
@@ -146,10 +151,9 @@ export class Accounts {
         map((groups) => groups.map((g) => ({ value: g.id, label: g.name }))),
         catchError(() => of(null)),
       ),
-
   );
-  protected readonly groups=computed(()=>this.accountGroups()??[]);
-  protected readonly loadingGroups=computed(()=>this.accountGroups()===undefined);
+  protected readonly groups = computed(() => this.accountGroups() ?? []);
+  protected readonly loadingGroups = computed(() => this.accountGroups() === undefined);
   protected groupNames(ids: string[]) {
     return ids
       .map((id) => this.groups().find((g) => g.value === id)?.label ?? this.unknownGroup())

@@ -1,4 +1,4 @@
-import { PagedRequestDto } from '../../../shared/dtos/paged-request.dto';
+import { PagedRequestDto } from './paged-request.dto';
 
 export const providers = ['OpenAI', 'Claude', 'Gemini', 'Antigravity', 'OpenAICompatible'] as const;
 export const authMethods = ['ApiKey', 'OAuth'] as const;

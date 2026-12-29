@@ -1,6 +1,5 @@
-import {computed} from '@angular/core';
-import {ModelPicker} from '../../../../../../shared/components/model-picker/model-picker';
 import {
+  computed,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -15,12 +14,12 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
-
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { Subscription, switchMap, finalize, catchError, of } from 'rxjs';
 
+import { ModelPicker } from '../../../../../../shared/components/model-picker/model-picker';
+import { AccountTokenOutputDto } from '../../../../../../shared/dtos/account-token.dto';
 import { inlineImage } from '../../../../../../shared/utils/inline-image';
-import { AccountTokenOutputDto } from '../../../../dtos/account-token.dto';
 import { AccountTokenService } from '../../../../services/account-token-service';
 
 @Component({
@@ -49,7 +48,9 @@ export class ModelTest {
     ),
     { initialValue: [] },
   );
-  protected readonly available=computed(()=>Array.from(new Set(this.options().map(option=>option.value))));
+  protected readonly available = computed(() =>
+    Array.from(new Set(this.options().map((option) => option.value))),
+  );
   protected readonly draft = signal({ modelId: '', message: '' });
   protected readonly fields = form(this.draft, (p) => {
     required(p.modelId);

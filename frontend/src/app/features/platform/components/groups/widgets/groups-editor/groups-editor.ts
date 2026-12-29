@@ -21,11 +21,11 @@ import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { firstValueFrom, map, catchError, of } from 'rxjs';
 
 import { DialogClose } from '../../../../../../core/components/dialog-close/dialog-close';
+import { ProviderGroupService } from '../../../../../../core/services/relay-service';
 import { injectFormSubmission } from '../../../../../../core/validation/form-submission';
 import { ImeGuard } from '../../../../../../shared/directives/ime-guard';
 import { KeepOpenOnHistory } from '../../../../../../shared/directives/keep-open-on-history';
-import { ProviderGroupOutputDto } from '../../../../dtos/provider-group.dto';
-import { ProviderGroupService } from '../../../../services/relay-service';
+import { ProviderGroupOutputDto } from '../../../../../../shared/dtos/provider-group.dto';
 import { UserManagementService } from '../../../../services/user-management-service';
 @Component({
   selector: 'app-groups-editor',

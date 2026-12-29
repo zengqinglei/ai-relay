@@ -13,5 +13,5 @@ export * from './api/open-application';
 // 确保本文件在任意条件下都是一个有效模块（无认证模块时无 mock API 导出）。
 export * from './api/relay-metrics';
 export { ACCOUNT_API } from './api/account-token';
-export { RELAY_API,WORKSPACE_ROUTES } from './api/relay';
-export {CHAT_API} from './api/chat';
+export { RELAY_API, WORKSPACE_ROUTES } from './api/relay';
+export { CHAT_API } from './api/chat';

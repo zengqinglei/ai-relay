@@ -2,14 +2,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 
 import { ChatStreamService } from '../../../core/services/chat-stream-service';
-import { PagedResultDto } from '../../../shared/dtos/paged-result.dto';
 import {
   AccountTokenOutputDto,
   CreateAccountTokenInputDto,
   UpdateAccountTokenInputDto,
   GetAccountTokenPagedInputDto,
-} from '../dtos/account-token.dto';
-import { AccountTokenMetricsOutputDto } from '../dtos/relay-metrics.dto';
+} from '../../../shared/dtos/account-token.dto';
+import { PagedResultDto } from '../../../shared/dtos/paged-result.dto';
+import { AccountTokenMetricsOutputDto } from '../../../shared/dtos/relay-metrics.dto';
 
 @Injectable({ providedIn: 'root' })
 export class AccountTokenService {

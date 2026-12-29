@@ -22,12 +22,15 @@ import { firstValueFrom, map, catchError, of } from 'rxjs';
 import { DialogClose } from '../../../../../../core/components/dialog-close/dialog-close';
 import { injectPreviewLabels, PREVIEW_ACCOUNT } from '../../../../../../core/mock/preview-account';
 import { AccountPreferencesService } from '../../../../../../core/services/account-preferences-service';
+import {
+  ProviderGroupService,
+  SubscriptionService,
+} from '../../../../../../core/services/relay-service';
 import { injectFormSubmission } from '../../../../../../core/validation/form-submission';
 import { DateTimeField } from '../../../../../../shared/components/date-time-field/date-time-field';
 import { ImeGuard } from '../../../../../../shared/directives/ime-guard';
 import { KeepOpenOnHistory } from '../../../../../../shared/directives/keep-open-on-history';
-import { ApiKeyOutputDto } from '../../../../dtos/subscription.dto';
-import { ProviderGroupService, SubscriptionService } from '../../../../services/relay-service';
+import { ApiKeyOutputDto } from '../../../../../../shared/dtos/subscription.dto';
 @Component({
   selector: 'app-subscriptions-editor',
   imports: [

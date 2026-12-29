@@ -1,4 +1,4 @@
-import { PagedRequestDto } from '../../../shared/dtos/paged-request.dto';
+import { PagedRequestDto } from './paged-request.dto';
 import { Provider, AuthMethod } from './account-token.dto';
 export type UsageSource = 'ApiProxy' | 'WorkspaceChat' | 'ModelTest';
 export interface UsageRecordOutputDto {
