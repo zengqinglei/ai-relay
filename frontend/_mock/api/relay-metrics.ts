@@ -38,8 +38,8 @@ function report({ queryParams, url }: MockRequest) {
     totalInputTokens,
     totalOutputTokens,
     totalCost,
-    requestsTrend: 14.3,
-    currentRps: 2.74,
+    requestsTrend: empty ? 0 : 14.3,
+    currentRps: empty ? 0 : 2.74,
     successRequests: totalRequests - failedRequests,
     failedRequests,
   };
