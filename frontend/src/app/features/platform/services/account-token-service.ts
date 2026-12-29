@@ -1,0 +1,39 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+
+import { PagedResultDto } from '../../../shared/dtos/paged-result.dto';
+import {
+  AccountTokenOutputDto,
+  CreateAccountTokenInputDto,
+  UpdateAccountTokenInputDto,
+  GetAccountTokenPagedInputDto,
+} from '../dtos/account-token.dto';
+import { AccountTokenMetricsOutputDto } from '../dtos/relay-metrics.dto';
+
+@Injectable({ providedIn: 'root' })
+export class AccountTokenService {
+  private readonly http = inject(HttpClient);
+  private readonly url = '/api/v1/account-tokens';
+  list(input: GetAccountTokenPagedInputDto) {
+    const params = new HttpParams({ fromObject: { ...input } });
+    return this.http.get<PagedResultDto<AccountTokenOutputDto>>(this.url, { params });
+  }
+  metrics() {
+    return this.http.get<AccountTokenMetricsOutputDto>(`${this.url}/metrics`);
+  }
+  get(id: string) {
+    return this.http.get<AccountTokenOutputDto>(`${this.url}/${encodeURIComponent(id)}`);
+  }
+  create(input: CreateAccountTokenInputDto) {
+    return this.http.post<AccountTokenOutputDto>(this.url, input);
+  }
+  update(id: string, input: UpdateAccountTokenInputDto) {
+    return this.http.put<AccountTokenOutputDto>(`${this.url}/${encodeURIComponent(id)}`, input);
+  }
+  toggle(account: AccountTokenOutputDto) {
+    return this.http.patch<void>(
+      `${this.url}/${encodeURIComponent(account.id)}${account.isActive ? '/disable' : '/enable'}`,
+      {},
+    );
+  }
+}

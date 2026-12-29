@@ -4,8 +4,8 @@ import { TranslocoDirective, translateSignal } from '@jsverse/transloco';
 import { provideIcons } from '@ng-icons/core';
 import { lucideLayers } from '@ng-icons/lucide';
 
-import { LayoutService } from '../../services/layout-service';
 import { ListEmpty } from '../../../shared/components/list-empty/list-empty';
+import { LayoutService } from '../../services/layout-service';
 
 @Component({
   selector: 'app-migration-page',

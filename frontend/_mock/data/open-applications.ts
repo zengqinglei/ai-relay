@@ -1,10 +1,10 @@
-import {environment} from '../../src/environments/environment';
 import {
   OpenApplicationOutputDto,
   OpenApplicationScopeOutputDto,
   ServiceApiOutputDto,
   ServiceClientOutputDto,
 } from '../../src/app/features/platform/dtos/open-application.dto';
+import { environment } from '../../src/environments/environment';
 
 export interface MockOpenApplication extends OpenApplicationOutputDto {
   clientSecret?: string;

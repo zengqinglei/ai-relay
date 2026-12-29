@@ -169,7 +169,8 @@
     "clientIdReserved": "The -service suffix is reserved for internal services.",
     "slashNotAllowed": "Must not contain a slash (/).",
     "tenantDomainPattern": "Enter a domain such as example.com, without a port, path or wildcard.",
-    "tenantChoiceRequired": "Choose the tenant to sign in to."
+    "tenantChoiceRequired": "Choose the tenant to sign in to.",
+    "modelMapping": "Enter each mapping as source=target."
   },
   "menu": {
     "platformManagement": "Platform management",
@@ -294,5 +295,10 @@
     "badge": "Impersonating · {{tenant}}",
     "title": "Impersonating a tenant",
     "note": "Everything you do now is recorded under this tenant's account."
+  },
+  "relay": {
+    "empty": "No records yet",
+    "expand": "Expand or collapse",
+    "records": "{{total}} records"
   }
 }

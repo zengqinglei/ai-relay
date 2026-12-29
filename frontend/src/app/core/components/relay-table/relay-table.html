@@ -1,0 +1,156 @@
+<ng-container *transloco="let t">
+  <div class="flex flex-col gap-4">
+    <app-table-loading
+      class="@container overflow-hidden rounded-xl border"
+      #state="appTableLoading"
+      [loading]="loading()"
+      [hasRows]="rows().length > 0"
+      [columns]="table.getVisibleLeafColumns().length"
+      [rowHeight]="57"
+      [appTableFit]="viewport()"
+    >
+      @defer {
+        <div hlmTableContainer class="w-full overflow-x-auto" [attr.aria-busy]="loading()">
+          <table hlmTable class="w-full">
+            <thead hlmTHead class="bg-muted sticky top-0 z-10">
+              @for (group of table.getHeaderGroups(); track group.id) {
+                <tr hlmTr>
+                  @for (h of group.headers; track h.id) {
+                    <th
+                      hlmTh
+                      [appColumn]="h.column"
+                      [class]="h.column.columnDef.meta?.headClass ?? 'first:ps-4'"
+                    >
+                      {{ t(labels()[h.column.id] ?? 'common.actions') }}
+                    </th>
+                  }
+                </tr>
+              }
+            </thead>
+            <tbody hlmTBody appTableLoadingBody>
+              @if (state.initialLoading()) {
+                <ng-container [ngTemplateOutlet]="state.skeleton() ?? null" />
+              } @else {
+                @for (row of table.getRowModel().rows; track row.id) {
+                  <tr hlmTr class="text-sm">
+                    @for (cell of row.getVisibleCells(); track cell.id) {
+                      <td
+                        hlmTd
+                        [appColumn]="cell.column"
+                        [class]="cell.column.columnDef.meta?.cellClass ?? 'first:ps-4'"
+                      >
+                        @if ($first) {
+                          <div class="flex min-w-0 items-center gap-2">
+                            @if (hidden().length) {
+                              <button
+                                hlmBtn
+                                variant="ghost"
+                                size="icon-sm"
+                                [attr.aria-expanded]="row.getIsExpanded()"
+                                [attr.aria-label]="t('relay.expand')"
+                                (click)="row.toggleExpanded()"
+                              >
+                                <ng-icon
+                                  name="lucideChevronRight"
+                                  [class.rotate-90]="row.getIsExpanded()"
+                                />
+                              </button>
+                            }
+                            <ng-container
+                              [ngTemplateOutlet]="value()"
+                              [ngTemplateOutletContext]="{
+                                $implicit: row.original,
+                                id: cell.column.id,
+                                mode: 'cell',
+                              }"
+                            />
+                          </div>
+                        } @else {
+                          <ng-container
+                            [ngTemplateOutlet]="value()"
+                            [ngTemplateOutletContext]="{
+                              $implicit: row.original,
+                              id: cell.column.id,
+                              mode: 'cell',
+                            }"
+                          />
+                        }
+                      </td>
+                    }
+                  </tr>
+                  @if (row.getIsExpanded() && hidden().length) {
+                    <tr hlmTr>
+                      <td hlmTd [attr.colspan]="row.getVisibleCells().length">
+                        <dl
+                          class="grid grid-cols-[8rem_minmax(0,1fr)] gap-3 p-3 text-sm whitespace-normal"
+                        >
+                          @for (column of hidden(); track column.id) {
+                            <dt class="text-muted-foreground">{{ t(labels()[column.id]!) }}</dt>
+                            <dd class="break-all">
+                              <ng-container
+                                [ngTemplateOutlet]="value()"
+                                [ngTemplateOutletContext]="{
+                                  $implicit: row.original,
+                                  id: column.id,
+                                  mode: 'detail',
+                                }"
+                              />
+                            </dd>
+                          }
+                        </dl>
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr hlmTr>
+                    <td
+                      hlmTd
+                      [attr.colspan]="table.getVisibleLeafColumns().length"
+                      class="h-(--table-placeholder-height) !border-0 !p-0"
+                    >
+                      <app-list-empty
+                        icon="lucideInbox"
+                        [title]="t('relay.empty')"
+                        [filtered]="filtered()"
+                        [error]="error()"
+                        (retry)="retry.emit()"
+                        (clearFilters)="clearFilters.emit()"
+                      />
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      } @error {
+        <app-table-load-error />
+      }
+    </app-table-loading>
+    @if (total() > 0) {
+      <app-table-paginator
+        [labels]="{
+          currentPageReport: t('relay.records', {
+            total: (total() | appNumber: 'integer' : locale()),
+          }),
+          rowsPerPage: t('common.rowsPerPage'),
+          page: t('common.pageOf', {
+            page: (pagination().pageIndex + 1 | appNumber: 'integer' : locale()),
+            total: (table.getPageCount() | appNumber: 'integer' : locale()),
+          }),
+          first: t('common.pagination.first'),
+          previous: t('common.pagination.previous'),
+          next: t('common.pagination.next'),
+          last: t('common.pagination.last'),
+        }"
+        [rows]="pagination().pageSize"
+        [canPrev]="table.getCanPreviousPage()"
+        [canNext]="table.getCanNextPage()"
+        (firstPage)="table.firstPage()"
+        (prevPage)="table.previousPage()"
+        (nextPage)="table.nextPage()"
+        (lastPage)="table.lastPage()"
+        (rowsChange)="paginationChange.emit({ pageIndex: 0, pageSize: $event })"
+      />
+    }</div
+></ng-container>
