@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AiRelay.Application.ChatSessions.AppServices;
 using AiRelay.Application.ChatSessions.Dtos;
-using AiRelay.Domain.Shared.ExternalServices.ModelClient.Dto;
+using AiRelay.Application.Shared;
 using Leistd.Data.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +17,7 @@ namespace AiRelay.Api.Controllers;
 [Route("api/v1/chat-sessions")]
 public sealed class ChatSessionController(
     IChatSessionAppService chatSessionAppService,
+    WorkspaceErrors errors,
     ILogger<ChatSessionController> logger) : BaseController
 {
     [HttpGet]
@@ -81,12 +82,7 @@ public sealed class ChatSessionController(
         {
             logger.LogError(ex, "Chat stream failed: SessionId={SessionId}", id);
 
-            var errorEvt = new StreamEvent
-            {
-                Type = StreamEventType.Error,
-                Content = $"Connection interrupted ({ex.GetType().Name})",
-                IsComplete = true
-            };
+            var errorEvt = errors.Create();
             var data = JsonSerializer.Serialize(errorEvt, options);
             await Response.Body.WriteAsync(Encoding.UTF8.GetBytes($"data: {data}\n\n"), CancellationToken.None);
             await Response.Body.FlushAsync(CancellationToken.None);

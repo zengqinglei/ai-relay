@@ -1,10 +1,12 @@
+using Xunit.Abstractions;
+
 namespace AiRelay.IntegrationTests.ProxyContracts;
 
 [Collection("Proxy HTTP")]
-public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<RelayFixture>
+public sealed class ProxyContractTests(RelayFixture fixture, ITestOutputHelper output) : IClassFixture<RelayFixture>
 {
     public static IEnumerable<object[]> Cases() =>
-        new[] { "routes", "authentication", "responses", "requests", "failures", "disconnects", "billing", "adapters" }
+        new[] { "routes", "authentication", "responses", "requests", "failures", "disconnects", "billing", "adapters", "request-errors" }
             .SelectMany(suite => Contract.Read(suite).Select(c => new object[] { suite, c.Id }));
 
     [Theory]
@@ -12,7 +14,21 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
     public Task ReplayAsync(string suite, string id)
     {
         var contract = Contract.Read(suite).Single(c => c.Id == id);
-        return new ContractReplay(fixture).ReplayAsync(contract);
+        return new ContractReplay(fixture, output).ReplayAsync(contract);
+    }
+
+    [Fact]
+    public async Task Billing_still_succeeds_immediately_after_rejected_and_aborted_connections()
+    {
+        var replay = new ContractReplay(fixture, output);
+        var billing = Contract.Read("billing").Single(c => c.Id == "bill-internal-json");
+        await replay.ReplayAsync(Contract.Read("failures").Single(c => c.Id == "switch-connection-refused"));
+        await replay.ReplayAsync(billing);
+        foreach (var fault in Contract.Read("disconnects"))
+        {
+            await replay.ReplayAsync(fault);
+            await replay.ReplayAsync(billing);
+        }
     }
 
     [Fact]
@@ -21,19 +37,19 @@ public sealed class ProxyContractTests(RelayFixture fixture) : IClassFixture<Rel
     [Theory]
     [MemberData(nameof(LocalConcurrency))]
     public Task LocalConcurrencyAsync(string id) =>
-        new ContractReplay(fixture).ReplayConcurrencyAsync(Contract.Read("concurrency").Single(c => c.Id == id));
+        new ContractReplay(fixture, output).ReplayConcurrencyAsync(Contract.Read("concurrency").Single(c => c.Id == id));
 
     public static IEnumerable<object[]> LocalConcurrency() => Contract.Read("concurrency")
         .Where(c => c.Concurrency is { Redis: false }).Select(c => new object[] { c.Id });
 }
 
 [Collection("Proxy HTTP")]
-public sealed class RedisConcurrencyTests(RedisRelayFixture fixture) : IClassFixture<RedisRelayFixture>
+public sealed class RedisConcurrencyTests(RedisRelayFixture fixture, ITestOutputHelper output) : IClassFixture<RedisRelayFixture>
 {
     [RedisContractTheory]
     [MemberData(nameof(RedisConcurrency))]
     public Task RedisConcurrencyAsync(string id) =>
-        new ContractReplay(fixture).ReplayConcurrencyAsync(Contract.Read("concurrency").Single(c => c.Id == id));
+        new ContractReplay(fixture, output).ReplayConcurrencyAsync(Contract.Read("concurrency").Single(c => c.Id == id));
 
     public static IEnumerable<object[]> RedisConcurrency() => Contract.Read("concurrency")
         .Where(c => c.Concurrency is { Redis: true }).Select(c => new object[] { c.Id });

@@ -8,6 +8,15 @@
 - **原有 Compose 部署**。保留 1.x 的 `backend`、`db`、`redis` 服务名与 `ai-relay`、`ai-relay-db`、`ai-relay-redis` 容器名。新加 `db-migrator` 服务。默认沿用 PostgreSQL 15 和 `pgdata`，Redis 7 和 `redis-data`。升级覆盖文件按实际卷名使用 [外部卷](https://docs.docker.com/reference/compose-file/volumes/)，找不到就停止。不要把 PG15 卷挂给 PG18。直接在原项目执行普通迁移会识别原表并提示使用升级命令。
 - **外部数据库**。不启动 Compose 的数据库服务。为 API 和迁移作业分别注入指向同一物理数据库的 `ConnectionStrings__Default`。迁移用户须有 DDL、表所有权、授予权限，API 用户只需 DML。提前创建可登录的 API 角色，在迁移环境设置 `Upgrade__ApplicationRole`。迁移作业执行 `dotnet migrator/AiRelay.DbMigrator.dll` 加下文各参数，工作目录为 `/app`。若通过镜像入口启动，省略 `dotnet`。无需为升级新增 Redis，单副本无 Redis 时持久挂载 `/data`。
 
+## 升级前必须准备 HTTPS 入口
+
+1.x 官方 Compose 用 `80:8080` 对外提供 HTTP，并跟随 `latest`。先把 1.x 镜像固定到当前的具体版本或摘要，保存原 Compose 文件、环境和入口配置。2.0 默认只发布 `127.0.0.1:8080`，生产登录、授权码和令牌需要 HTTPS。直接替换镜像不能完成升级。
+
+1. 准备公开域名、DNS 和浏览器信任的 TLS 证书，在 443 端口部署反向代理并记录原上游地址。先在维护环境用同样的代理方式验证。对外 TLS 证书与 OIDC 令牌签名、加密证书用途各异。
+2. 核对原 issuer、登记的回调地址、`OAUTH_ISSUER`、`PASSKEY_ORIGIN` 及 `PASSKEY_RP_ID`。原先仅开放 HTTP 的站点要在升级前完成 HTTPS 接入，核对原应用的发现文档及回调配置后再切换。
+3. 宿主机代理使用 `RELAY_BIND=127.0.0.1:8080` 和上游 `http://127.0.0.1:8080`。同一 Compose 网络的代理使用 `http://backend:8080` 并指定代理容器固定 IP，宿主机发布端口仍限制为回环地址。端口已占用时可改为其他空闲回环端口并同步修改宿主机反代上游。不要对公网发布裸 HTTP 端口。
+4. 按[反向代理](#反向代理)设置相邻可信地址，保留原站点配置以供回退。确认新子网和宿主机、VPN、其他容器网段均不重叠。切换前停止外部流量，完成备份后使用原项目和原文件执行 `docker compose down` 释放旧网络，**不要加 `-v`**。若原网络还连接了外部代理，先按原配置断开，再将代理接入重建后的网络。
+
 ## 配置对照
 
 | 1.x 运行时配置 | 2.0 部署配置 | 处理 |
@@ -92,11 +101,11 @@ relay_compose run --rm db-migrator --clean-usage-headers --apply --backup-confir
 relay_compose run --rm db-migrator --clean-usage-headers
 ```
 
-5. 检查 `/api/health`、`/healthz/ready`、原密码和绑定、管理员与普通用户权限、原密钥代理请求和用量。旧授权、会话、访问与刷新令牌记录不迁移。用户和对接系统应重新登录或重新获取令牌，旧刷新令牌返回 `invalid_grant` 时启动完整授权。原客户端密钥继续使用。之后更换加密密钥时停机设置新旧密钥，先运行 `--rotate-api-keys`，确认备份后加 `--apply --backup-confirmed`。订阅和账号凭据在同一事务内轮换。
+5. 先在维护模式下把反向代理上游切换为新地址并重载，保留原公开域名。通过 HTTPS 检查 `/.well-known/openid-configuration` 的 issuer、授权和令牌地址，走一遍登录、授权回调和换令牌并核对客户端 IP，确认没有代理信任告警。检查 `/api/health`、`/healthz/ready`、原密码和绑定、管理员与普通用户权限、原密钥代理请求和用量。旧授权、会话、访问与刷新令牌记录不迁移。用户和对接系统应重新登录或重新获取令牌，旧刷新令牌返回 `invalid_grant` 时启动完整授权。原客户端密钥继续使用。之后更换加密密钥时停机设置新旧密钥，先运行 `--rotate-api-keys`，确认备份后加 `--apply --backup-confirmed`。订阅和账号凭据在同一事务内轮换。
 
 ## 退回原版
 
-停止 2.0 写入。恢复之前保留当前库供核对。用原 PostgreSQL 15 在新空库还原已测试的备份。恢复原配置和对应时期密钥，改连接串指向恢复库并启动**升级前的同一镜像版本**，核验原 API Key 和账号。回退到备份时点会遗漏之后的新写入，应在恢复流量前完成决策。不可将 1.x 直接连到已升级库。
+先将反向代理切回维护模式，停止 2.0 写入。恢复之前保留当前库供核对。用原 PostgreSQL 15 在新空库还原已测试的备份。恢复原配置和对应时期密钥，改连接串指向恢复库并启动**升级前的同一镜像版本**，将代理上游改回记录的 1.x 地址并重载，核验原 API Key、登录、issuer 和回调后才恢复流量。若原部署曾直占 80 端口，先解除端口冲突，保持公网 HTTPS 接入并将旧容器端口限制在本机。回退到备份时点会遗漏之后的新写入，应在恢复流量前完成决策。不可将 1.x 直接连到已升级库。
 
 ```bash
 docker exec ai-relay-db createdb -U postgres AiRelayRestore
@@ -109,7 +118,13 @@ docker exec -i ai-relay-db pg_restore -U postgres --exit-on-error -d AiRelayRest
 
 ## 反向代理
 
-保持原始 Host 与公开 HTTPS 地址，只信任应用直连的代理 IP，将其设置为 TRUSTED_PROXY。非 Compose 部署可通过 ForwardedHeaders__KnownProxies__0 或 ForwardedHeaders__KnownNetworks__0 指定。宿主只取最近一跳。边缘覆盖客户端提供的转发头，关闭代理响应缓冲和代理缓存，访问日志排除查询字符串及认证头。Nginx 的代理 location 可使用下列指令。另按[部署说明](../../deploy/README.md#对外暴露)禁止公网访问内部路径和探针。
+Compose 使用[显式 IPAM 配置](https://docs.docker.com/reference/compose-file/networks/#ipam)固定 `RELAY_SUBNET` 与 `RELAY_GATEWAY`，默认分别为 `172.30.240.0/24` 和 `172.30.240.1`。更换网段时同时更改网关。取值以容器实际收到的最近一跳为准。
+
+- 宿主机反代经端口映射进入 Linux 网桥时，留空 `TRUSTED_PROXY` 默认信任 `RELAY_GATEWAY`。用 `docker inspect --format '{{range .NetworkSettings.Networks}}{{println .Gateway}}{{end}}' ai-relay` 确认地址。宿主机回环地址与容器看到的网关不同。
+- 同网络反代在 Compose 的 `networks.ai-relay-network.ipv4_address` 下分配该子网内的[固定地址](https://docs.docker.com/reference/compose-file/services/#ipv4_address-ipv6_address)，例如 `172.30.240.254`。用 `docker inspect --format '{{range .NetworkSettings.Networks}}{{println .IPAddress}}{{end}}' 代理容器名` 核对共享网络上的 IP，将它填入 `TRUSTED_PROXY`。信任单个代理，勿填整个子网或公网网段。
+- 直连地址未受信时会记录 `Ignored forwarded headers from untrusted peer` 及连接对端地址，忽略转发头。核对对端身份、容器网桥和端口映射后再修改信任项并重建后端，不能仅凭告警添加地址。生产环境以 HTTPS 实测登录、发现文档、回调和 IP。参考 [ASP.NET Core 转发头文档](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)。
+
+保持原始 Host 与公开 HTTPS 地址。非 Compose 部署可通过 ForwardedHeaders__KnownProxies__0 或 ForwardedHeaders__KnownNetworks__0 指定。宿主只取最近一跳。边缘覆盖客户端提供的转发头，关闭代理响应缓冲和代理缓存，访问日志排除查询字符串及认证头。Nginx 的代理 location 可使用下列指令。另按[部署说明](../../deploy/README.md#对外暴露)禁止公网访问内部路径和探针。
 
 ```nginx
 proxy_pass http://127.0.0.1:8080;

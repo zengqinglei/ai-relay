@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using AiRelay.Application.ChatSessions.Dtos;
 using AiRelay.Application.ChatSessions.Handlers;
+using AiRelay.Application.Shared;
 using AiRelay.Application.ModelRoutes;
 using AiRelay.Application.ModelRoutes.Dtos;
 using AiRelay.Application.ProviderAccounts.Dtos;
@@ -24,6 +25,7 @@ public class WorkspaceChatExecutionAppService(
     IModelRouteAppService modelRouteAppService,
     IChatModelHandlerFactory chatModelHandlerFactory,
     ILogger<WorkspaceChatExecutionAppService> logger,
+    WorkspaceErrors errors,
     AutoModelResolver autoModelResolver) : BaseAppService, IWorkspaceChatExecutionAppService
 {
     public async IAsyncEnumerable<StreamEvent> ExecuteAsync(
@@ -39,7 +41,7 @@ public class WorkspaceChatExecutionAppService(
             FullMode = BoundedChannelFullMode.Wait
         });
 
-        var responseHandler = new ChatRouteResponseHandler(channel);
+        var responseHandler = new ChatRouteResponseHandler(channel, errors);
 
         var baseDownContext = new DownRequestContext
         {
@@ -64,15 +66,6 @@ public class WorkspaceChatExecutionAppService(
             CorrelationId: Guid.CreateVersion7().ToString("N"),
             ApiKeyId: null,
             ApiKeyName: null);
-
-        var candidateGroups = await modelRouteAppService.ResolveWorkspaceRouteCandidatesAsync(new SelectWorkspaceAccountInputDto
-        {
-            UserId = session.UserId,
-            SessionId = session.Id,
-            ProviderGroupId = session.ProviderGroupId,
-            AccountId = session.AccountId,
-            ModelId = session.ModelId
-        }, cancellationToken);
 
         Func<SelectAccountResultDto, DownRequestContext> downContextModifier = selectResult =>
         {
@@ -117,6 +110,8 @@ public class WorkspaceChatExecutionAppService(
                 yield return evt;
             }
             await executeTask;
+            if (responseHandler.Aborted && !linkedCts.IsCancellationRequested)
+                yield return errors.Create();
         }
         finally
         {
@@ -139,6 +134,15 @@ public class WorkspaceChatExecutionAppService(
         {
             try
             {
+                var candidateGroups = await modelRouteAppService.ResolveWorkspaceRouteCandidatesAsync(new SelectWorkspaceAccountInputDto
+                {
+                    UserId = session.UserId,
+                    SessionId = session.Id,
+                    ProviderGroupId = session.ProviderGroupId,
+                    AccountId = session.AccountId,
+                    ModelId = session.ModelId
+                }, linkedCts.Token);
+
                 var isSuccess = await modelRouteAppService.ExecuteRouteAsync(
                     baseDownContext, metadata, candidateGroups, downContextModifier, responseHandler,
                     failoverContext, linkedCts.Token);
@@ -149,19 +153,14 @@ public class WorkspaceChatExecutionAppService(
                     await autoModelResolver.SaveStickyModelAsync(baseDownContext, failoverContext, linkedCts.Token);
                 }
             }
-            catch (OperationCanceledException ex)
+            catch (OperationCanceledException) when (linkedCts.IsCancellationRequested)
             {
-                logger.LogInformation(ex, "Client disconnected: {Message}", ex.Message);
+                logger.LogInformation("Chat client disconnected");
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Chat failed: {Message}", ex.Message);
-                await channel.Writer.WriteAsync(new StreamEvent
-                {
-                    Type = StreamEventType.Error,
-                    Content = $"Internal error",
-                    IsComplete = true
-                }, CancellationToken.None);
+                logger.LogError(ex, "Workspace chat failed");
+                await channel.Writer.WriteAsync(errors.Create(), linkedCts.Token);
             }
             finally
             {

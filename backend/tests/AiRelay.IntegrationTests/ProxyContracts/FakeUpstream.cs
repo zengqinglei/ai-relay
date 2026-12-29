@@ -21,33 +21,49 @@ internal sealed class FakeUpstream : IAsyncDisposable
     public FakeUpstream()
     {
         // 只绑定而不监听，稳定产生真正的连接拒绝，并防止该端口被其他测试占用。
+        _closedPort.ExclusiveAddressUse = true;
         _closedPort.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
-        builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, 0));
+        builder.WebHost.ConfigureKestrel(server =>
+        {
+            server.Listen(IPAddress.Loopback, 0);
+            // 人为中断的流量使用独立端口，避免与正常上游共用 HttpClient 连接池。
+            server.Listen(IPAddress.Loopback, 0);
+        });
         _app = builder.Build();
         _app.Run(HandleAsync);
     }
 
-    public Uri Origin => new(_app.Urls.Single());
-    public Uri RefusedOrigin => new($"http://{_closedPort.LocalEndPoint}");
-    public Task StartAsync() => _app.StartAsync();
+    public Uri Origin { get; private set; } = null!;
+    private Uri InterruptedOrigin { get; set; } = null!;
+    private Uri RefusedOrigin => new($"http://{_closedPort.LocalEndPoint}");
+
+    public async Task StartAsync()
+    {
+        await _app.StartAsync();
+        var origins = _app.Urls.Select(url => new Uri(url)).ToArray();
+        Origin = origins[0];
+        InterruptedOrigin = origins[1];
+        Assert.Equal(3, new[] { Origin.Port, InterruptedOrigin.Port, RefusedOrigin.Port }.Distinct().Count());
+    }
     public async ValueTask DisposeAsync()
     {
         _closedPort.Dispose();
         await _app.DisposeAsync();
     }
 
-    public string Register(ExchangePlan plan, string credential)
+    public string Register(ExchangePlan plan, string credential, bool refuseConnection = false)
     {
         var path = Guid.NewGuid().ToString("N");
         _plans[path] = plan;
         _plans["backup-" + path] = plan;
         _backupPaths[credential] = "backup-" + path;
-        return new Uri(Origin, path).AbsoluteUri;
+        var origin = refuseConnection ? RefusedOrigin : plan.InterruptsConnection ? InterruptedOrigin : Origin;
+        return new Uri(origin, path).AbsoluteUri;
     }
 
-    public void RequireLocalEndpoint(HttpRequestMessage request)
+    public ExchangePlan? RequireLocalEndpoint(HttpRequestMessage request)
     {
         var url = request.RequestUri!;
         // Gemini OAuth 的备用域名不读取账号 BaseUrl。只在此处改写目的地，保留协议路径和报文。
@@ -56,12 +72,13 @@ internal sealed class FakeUpstream : IAsyncDisposable
             _backupPaths.TryGetValue(credential, out var prefix))
         {
             request.RequestUri = new Uri(Origin, prefix + url.PathAndQuery);
-            return;
+            return _plans[prefix];
         }
 
         if (url.Scheme != Origin.Scheme || url.Host != Origin.Host ||
-            (url.Port != Origin.Port && url.Port != RefusedOrigin.Port))
+            (url.Port != Origin.Port && url.Port != RefusedOrigin.Port && url.Port != InterruptedOrigin.Port))
             throw new InvalidOperationException("Outbound request blocked outside the test upstream.");
+        return _plans.GetValueOrDefault(url.AbsolutePath.Split('/', 3)[1]);
     }
 
     private async Task HandleAsync(HttpContext context)
@@ -97,6 +114,8 @@ internal sealed class ReceivedRequest(
 internal sealed class ExchangePlan(UpstreamExchange[] exchanges)
 {
     private int _next;
+    public bool InterruptsConnection => exchanges.Any(x => x.Reply.End != "complete");
+    public ConcurrentQueue<string> Transport { get; } = new();
     public ConcurrentQueue<ReceivedRequest> Received { get; } = new();
     public SemaphoreSlim NextChunk { get; } = new(0);
     public TaskCompletionSource ClientDisconnected { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

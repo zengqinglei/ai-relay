@@ -1,0 +1,70 @@
+[
+  {
+    "id":"invalid-request-then-success",
+    "note":"2.0 与 1.x 不同，普通 400 来自本次请求，不应阻断同一账号的下一次调用。",
+    "protocol":"chat",
+    "expectHealthyAccounts":true,
+    "request":{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[]}},
+    "upstream":[{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":400,"headers":{"Content-Type":"application/json"},"body":{"error":{"message":"Missing messages","param":"messages","code":"invalid_messages"}}}}],
+    "expect":{"status":400,"headers":{"Content-Type":"application/json"},"body":"$upstream"},
+    "followUp":{
+      "id":"valid-after-rejection",
+      "protocol":"chat",
+      "request":{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[{"role":"user","content":"Hello"}]}},
+      "upstream":[{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Hello"},"finish_reason":"stop"}]}}}],
+      "expect":{"status":200,"headers":{"Content-Type":"application/json"},"body":"$upstream"}
+    }
+  },
+  {
+    "id":"invalid-request-switch-once",
+    "note":"2.0 与 1.x 不同，普通 400 不重试原账号。保留切换另一个兼容上游的机会。",
+    "protocol":"chat",
+    "expectHealthyAccounts":true,
+    "request":{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[]}},
+    "upstream":[
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":400,"headers":{"Content-Type":"application/json"},"body":{"error":{"message":"Missing messages"}}}},
+      {"account":2,"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":200,"headers":{"Content-Type":"application/json"},"body":{"choices":[{"index":0,"message":{"role":"assistant","content":"Hello"},"finish_reason":"stop"}]}}}
+    ],
+    "expect":{"status":200,"headers":{"Content-Type":"application/json"},"body":"$upstream","usage":{"status":"success","model":"relay-demo"}}
+  },
+  {
+    "id":"invalid-request-last-rejection",
+    "note":"2.0 与 1.x 不同，两个上游均判断为请求问题时保留最后一次状态与错误体，便于调用方修正输入。",
+    "protocol":"chat",
+    "expectHealthyAccounts":true,
+    "request":{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[]}},
+    "upstream":[
+      {"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":400,"headers":{"Content-Type":"application/json"},"body":{"message":"Missing messages"}}},
+      {"account":2,"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":422,"headers":{"Content-Type":"application/json"},"body":{"error":{"message":"Invalid messages","field":"messages"}}}}
+    ],
+    "expect":{"status":422,"headers":{"Content-Type":"application/json"},"body":"$upstream","usage":{"status":"failed","model":"relay-demo"}}
+  },
+  {
+    "id":"repeated-invalid-request",
+    "note":"2.0 与 1.x 不同，连续 12 次 400 也不能将共享账号计入退避或禁用。",
+    "protocol":"chat",
+    "expectHealthyAccounts":true,
+    "repetitions":12,
+    "request":{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[]}},
+    "upstream":[{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":400,"headers":{"Content-Type":"application/json"},"body":{"message":"Missing messages"}}}],
+    "expect":{"status":400,"headers":{"Content-Type":"application/json"},"body":"$upstream"}
+  },
+  {
+    "id":"request-too-large",
+    "note":"2.0 与 1.x 不同，413 表示请求体过大，盲目重试无法缩短输入。",
+    "protocol":"chat",
+    "expectHealthyAccounts":true,
+    "request":{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[]}},
+    "upstream":[{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":413,"headers":{"Content-Type":"application/json"},"body":{"message":"Payload too large","limit":128}}}],
+    "expect":{"status":413,"headers":{"Content-Type":"application/json"},"body":"$upstream","usage":{"status":"failed","model":"relay-demo"}}
+  },
+  {
+    "id":"unprocessable-request",
+    "note":"2.0 与 1.x 不同，422 表示参数校验失败，不应影响其他使用者。",
+    "protocol":"chat",
+    "expectHealthyAccounts":true,
+    "request":{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $client"},"body":{"model":"relay-demo","messages":[]}},
+    "upstream":[{"target":"/v1/chat/completions","headers":{"Authorization":"Bearer $account"},"reply":{"status":422,"headers":{"Content-Type":"application/json"},"body":{"detail":[{"loc":["messages"],"msg":"Invalid input"}]}}}],
+    "expect":{"status":422,"headers":{"Content-Type":"application/json"},"body":"$upstream","usage":{"status":"failed","model":"relay-demo"}}
+  }
+]

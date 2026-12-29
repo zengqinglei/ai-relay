@@ -26,6 +26,10 @@ public class StreamEvent
     /// <summary>事件类型</summary>
     public StreamEventType Type { get; set; } = StreamEventType.Content;
 
+    /// <summary>工作区聊天的公开错误码。其他事件不序列化此字段。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Code { get; init; }
+
     /// <summary>文本内容（根据 Type 含义不同）</summary>
     public string? Content { get; set; }
 

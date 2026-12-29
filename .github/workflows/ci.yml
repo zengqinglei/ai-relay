@@ -15,6 +15,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  contracts:
+    name: Three complete proxy replays
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432/tcp
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379/tcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build contract host
+        run: dotnet build backend/tests/AiRelay.IntegrationTests -c Release
+      - name: Replay every contract in three independent processes
+        env:
+          AIRELAY_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+          AIRELAY_TEST_REDIS_PORT: ${{ job.services.redis.ports[6379] }}
+        run: |
+          set -euo pipefail
+          for round in 1 2 3; do
+            echo "Contract round $round"
+            dotnet test backend/tests/AiRelay.IntegrationTests -c Release --no-build \
+              --filter 'FullyQualifiedName~ProxyContracts.ProxyContractTests|FullyQualifiedName~ProxyContracts.RedisConcurrencyTests'
+          done
+
   verify:
     name: verify
     # 托管 Runner 自带 Docker（集成测试经 Testcontainers 使用）与 PowerShell

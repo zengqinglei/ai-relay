@@ -116,7 +116,7 @@ OIDC 端点（授权码流程、令牌）在生产配置下拒绝 HTTP 请求，
 
 ## 确认已部署版本
 
-仅允许在 main 手动运行 Release。以根目录 VERSION 的未发布版本号为准，完整校验和镜像冒烟都成功后，校验镜像的提交与版本标签，再推送这份镜像并创建 GitHub Release 和标签。流程本身不提交版本文件。
+仅允许在 main 手动运行 Release。以根目录 VERSION 的未发布版本号为准，完整校验和镜像冒烟都成功后，校验镜像的提交与版本标签，再推送这份镜像并创建 GitHub Release 和标签。流程本身不提交版本文件。必须在 `docs/releases/v<VERSION>.md` 准备对应发布说明，缺失或空文件会停止发布。默认只推版本对应的镜像标签。仅当发版负责人确认后勾选 `update_latest` 才会更新 `latest`。
 流水线传入 `APP_REVISION`（提交 SHA）；项目根有 `VERSION` 文件时以其内容作 `APP_VERSION`，否则用 Dockerfile 的默认值。本地手工构建时自行传入：
 
 ```bash

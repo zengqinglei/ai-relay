@@ -15,6 +15,9 @@ internal sealed class Contract
     public bool CheckStreamHealth { get; init; }
     public Dictionary<string, string>? ModelMapping { get; init; }
     public bool RefusePrimaryConnection { get; init; }
+    public int Repetitions { get; init; } = 1;
+    public Contract? FollowUp { get; init; }
+    public bool ExpectHealthyAccounts { get; init; }
     public decimal RateMultiplier { get; init; } = 1m;
     public ConcurrencyCase? Concurrency { get; init; }
     public required ClientRequest Request { get; init; }
