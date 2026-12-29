@@ -60,7 +60,6 @@ import {
   isWebAuthnError,
   WebAuthnFailure,
 } from '../../../../core/webauthn/webauthn-error';
-import { ImeGuard } from '../../../../shared/directives/ime-guard';
 import { WebAuthnJson } from '../../../../shared/dtos/account-security.dto';
 import { AccountService } from '../../services/account-service';
 import { injectLoginCompletion } from '../../utils/login-completion';
@@ -71,7 +70,6 @@ import { AuthShell } from '../auth-shell/auth-shell';
   selector: 'app-login',
   standalone: true,
   imports: [
-    ImeGuard,
     FormField,
     RouterModule,
     NgIcon,
@@ -148,7 +146,6 @@ export class Login implements OnInit {
       await this.onSubmit();
     }
   }
-
 
   /**
    * 登录完成后回到的地址（OIDC 授权回跳等）。外部登录与去找回页都原样带上它，找回后回到登录页仍能接续；

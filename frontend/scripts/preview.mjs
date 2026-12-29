@@ -5,7 +5,14 @@ import { chromium, expect } from '@playwright/test';
 const live = process.env.PREVIEW_URL;
 const base = new URL(live || 'http://localhost/ai-relay/');
 const root = resolve('dist/airelay-web/browser');
-const types = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const types = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+};
 const variants = [
   ['desktop', 1440, 1000, 'light', 'zh-CN'],
   ['dark', 1440, 1000, 'dark', 'zh-CN'],
@@ -18,64 +25,87 @@ const browser = await chromium.launch();
 const issues = [];
 try {
   for (const [name, width, height, mode, lang] of variants) {
-    const page = await browser.newPage({ viewport: {width,height}, locale: 'en-US' });
+    const page = await browser.newPage({ viewport: { width, height }, locale: 'en-US' });
     page.setDefaultTimeout(15000);
-    const issue = kind => issues.push(name + ' ' + kind);
-    page.on('console', message => {
+    const issue = (kind) => issues.push(name + ' ' + kind);
+    page.on('console', (message) => {
       if (message.type() === 'error') issue('console ' + message.text().match(/NG\d+/)?.[0]);
     });
-    page.on('pageerror', error => issue('exception ' + error.name));
-    page.on('response', response => {
-      if (response.status() >= 400) issue(response.status() + ' ' + new URL(response.url()).pathname);
+    page.on('pageerror', (error) => issue('exception ' + error.name));
+    page.on('response', (response) => {
+      if (response.status() >= 400)
+        issue(response.status() + ' ' + new URL(response.url()).pathname);
     });
-    page.on('requestfailed', request => {
-      if (request.failure()?.errorText !== 'net::ERR_ABORTED') issue('request failed ' + new URL(request.url()).pathname);
+    page.on('requestfailed', (request) => {
+      if (request.failure()?.errorText !== 'net::ERR_ABORTED')
+        issue('request failed ' + new URL(request.url()).pathname);
     });
-    await page.route('**/*', async route => {
+    await page.route('**/*', async (route) => {
       const url = new URL(route.request().url());
-      if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname) || /\/(api|connect|v1)\//.test(url.pathname)) {
+      if (
+        url.origin !== base.origin ||
+        !url.pathname.startsWith(base.pathname) ||
+        /\/(api|connect|v1)\//.test(url.pathname)
+      ) {
         issue('unexpected network request ' + url.pathname);
         return route.abort();
       }
       if (live) return route.continue();
-      const path = resolve(root,url.pathname.slice(base.pathname.length) || 'index.html');
-      if (!path.startsWith(root+'/')) return route.abort();
+      const path = resolve(root, url.pathname.slice(base.pathname.length) || 'index.html');
+      if (!path.startsWith(root + '/')) return route.abort();
       try {
         const body = await readFile(path);
-        return route.fulfill({body,contentType: types[extname(path)] || 'application/octet-stream'});
+        return route.fulfill({
+          body,
+          contentType: types[extname(path)] || 'application/octet-stream',
+        });
       } catch {
-        return route.fulfill({status:404});
+        return route.fulfill({ status: 404 });
       }
     });
-    await page.addInitScript(({lang,mode}) => {
-      if (lang === 'en') localStorage.setItem('app_lang', lang);
-      localStorage.setItem('theme_config',JSON.stringify({mode}));
-    }, {lang,mode});
-    const shot = async id => {
+    await page.addInitScript(
+      ({ lang, mode }) => {
+        if (lang === 'en') localStorage.setItem('app_lang', lang);
+        localStorage.setItem('theme_config', JSON.stringify({ mode }));
+      },
+      { lang, mode },
+    );
+    const shot = async (id) => {
       await page.waitForLoadState('networkidle');
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
-      await page.screenshot({path:'screenshots/'+name+'-'+id+'.png',fullPage:true,animations:'disabled'});
-      const valid = await page.evaluate(({mode,lang}) => {
-        const el = document.documentElement;
-        return el.scrollWidth <= el.clientWidth && el.lang === lang && el.classList.contains('dark') === (mode === 'dark');
-      }, {mode,lang});
+      await page.screenshot({
+        path: 'screenshots/' + name + '-' + id + '.png',
+        fullPage: true,
+        animations: 'disabled',
+      });
+      const valid = await page.evaluate(
+        ({ mode, lang }) => {
+          const el = document.documentElement;
+          return (
+            el.scrollWidth <= el.clientWidth &&
+            el.lang === lang &&
+            el.classList.contains('dark') === (mode === 'dark')
+          );
+        },
+        { mode, lang },
+      );
       if (!valid) issue('layout, language or theme ' + id);
     };
     try {
-      await page.goto(base.href+'#/auth/login');
-      const demo=page.getByTestId('login-test-account');
+      await page.goto(base.href + '#/auth/login');
+      const demo = page.getByTestId('login-test-account');
       await expect(demo).toBeVisible();
       await shot('login');
       await demo.click();
       await page.waitForURL(/#\/platform/);
       await page.locator('app-dashboard').waitFor();
       await shot('dashboard');
-      await page.goto(base.href+'#/platform/users');
+      await page.goto(base.href + '#/platform/users');
       await page.reload();
       await page.locator('app-user-table').waitFor();
       await shot('users');
     } catch (error) {
-      await page.screenshot({path:'screenshots/'+name+'-failure.png'});
+      await page.screenshot({ path: 'screenshots/' + name + '-failure.png' });
       console.error(name, new URL(page.url()).hash.split('?')[0], issues);
       throw error;
     } finally {
