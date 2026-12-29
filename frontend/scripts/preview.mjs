@@ -180,7 +180,7 @@ try {
       await shot('account-details');
       await page.keyboard.press('Escape');
       await page.waitForURL(/accounts$/);
-      await page.locator('[hlmSheetTitle]').waitFor({state:'hidden'});
+      await page.locator('[hlmSheetTitle]').waitFor({ state: 'hidden' });
       await page.getByTestId('account-more').first().click();
       await page.getByTestId('account-test').click();
       await page.locator('#test-model').fill('gpt-4.1');
@@ -189,24 +189,30 @@ try {
       await expect(page.getByTestId('test-output')).toContainText('OK');
       await shot('account-test');
       await page.keyboard.press('Escape');
-      await page.locator('#test-model').waitFor({state:'hidden'});
-      if(width<640)await page.getByTestId('account-more').nth(1).click();
-      await page.getByTestId('account-edit').nth(width<640?0:1).click();
+      await page.locator('#test-model').waitFor({ state: 'hidden' });
+      if (width < 640) await page.getByTestId('account-more').nth(1).click();
+      await page
+        .getByTestId('account-edit')
+        .nth(width < 640 ? 0 : 1)
+        .click();
       await page.getByTestId('account-authorize').click();
       await page.getByTestId('demo-authorized').waitFor();
       await shot('account-auth');
       await page.keyboard.press('Escape');
-      await input.waitFor({state:'hidden'});
+      await input.waitFor({ state: 'hidden' });
       await accountAction('edit');
       await page.locator('#account-models').click();
-      await page.getByRole('option',{name:'gpt-4.1',exact:true}).click();
+      await page.getByRole('option', { name: 'gpt-4.1', exact: true }).click();
       await page.keyboard.press('Escape');
       await page.getByTestId('add-mapping').click();
       await page.locator('#model-from-0').fill('standard');
       await page.locator('#model-to-0').fill('gpt-4.1');
       await shot('account-mapping');
       await page.keyboard.press('Escape');
-      await input.waitFor({state:'hidden'});
+      await page
+        .getByRole('button', { name: lang === 'en' ? 'Discard changes' : '放弃修改' })
+        .click();
+      await input.waitFor({ state: 'hidden' });
       for (const section of ['groups', 'subscriptions', 'usage']) {
         await page.goto(base.href + '#/platform/' + section);
         await page

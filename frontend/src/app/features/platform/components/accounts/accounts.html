@@ -260,7 +260,16 @@
                       </button>
                     }
                   }
-                  @if(canTest()){<button hlmDropdownMenuItem data-testid="account-test" (click)="testing.set(row)">{{t('accounts.test')}}</button>}@if (canUpdate()) {
+                  @if (canTest()) {
+                    <button
+                      hlmDropdownMenuItem
+                      data-testid="account-test"
+                      (click)="testing.set(row)"
+                    >
+                      {{ t('accounts.test') }}
+                    </button>
+                  }
+                  @if (canUpdate()) {
                     <hlm-dropdown-menu-separator />
                     <button
                       hlmDropdownMenuItem
@@ -292,7 +301,9 @@
         }
       </ng-template></app-relay-table
     >
-    @if(testing();as row){<app-model-test [account]="row" (closed)="testing.set(null)"/>}
+    @if (testing(); as row) {
+      <app-model-test [account]="row" (closed)="testing.set(null)" />
+    }
     @if (editing() !== undefined) {
       <app-account-editor
         [account]="editing() ?? null"
