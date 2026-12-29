@@ -13,6 +13,7 @@ export interface ApiKeyBindGroupInputDto {
  * ApiKey 绑定分组输出 DTO
  */
 export interface ApiKeyBindingOutputDto {
+  apiKeyId?: string;
   id?: string;
   priority: number;
   providerGroupId: string;
@@ -92,4 +93,5 @@ export interface GetSubscriptionsInputDto extends PagedRequestDto {
   isActive?: boolean;
 
   /** 是否仅显示当前用户 */
+  onlyCurrentUser?: boolean;
 }

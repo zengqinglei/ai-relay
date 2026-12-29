@@ -8,8 +8,8 @@ export interface UsageRecordOutputDto {
   email?: string;
   creationTime: string;
   source?: UsageSource;
-  apiKeyName: string;
-  sessionId: string;
+  apiKeyName?: string;
+  sessionId?: string;
   provider?: Provider;
   providerGroupName?: string;
   accountTokenName?: string;
@@ -36,6 +36,8 @@ export interface UsageRecordOutputDto {
 }
 
 export interface UsageRecordPagedInputDto extends PagedRequestDto {
+  source?: UsageSource;
+  onlyCurrentUser?: boolean;
   keyword?: string;
   status?: string;
   sessionId?: string;
@@ -66,6 +68,9 @@ export interface UsageRecordAttemptOutputDto {
 }
 
 export interface UsageRecordDetailOutputDto {
+  totalTokens: number;
+  source: UsageSource;
+  apiKeyName?: string;
   usageRecordId: string;
   downRequestUrl?: string;
   downRequestHeaders?: string;

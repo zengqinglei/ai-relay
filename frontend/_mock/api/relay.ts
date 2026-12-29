@@ -76,7 +76,7 @@ function saveGroup(input: CreateProviderGroupInputDto, current?: ProviderGroupOu
     isPublic,
     scopeType: isPublic ? 'Public' : 'Private',
   };
-  if (current) Object.assign(current, group);
+  if (current) Object.assign(current, group, { lastModificationTime: new Date().toISOString() });
   else groupData.unshift(group);
   return groupView(group);
 }
@@ -115,6 +115,7 @@ function keyView(item: ApiKeyOutputDto) {
     username: USERS.find((u) => u.id === item.userId)?.username,
     bindings: item.bindings.map((b) => ({
       ...b,
+      apiKeyId: item.id,
       providerGroupName: groupData.find((g) => g.id === b.providerGroupId)?.name ?? '-',
     })),
   };
@@ -197,6 +198,9 @@ function detail(req: MockRequest) {
   const request = JSON.stringify({ model: row.downModelId, stream: row.isStreaming });
   return {
     usageRecordId: row.id,
+    apiKeyName: row.apiKeyName,
+    source: row.source,
+    totalTokens: row.totalTokens,
     downRequestUrl: row.downRequestUrl,
     downRequestHeaders: 'Content-Type: application/json',
     downRequestBody: request,
@@ -255,7 +259,7 @@ const routes = {
           (k) =>
             keyword(req, k.name, k.description) &&
             matches(req, 'isActive', k.isActive) &&
-            (!req.url.includes('/workspace/') || k.userId === getCurrentUser()?.id),
+            ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') || k.userId === getCurrentUser()?.id),
         )
         .map(keyView),
       req,
@@ -280,6 +284,7 @@ const routes = {
         (r) =>
           keyword(req, r.downModelId, r.apiKeyName, r.accountTokenName) &&
           matches(req, 'sessionId', r.sessionId) &&
+          matches(req, 'source', r.source) &&
           matches(req, 'provider', r.provider) &&
           matches(req, 'status', r.status) &&
           matches(req, 'authMethod', r.authMethod) &&
@@ -288,7 +293,7 @@ const routes = {
               r.providerGroupName) &&
           (!query(req, 'startTime') || r.creationTime >= query(req, 'startTime')) &&
           (!query(req, 'endTime') || r.creationTime < query(req, 'endTime')) &&
-          (!req.url.includes('/workspace/') || r.userId === getCurrentUser()?.id),
+          ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') || r.userId === getCurrentUser()?.id),
       ),
       req,
     ),

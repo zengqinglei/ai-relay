@@ -11,6 +11,7 @@ export interface UsageMetricsOutputDto {
 }
 
 export interface UsageTrendOutputDto {
+  totalTokens: number;
   time: string;
   requests: number;
   inputTokens: number;

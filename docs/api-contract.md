@@ -94,3 +94,15 @@
 - 匿名入口从 GET /api/v1/auth/security-config 读取注册与找回策略。登录后的语言、主题等偏好由 PATCH /api/v1/auth/me/preferences 保存，字段见 [个人偏好 DTO](../frontend/src/app/shared/dtos/account-preferences.dto.ts)。个人安全设置通过 [账号服务](../frontend/src/app/features/account/services/account-service.ts) 调用 /api/v1/auth/me/two-factor 及其子路径。
 - 登录统计使用 GET /api/v1/platform/statistics，见 [平台统计 DTO](../frontend/src/app/features/platform/dtos/platform-statistics.dto.ts)。当前主体授权由 GET /api/v1/permissions/current 提供。无管理权限时界面隐藏操作，深链显示无权限页，接口仍须在服务端鉴权。
 - 列表成功但无数据时返回 items 为空数组、totalCount 为 0。失败保持 HTTP 错误状态，列表可单独重试。预览仅在模拟服务里构造失败，不增加业务参数。
+
+## F7 正式构建联调
+
+| 对照范围 | 实际请求和响应 |
+| --- | --- |
+| 账号、分组 | GET /api/v1/provider-groups 的 provider 只匹配至少有一个该厂商账号的分组，可选 lastModificationTime 表示最后修改时间。OAuth 重新授权携带 accountId，列表和编辑不依赖 fullToken。 |
+| 订阅 | bindings 项包含 apiKeyId 与 providerGroupId。创建结果可带 secret，模拟环境不签发或保存真实凭据。工作区通过独立路径隔离数据，平台可指定 onlyCurrentUser。 |
+| 用量 | 两个范围的 usage-records 支持 source 和 sessionId 精确筛选。工作区只查当前用户，即使会话标识相同也不能跨用户。详情包含 totalTokens、source 和可空的 apiKeyName。趋势及订阅趋势的每个桶使用服务端 totalTokens。 |
+| 聊天 | GET 消息的 limit 从分页基类继承。流式请求保留原始会话 ID 和图片附件，停止时取消连接。 |
+| 会话、用户、开放应用 | 同源登录、用户与角色、授权码及个人资料沿用 F5 和 F6 的模板契约。浏览器检查使用临时数据库和测试专用的本地上游。 |
+
+[浏览器联调脚本](../scripts/production-browser.mjs) 通过正式环境 URL 验证中英文与桌面、手机宽度。计费基线取自 [四种协议的请求与返回](../contracts/proxy/Cases/billing.json) 及 [独立测试价目](../contracts/proxy/prices.json)，不依赖外部模型或实时价格。

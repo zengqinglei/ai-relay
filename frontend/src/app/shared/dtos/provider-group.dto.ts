@@ -2,6 +2,7 @@ import { Provider, RouteProfile } from './account-token.dto';
 import { PagedRequestDto } from './paged-request.dto';
 
 export interface ProviderGroupOutputDto {
+  lastModificationTime?: string;
   id: string;
   name: string;
   description?: string;
