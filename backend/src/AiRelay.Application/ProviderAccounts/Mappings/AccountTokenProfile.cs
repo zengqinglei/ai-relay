@@ -16,6 +16,7 @@ public class AccountTokenProfile : IRegister
             .Map(dest => dest.CurrentConcurrency, src => ResolveConcurrencyCount(src));
 
         config.NewConfig<AccountToken, AccountTokenOutputDto>()
+            .Map(dest => dest.ExtraProperties, src => PublicProperties(src.ExtraProperties))
             .Map(dest => dest.FullToken, src =>
                 MaskToken(src.AuthMethod == AuthMethod.ApiKey ? src.AccessToken : src.RefreshToken))
             .Map(dest => dest.Status, src => src.GetEffectiveStatus())
@@ -40,6 +41,10 @@ public class AccountTokenProfile : IRegister
         // 预获取已在 AppService 中完成，如果缺失则兜底返回 0
         return 0;
     }
+
+    private static Dictionary<string, string> PublicProperties(Dictionary<string, string> properties) =>
+        properties.Where(pair => pair.Key is "project_id" or "chatgpt_account_id" or "email")
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
 
     private static string MaskToken(string? token)
     {

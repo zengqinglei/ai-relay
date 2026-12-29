@@ -1,3 +1,4 @@
+using AiRelay.Domain.UsageRecords;
 using AiRelay.Application.UsageRecords.Dtos.Lifecycle;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.Utilities;
@@ -39,8 +40,8 @@ public class UsageLifecycleAppService(
             input.DownModelId,
             input.DownClientIp,
             input.DownUserAgent,
-            input.DownRequestHeaders,
-            input.DownRequestBody);
+            UsageRedaction.Headers(input.DownRequestHeaders),
+            UsageRedaction.Body(input.DownRequestBody));
 
         await usageRepository.InsertAsync(record, cancellationToken);
 
@@ -71,8 +72,8 @@ public class UsageLifecycleAppService(
             input.UpModelId,
             input.UpUserAgent,
             input.UpRequestUrl,
-            input.UpRequestHeaders,
-            input.UpRequestBody);
+            UsageRedaction.Headers(input.UpRequestHeaders),
+            UsageRedaction.Body(input.UpRequestBody));
 
         await attemptRepository.InsertAsync(attempt, cancellationToken);
 
@@ -104,9 +105,9 @@ public class UsageLifecycleAppService(
             input.DurationMs,
             input.Status,
             input.StatusDescription,
-            input.UpResponseBody,
-            input.UpRequestHeaders,
-            input.UpRequestBody);
+            UsageRedaction.Body(input.UpResponseBody),
+            UsageRedaction.Headers(input.UpRequestHeaders),
+            UsageRedaction.Body(input.UpRequestBody));
         await attemptRepository.UpdateAsync(attempt, cancellationToken: cancellationToken);
 
         // 累加账号调用次数统计
@@ -151,7 +152,7 @@ public class UsageLifecycleAppService(
             input.Duration,
             input.Status,
             input.StatusDescription,
-            input.DownResponseBody,
+            UsageRedaction.Body(input.DownResponseBody),
             input.InputTokens,
             input.OutputTokens,
             input.CacheReadTokens,
@@ -159,8 +160,8 @@ public class UsageLifecycleAppService(
             input.AttemptCount,
             input.DownStatusCode,
             upModelId,
-            input.DownRequestHeaders,
-            input.DownRequestBody,
+            UsageRedaction.Headers(input.DownRequestHeaders),
+            UsageRedaction.Body(input.DownRequestBody),
             input.InputIncludesCacheRead,
             cancellationToken);
 

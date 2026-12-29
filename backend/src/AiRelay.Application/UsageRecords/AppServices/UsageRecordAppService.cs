@@ -1,3 +1,4 @@
+using AiRelay.Domain.UsageRecords;
 using AiRelay.Application.Shared;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using Leistd.Data.Querying;
@@ -57,9 +58,9 @@ public class UsageRecordAppService(
             Source = record.Source,
             ApiKeyName = record.ApiKeyName,
             DownRequestUrl = record.DownRequestUrl,
-            DownRequestHeaders = record.Detail?.DownRequestHeaders,
-            DownRequestBody = record.Detail?.DownRequestBody,
-            DownResponseBody = record.Detail?.DownResponseBody,
+            DownRequestHeaders = UsageRedaction.Headers(record.Detail?.DownRequestHeaders),
+            DownRequestBody = UsageRedaction.Body(record.Detail?.DownRequestBody),
+            DownResponseBody = UsageRedaction.Body(record.Detail?.DownResponseBody),
             Attempts = objectMapper.Map<List<UsageRecordAttempt>, List<UsageRecordAttemptOutputDto>>(attempts)
         };
     }

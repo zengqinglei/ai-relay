@@ -1,3 +1,4 @@
+using AiRelay.Domain.UsageRecords;
 using AiRelay.Domain.Shared;
 using System.Diagnostics;
 using System.Text;
@@ -878,11 +879,7 @@ public class ModelRouteAppService(
     private static string? CaptureHeaders(Dictionary<string, string> headers)
     {
         var filtered = headers
-            .Where(h => !h.Key.Equals("Authorization", StringComparison.OrdinalIgnoreCase) &&
-                       !h.Key.Equals("x-api-key", StringComparison.OrdinalIgnoreCase) &&
-                       !h.Key.Equals("x-goog-api-key", StringComparison.OrdinalIgnoreCase) &&
-                       !h.Key.Equals("Proxy-Authorization", StringComparison.OrdinalIgnoreCase) &&
-                       !h.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase))
+            .Where(h => !UsageRedaction.IsSensitive(h.Key))
             .Select(h => $"{h.Key}: {h.Value}");
 
         return string.Join("\n", filtered);

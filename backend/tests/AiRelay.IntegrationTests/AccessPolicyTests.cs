@@ -96,7 +96,7 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
 
         foreach (var endpoint in Routes.Where(e => Policies(e).Any(p => catalog.GetOrNull(p) != null)))
         {
-            var path = Regex.Replace(PathOf(endpoint), @"\{[^}]+\}", user.Id.ToString(), TimeSpan.FromSeconds(1));
+            var path = Regex.Replace(PathOf(endpoint), @"\{[^}]+\}", user.Id.ToString(), RegexOptions.None, TimeSpan.FromSeconds(1));
 
             foreach (var method in endpoint.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods)
             {
