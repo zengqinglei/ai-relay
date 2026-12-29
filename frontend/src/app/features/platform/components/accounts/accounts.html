@@ -13,8 +13,7 @@
           ><div class="flex flex-col gap-1 p-4">
             <span class="text-2xl font-semibold tabular-nums">{{
               stats.totalAccounts | appNumber: 'integer' : preferences.displayLocale()
-            }}</span
-            ><span class="text-muted-foreground text-xs"
+            }}</span><span class="text-muted-foreground text-xs"
               >{{ t('accounts.disabled') }} ·
               {{
                 stats.disabledAccounts | appNumber: 'integer' : preferences.displayLocale()
@@ -26,8 +25,7 @@
           ><div class="flex flex-col gap-1 p-4">
             <span class="text-2xl font-semibold tabular-nums">{{
               stats.activeAccounts | appNumber: 'integer' : preferences.displayLocale()
-            }}</span
-            ><span class="text-muted-foreground text-xs"
+            }}</span><span class="text-muted-foreground text-xs"
               >{{ t('accounts.expires') }} ·
               {{
                 stats.expiringAccounts | appNumber: 'integer' : preferences.displayLocale()
@@ -39,8 +37,7 @@
           ><div class="flex flex-col gap-1 p-4">
             <span class="text-2xl font-semibold tabular-nums">{{
               stats.totalUsageToday | appNumber: 'integer' : preferences.displayLocale()
-            }}</span
-            ><span class="text-muted-foreground text-xs"
+            }}</span><span class="text-muted-foreground text-xs"
               >{{ t('accounts.input') }} ·
               {{
                 stats.totalInputTokensToday | appNumber: 'integer' : preferences.displayLocale()
@@ -52,8 +49,7 @@
           ><div class="flex flex-col gap-1 p-4">
             <span class="text-2xl font-semibold tabular-nums">{{
               stats.averageSuccessRate / 100 | appNumber: 'percent' : preferences.displayLocale()
-            }}</span
-            ><span class="text-muted-foreground text-xs"
+            }}</span><span class="text-muted-foreground text-xs"
               >{{ t('accounts.failed') }} ·
               {{
                 stats.abnormalRequests24h | appNumber: 'integer' : preferences.displayLocale()
@@ -141,8 +137,8 @@
         @switch (id) {
           @case ('name') {
             <div class="flex min-w-0 flex-col">
-              <span class="truncate font-medium">{{ row.name }}</span
-              ><span class="text-muted-foreground truncate text-xs"
+              <span class="truncate font-medium">{{ row.name }}</span><span
+                class="text-muted-foreground truncate text-xs"
                 >{{ row.provider }} · {{ row.authMethod }}</span
               >
             </div>
