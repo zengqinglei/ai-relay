@@ -110,8 +110,7 @@
           </hlm-field>
           @for (group of draft().groups; track group) {
             <div class="flex items-center justify-between text-sm">
-              <span>{{ labelOf(group) }}</span
-              ><span class="text-muted-foreground"
+              <span>{{ labelOf(group) }}</span><span class="text-muted-foreground"
                 >{{ t('subscriptions.priority') }} {{ $index + 1 }}</span
               >
             </div>

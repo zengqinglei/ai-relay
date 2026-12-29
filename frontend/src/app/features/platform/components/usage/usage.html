@@ -125,8 +125,8 @@
               class="min-w-0 flex-col items-start gap-0 p-0"
               (click)="list.navigate({ detail: row.id })"
             >
-              <span class="max-w-full truncate">{{ row.downModelId || row.upModelId }}</span
-              ><span class="text-muted-foreground text-xs"
+              <span class="max-w-full truncate">{{ row.downModelId || row.upModelId }}</span><span
+                class="text-muted-foreground text-xs"
                 >{{ t('relay.labels.' + row.provider) }} ·
                 {{ row.isStreaming ? t('usage.stream') : t('usage.plain') }}</span
               >
