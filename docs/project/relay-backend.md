@@ -39,5 +39,7 @@
 
 - 按原 Compose 服务名、PostgreSQL 主版本和数据目录沿用原卷，升级时指定现有的外部卷名。单独覆盖文件给新安装选择 PostgreSQL 18。步骤与配置映射见[安装与停机升级](../operations/runbooks/relay-v2.md)。
 - API 和 DbMigrator 共用非 root 镜像，写入集中在持久卷和临时目录。数据库分别用运行账号与迁移账号。升级后主动重新授权，旧会话、授权及令牌记录保留在原库，旧刷新令牌返回 `invalid_grant`。
+- 按 [ASP.NET Core 单跳转发](https://learn.microsoft.com/aspnet/core/host-and-deploy/proxy-load-balancer?view=aspnetcore-10.0)及 [Compose IPAM](https://docs.docker.com/reference/compose-file/networks/#ipam) 固定网络与网关。可信来源仅增加宿主机网关或另行指定的反代 IP。Nginx 覆盖客户端传来的转发头，非可信对端的诊断只记录连接地址。
+- 旧版官方 Compose 保持原镜像，直接替换时启动检查会指向升级手册。按版本读取发布说明，默认保留 latest 标签，只有显式选择 update_latest 才会移动它。
 - 发版只允许 main 手动启动。先校验 VERSION 是尚未发布的稳定版本，完整验证和镜像冒烟均成功后才使用已验证的同一镜像发布。分支验证只构建运行器本地镜像。
 
