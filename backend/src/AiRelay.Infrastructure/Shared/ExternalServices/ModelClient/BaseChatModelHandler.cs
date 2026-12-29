@@ -131,7 +131,7 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             // 非客户端主动取消 → 视为上游响应超时
-            return new ProxyResponse(false, 504, new(), "上游请求超时 (Gateway Timeout)", null);
+            return new ProxyResponse(false, 504, new(), "Upstream timeout (Gateway Timeout)", null);
         }
         catch (Exception ex) when (ex is HttpRequestException || ex is IOException || ex is System.Net.Sockets.SocketException)
         {
@@ -218,7 +218,7 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
                             yield return new StreamEvent
                             {
                                 Type = StreamEventType.Error,
-                                Content = "上游返回非预期 HTML 内容（疑似 WAF/网关拦截页），拒绝转发",
+                                Content = "Unexpected upstream HTML response",
                                 OriginalBytes = buffer.AsSpan(0, bytesRead).ToArray()
                             };
                             yield break;

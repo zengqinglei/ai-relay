@@ -56,7 +56,7 @@ public class ChatRouteResponseHandler(Channel<StreamEvent> channel) : IRouteResp
 
         return error.Kind == RouteTerminalErrorKind.UpstreamNormalized
             ? message
-            : $"代理网关异常被拦截: {message}";
+            : $"Relay error: {message}";
     }
 
 

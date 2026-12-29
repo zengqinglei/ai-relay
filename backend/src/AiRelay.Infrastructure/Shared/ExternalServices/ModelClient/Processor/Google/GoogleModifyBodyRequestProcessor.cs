@@ -98,7 +98,7 @@ public partial class GoogleModifyBodyRequestProcessor(
             ["request"]     = body
         };
 
-        logger.LogDebug("已构建 Antigravity 请求: Model={Model}, Type={Type}", up.MappedModelId, requestType);
+        logger.LogDebug("Built Antigravity request: Model={Model}, Type={Type}", up.MappedModelId, requestType);
     }
 
     // ── Gemini OAuth（Code Assist）────────────────────────────────────────────

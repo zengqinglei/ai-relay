@@ -45,7 +45,7 @@ public class GoogleSignatureCleaner(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "InjectCachedSignature 失败 Session: {Session}", sessionId);
+            logger.LogWarning(ex, "InjectCachedSignature failed Session: {Session}", sessionId);
         }
     }
 
@@ -66,7 +66,7 @@ public class GoogleSignatureCleaner(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "GoogleSignatureCleaner: DeepCleanForDegradation 失败 (Level {Level})", degradationLevel);
+            logger.LogWarning(ex, "GoogleSignatureCleaner: DeepCleanForDegradation failed (Level {Level})", degradationLevel);
         }
     }
 
@@ -123,7 +123,7 @@ public class GoogleSignatureCleaner(
                         partObj.ContainsKey("functionResponse") ||
                         partObj.ContainsKey("toolResponse"))
                     {
-                        logger.LogDebug("已移除工具节点: {PartKeys}", string.Join(", ", partObj.Select(p => p.Key)));
+                        logger.LogDebug("Removed tool node: {PartKeys}", string.Join(", ", partObj.Select(p => p.Key)));
                         parts.RemoveAt(i);
                         removedPartCount++;
                     }

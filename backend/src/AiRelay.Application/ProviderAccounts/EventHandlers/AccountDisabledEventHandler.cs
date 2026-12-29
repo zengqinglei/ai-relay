@@ -14,7 +14,7 @@ public class AccountDisabledEventHandler(
     {
         // 记录审计日志
         logger.LogWarning(
-            "【账号禁用】账号 {AccountId} 已被系统自动禁用，状态码: {StatusCode}，原因: {Reason}",
+            "Disabled account {AccountId} after status {StatusCode}. {Reason}",
             @event.AccountId,
             @event.StatusCode,
             @event.Reason);

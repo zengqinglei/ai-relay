@@ -151,11 +151,11 @@ public class WorkspaceChatExecutionAppService(
             }
             catch (OperationCanceledException ex)
             {
-                logger.LogInformation(ex, "客户端主动断开: {Message}", ex.Message);
+                logger.LogInformation(ex, "Client disconnected: {Message}", ex.Message);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "工作区聊天执行异常: {Message}", ex.Message);
+                logger.LogError(ex, "Chat failed: {Message}", ex.Message);
                 await channel.Writer.WriteAsync(new StreamEvent
                 {
                     Type = StreamEventType.Error,

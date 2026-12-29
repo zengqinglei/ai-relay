@@ -1,3 +1,4 @@
+using AiRelay.Domain.Shared;
 namespace AiRelay.Application.ApiKeys.Dtos;
 
 /// <summary>
@@ -54,5 +55,5 @@ public record SubscriptionUsageDto
     /// <summary>
     /// 用量单位
     /// </summary>
-    public string Unit { get; init; } = "次";
+    public string Unit { get; init; } = RelayText.Get("RequestUnit");
 }

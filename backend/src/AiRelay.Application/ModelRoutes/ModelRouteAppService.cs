@@ -1,3 +1,4 @@
+using AiRelay.Domain.Shared;
 using System.Diagnostics;
 using System.Text;
 using AiRelay.Application.ModelRoutes.Dtos;
@@ -66,7 +67,7 @@ public class ModelRouteAppService(
 
         if (!bindings.Any())
         {
-            throw new BusinessException(RelayErrorCodes.Forbidden, $"ApiKey '{input.ApiKeyName}' 未绑定任何资源池，无法选择账户");
+            throw new BusinessException(RelayErrorCodes.Forbidden, RelayText.Get("NoGroup", input.ApiKeyName));
         }
 
         var candidateGroups = await BuildSchedulingGroupsAsync(
@@ -76,7 +77,7 @@ public class ModelRouteAppService(
 
         if (candidateGroups.Count == 0)
         {
-            throw new BusinessException(RelayErrorCodes.Unavailable, $"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: {input.ModelId}）");
+            throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("NoAccount", input.ModelId));
         }
 
         return candidateGroups;
@@ -90,7 +91,7 @@ public class ModelRouteAppService(
         {
             if (input.AccountId.HasValue)
             {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "固定账户模式下必须显式选择资源池分组");
+                throw new BusinessException(RelayErrorCodes.InvalidRequest, "Select a provider group for a fixed account");
             }
 
             var visibleGroups = await providerGroupRepository.GetVisibleGroupsAsync(input.UserId, cancellationToken);
@@ -101,7 +102,7 @@ public class ModelRouteAppService(
 
             if (candidateGroups.Count == 0)
             {
-                throw new BusinessException(RelayErrorCodes.Unavailable, $"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: {input.ModelId}）");
+                throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("NoAccount", input.ModelId));
             }
 
             return candidateGroups;
@@ -117,7 +118,7 @@ public class ModelRouteAppService(
 
             if (relation?.AccountToken == null)
             {
-                throw new BusinessException(RelayErrorCodes.NotFound, $"固定账户不存在或未绑定到资源池: {input.AccountId}");
+                throw new BusinessException(RelayErrorCodes.NotFound, $"Account not found in group: {input.AccountId}");
             }
 
             return [new RouteAccountSchedulingGroup(targetGroup, [relation], 0)];
@@ -126,7 +127,7 @@ public class ModelRouteAppService(
         var singleGroupCandidates = await BuildSchedulingGroupsAsync([(targetGroup, 0)], allowedCombinations: null, cancellationToken);
         if (singleGroupCandidates.Count == 0)
         {
-            throw new BusinessException(RelayErrorCodes.Unavailable, $"分组「{targetGroup.Name}」中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: {input.ModelId}）");
+            throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("GroupExhausted", targetGroup.Name, input.ModelId));
         }
 
         return singleGroupCandidates;
@@ -147,10 +148,10 @@ public class ModelRouteAppService(
 
         if (string.IsNullOrEmpty(accountToken.AccessToken) && accountToken.AuthMethod != AuthMethod.ApiKey) // 仅非APIKey检查AccessToken
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"{accountToken.Provider} 账户 '{accountToken.Name}' 的凭证为空");
+            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"{accountToken.Provider} account '{accountToken.Name}' has no credential");
         }
 
-        logger.LogDebug("已选定账户: {AccountTokenName} (ProviderGroupId: {ProviderGroupId}, IsStickyBound: {IsStickyBound})",
+        logger.LogDebug("Selected account: {AccountTokenName} (ProviderGroupId: {ProviderGroupId}, IsStickyBound: {IsStickyBound})",
             accountToken.Name, providerGroup.Id, isStickyBound);
 
         // 决定等待策略
@@ -472,7 +473,7 @@ public class ModelRouteAppService(
                                 attemptStatus = UsageStatus.Failed;
                                 finalStatus = UsageStatus.Failed;
                                 attemptStatusDesc = ex is IOException
-                                    ? $"上游流传输中途断开（已向下游转发部分数据）: {ex.Message}"
+                                    ? $"Upstream stream closed after partial delivery: {ex.Message}"
                                     : $"流转发过程中发生意外异常: {ex.Message}";
                                 throw;
                             }
@@ -491,7 +492,7 @@ public class ModelRouteAppService(
                                 upResponseBody = LoggingSubBody(proxyResponse.ErrorBody, force: true);
                             }
 
-                            logger.LogWarning("账号请求失败或流首包崩溃，状态码: {StatusCode}，正在分析错误：{BodyContent}", httpStatusCode, upResponseBody);
+                            logger.LogWarning("Upstream request failed with status {StatusCode}", httpStatusCode);
 
                             var retryPolicy = isStreamCrash && streamFailureAnalysis != null
                                 ? streamFailureAnalysis
@@ -511,11 +512,11 @@ public class ModelRouteAppService(
                                     if (retryPolicy.RetryType == RetryType.RetrySameAccountWithDowngrade)
                                     {
                                         degradationLevel++;
-                                        attemptStatusDesc = $"启用降级级别 {degradationLevel} 进行重试 (状态码: {httpStatusCode}, Retry {currentAccountRetryCount})" + (attemptStatusDesc != null ? $"：{attemptStatusDesc}" : "");
+                                        attemptStatusDesc = $"Retry with fallback level {degradationLevel} (status: {httpStatusCode}, Retry {currentAccountRetryCount})" + (attemptStatusDesc != null ? $"：{attemptStatusDesc}" : "");
                                     }
                                     else
                                     {
-                                        attemptStatusDesc = $"同账号重试 (状态码: {httpStatusCode})，延迟 {retryAfter.TotalMilliseconds}ms，重试次数: {currentAccountRetryCount}" + (attemptStatusDesc != null ? $"：{attemptStatusDesc}" : "");
+                                        attemptStatusDesc = $"Retry {currentAccountRetryCount} after {httpStatusCode} in {retryAfter.TotalMilliseconds}ms" + (attemptStatusDesc != null ? $"：{attemptStatusDesc}" : "");
                                     }
                                     await Task.Delay(retryAfter, cancellationToken);
                                     currentAccountRetryCount++;
@@ -571,9 +572,9 @@ public class ModelRouteAppService(
         catch (OperationCanceledException)
         {
             finalStatus = UsageStatus.Failed;
-            finalStatusDescription = "客户端主动断开连接";
+            finalStatusDescription = "Client disconnected";
             finalDownStatusCode ??= 499;
-            logger.LogInformation("原始客户端已强制断开连接，提前终止代理。");
+            logger.LogInformation("Client disconnected");
             responseHandler.AbortConnection();
         }
         catch (Exception ex)
@@ -581,7 +582,7 @@ public class ModelRouteAppService(
             finalStatus = UsageStatus.Failed;
             if (responseHandler.HasResponseStarted)
             {
-                finalStatusDescription = ex is IOException ? $"上游流传输中途断开: {ex.Message}" : $"代理转发过程中发生意外异常: {ex.Message}";
+                finalStatusDescription = ex is IOException ? $"Upstream stream interrupted: {ex.Message}" : $"代理转发过程中发生意外异常: {ex.Message}";
                 finalDownStatusCode ??= 200;
                 logger.LogWarning(ex, finalStatusDescription);
                 responseHandler.AbortConnection();
@@ -589,7 +590,7 @@ public class ModelRouteAppService(
             }
             else
             {
-                finalStatusDescription = $"代理网关异常被拦截: {ex.Message}";
+                finalStatusDescription = $"Relay error: {ex.Message}";
                 finalDownStatusCode = ResolveInternalExceptionStatusCode(ex);
                 logger.LogWarning(ex, finalStatusDescription);
             }
@@ -632,7 +633,7 @@ public class ModelRouteAppService(
     {
         if (excludedAccountIds.Count >= _schedulingOptions.MaxAccountSwitches)
         {
-            throw new BusinessException(RelayErrorCodes.Unavailable, $"分组中暂无可用账号，已轮询 {_schedulingOptions.MaxAccountSwitches} 个服务账号均已不可用，请稍后重试（模型: {modelId}）");
+            throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("SwitchLimit", _schedulingOptions.MaxAccountSwitches, modelId));
         }
 
         var candidateAccountIds = candidateGroups
@@ -691,8 +692,8 @@ public class ModelRouteAppService(
     internal static Exception CreateNoAccountForModelException(bool anyAccountSupportsModel, string? modelId)
     {
         return anyAccountSupportsModel
-            ? new BusinessException(RelayErrorCodes.Unavailable, $"分组中暂无可用账号，当前模型的所有服务账号均已不可用，请稍后重试（模型: {modelId}）")
-            : new BusinessException(RelayErrorCodes.NotFound, $"当前模型未开通或不支持，请求的模型「{modelId}」在当前账号范围内未找到可用配置");
+            ? new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("NoAccount", modelId))
+            : new BusinessException(RelayErrorCodes.NotFound, RelayText.Get("ModelNotFound", modelId));
     }
 
     private async Task<IReadOnlyList<RouteAccountSchedulingGroup>> BuildSchedulingGroupsAsync(
@@ -763,7 +764,7 @@ public class ModelRouteAppService(
                     if (evt.IsTerminalFailure)
                     {
                         isTerminalFailure = true;
-                        statusDesc = "上游响应标记为失败或取消";
+                        statusDesc = "Upstream response failed or cancelled";
                     }
                     else
                     {
@@ -1060,7 +1061,7 @@ public class ModelRouteAppService(
                     failureDescription: $"账号 '{selectResult.AccountToken.Name}' 等待队列已满，未发起上游请求，切换其他账号");
             }
 
-            throw new BusinessException(RelayErrorCodes.Unavailable, "并发请求过多，当前请求等待队列已达上限，请稍后重试");
+            throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("QueueFull"));
         }
 
         try
@@ -1090,7 +1091,7 @@ public class ModelRouteAppService(
                     failureDescription: $"账号 '{selectResult.AccountToken.Name}' 等待并发槽位超时，未发起上游请求，切换其他账号");
             }
 
-            throw new BusinessException(RelayErrorCodes.Unavailable, "并发请求过多，等待可用处理槽位超时，请稍后重试");
+            throw new BusinessException(RelayErrorCodes.Unavailable, RelayText.Get("QueueTimeout"));
         }
 
         return new ConcurrencySlot(true, () => concurrencyStrategy.ReleaseSlotAsync(selectResult.AccountToken.Id, activeRequestId));

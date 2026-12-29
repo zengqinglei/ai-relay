@@ -33,7 +33,7 @@ public class ApiKeyDomainService(
         // 1. 唯一性校验（名称）
         if (await apiKeyRepository.CountAsync(k => k.UserId == userId && k.Name == name, cancellationToken) > 0)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API Key 名称 '{name}' 已存在");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API key name '{name}' is taken");
         }
 
         // 2. 确定 Secret：使用自定义或自动生成
@@ -61,7 +61,7 @@ public class ApiKeyDomainService(
 
         await apiKeyRepository.InsertAsync(apiKey, cancellationToken: cancellationToken);
 
-        logger.LogInformation("创建 API Key 成功: {Name} (ID: {Id}, UserId: {UserId})", name, apiKey.Id, userId);
+        logger.LogInformation("Created API key: {Name} (ID: {Id}, UserId: {UserId})", name, apiKey.Id, userId);
         return apiKey;
     }
 
@@ -81,7 +81,7 @@ public class ApiKeyDomainService(
         {
             if (await apiKeyRepository.CountAsync(k => k.UserId == apiKey.UserId && k.Name == name, cancellationToken) > 0)
             {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API Key 名称 '{name}' 已存在");
+                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API key name '{name}' is taken");
             }
         }
 
@@ -107,7 +107,7 @@ public class ApiKeyDomainService(
         var apiKey = await apiKeyRepository.GetWithBindingsAsync(id, cancellationToken);
         if (apiKey == null)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API Key 不存在: {id}");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API key not found: {id}");
         }
 
         await apiKeyRepository.DeleteAsync(apiKey, cancellationToken: cancellationToken);
@@ -119,7 +119,7 @@ public class ApiKeyDomainService(
     public async Task EnableAsync(Guid id, DateTime? newExpiresAt = null, CancellationToken cancellationToken = default)
     {
         var apiKey = await apiKeyRepository.GetByIdAsync(id, cancellationToken);
-        if (apiKey == null) throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API Key 不存在: {id}");
+        if (apiKey == null) throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API key not found: {id}");
 
         if (newExpiresAt.HasValue)
         {
@@ -128,13 +128,13 @@ public class ApiKeyDomainService(
 
         if (apiKey.IsExpired())
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "API Key 已过期，无法启用。请先更新过期时间。");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Update the expiration date before enabling an expired API key.");
         }
 
         apiKey.Enable();
         await apiKeyRepository.UpdateAsync(apiKey, cancellationToken: cancellationToken);
 
-        logger.LogInformation("启用 API Key: {Name} (ID: {Id}), 过期时间: {ExpiresAt}",
+        logger.LogInformation("Enabled API key: {Name} (ID: {Id}), expires: {ExpiresAt}",
             apiKey.Name, id, apiKey.ExpiresAt?.ToString("yyyy-MM-dd HH:mm:ss") ?? "永不过期");
     }
 
@@ -144,7 +144,7 @@ public class ApiKeyDomainService(
     public async Task DisableAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var apiKey = await apiKeyRepository.GetByIdAsync(id, cancellationToken);
-        if (apiKey == null) throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API Key 不存在: {id}");
+        if (apiKey == null) throw new BusinessException(RelayErrorCodes.InvalidRequest, $"API key not found: {id}");
 
         apiKey.Disable();
         await apiKeyRepository.UpdateAsync(apiKey, cancellationToken: cancellationToken);
@@ -237,7 +237,7 @@ public class ApiKeyDomainService(
 
         if (duplicateGroups.Any())
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "在同一层级池中绑定了重复的分组。");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Duplicate group binding in the same pool.");
         }
 
         foreach (var binding in bindings)
@@ -262,7 +262,7 @@ public class ApiKeyDomainService(
 
         if (duplicateGroups.Any())
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "在同一层级池中绑定了重复的分组。");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Duplicate group binding in the same pool.");
         }
 
         // 1. 删除旧绑定（显式操作，独立于主体 SaveChanges）

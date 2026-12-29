@@ -90,7 +90,7 @@ public class OpenAiCompatibleChatModelHandler(
 
         if (!response.IsSuccessStatusCode)
         {
-            Logger.LogWarning("OpenAICompatible 上游模型拉取失败: {StatusCode}, URL={Url}", response.StatusCode, requestUrl);
+            Logger.LogWarning("OpenAICompatible upstream model request failed: {StatusCode}", response.StatusCode);
             return null;
         }
 
@@ -116,15 +116,15 @@ public class OpenAiCompatibleChatModelHandler(
         if (models.Count == 0)
         {
             Logger.LogWarning(
-                "OpenAICompatible 上游返回 0 模型（诊断）: URL={Url}, JsonLength={Len}, TopKeys={Keys}, DataPresent={HasData}, DataKind={Kind}",
-                requestUrl, json.Length,
+                "OpenAICompatible returned no models. JsonLength={Len}, TopKeys={Keys}, DataPresent={HasData}, DataKind={Kind}",
+                json.Length,
                 string.Join(",", doc.RootElement.EnumerateObject().Select(p => p.Name)),
                 doc.RootElement.TryGetProperty("data", out _),
                 dataArray.ValueKind);
         }
         else
         {
-            Logger.LogInformation("OpenAICompatible 上游拉取成功: {Count} 个模型", models.Count);
+            Logger.LogInformation("OpenAICompatible loaded {Count} upstream models", models.Count);
         }
 
         return models.Count > 0 ? models : null;

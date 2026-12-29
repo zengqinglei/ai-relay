@@ -154,7 +154,7 @@ public class SmartReverseProxyMiddleware(
     private static (RouteProfile Profile, Guid ApiKeyId, string ApiKeyName, Guid UserId) ValidateAndGetContext(HttpContext context)
     {
         var metadata = context.GetEndpoint()?.Metadata.GetMetadata<PlatformMetadata>();
-        if (metadata == null) throw new BusinessException(RelayErrorCodes.NotFound, "平台路由未配置");
+        if (metadata == null) throw new BusinessException(RelayErrorCodes.NotFound, "Missing route profile");
 
         var apiKeyIdClaim = context.User.FindFirst(AuthenticationConstants.ApiKeyIdClaimType);
         var apiKeyNameClaim = context.User.FindFirst(AuthenticationConstants.ApiKeyNameClaimType);

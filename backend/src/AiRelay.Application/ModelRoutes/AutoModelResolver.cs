@@ -40,7 +40,7 @@ public class AutoModelResolver(
             .ToArray();
         if (models.Length == 0)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "DefaultProviderModels 未配置任何有效的候选模型（排除 auto 后为空）");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "DefaultProviderModels is missing任何有效的候选模型（排除 auto 后为空）");
         }
 
         var startIndex = 0;

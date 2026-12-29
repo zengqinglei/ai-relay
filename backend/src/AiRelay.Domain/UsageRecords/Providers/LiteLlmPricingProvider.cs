@@ -135,14 +135,14 @@ public class LiteLlmPricingProvider(
             var json = await client.GetStringAsync(url, cancellationToken);
 
             await ParseAndCachePricingDataAsync(json);
-            logger.LogInformation("从远程 URL 更新模型价格表成功");
+            logger.LogInformation("Updated remote model prices");
 
             // 同步写入本地备份文件，保持 fallback 数据最新
             await SaveLocalFileAsync(json, cancellationToken);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "从远程 URL 更新模型价格表失败，尝试使用本地备份");
+            logger.LogError(ex, "Price update failed, loading local model prices");
             await LoadLocalFileAsync(cancellationToken);
         }
     }
@@ -172,7 +172,7 @@ public class LiteLlmPricingProvider(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "写入本地备份文件失败，不影响缓存更新");
+            logger.LogWarning(ex, "Failed to save local prices after updating cache");
         }
     }
 
@@ -189,11 +189,11 @@ public class LiteLlmPricingProvider(
 
             var json = await File.ReadAllTextAsync(path, cancellationToken);
             await ParseAndCachePricingDataAsync(json);
-            logger.LogInformation("从本地备份加载模型价格表成功: {Path}", path);
+            logger.LogInformation("Loaded local model prices: {Path}", path);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "从本地备份加载模型价格表失败");
+            logger.LogError(ex, "Failed to load local model prices");
         }
     }
 

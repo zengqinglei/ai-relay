@@ -14,7 +14,7 @@ public class AccountRecoveredEventHandler(
     {
         // 记录审计日志
         logger.LogInformation(
-            "【账号恢复】账号 {AccountId} 已从错误状态恢复",
+            "Account {AccountId} recovered",
             @event.AccountId);
 
         // TODO: 记录恢复指标

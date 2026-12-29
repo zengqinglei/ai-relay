@@ -1,3 +1,4 @@
+using AiRelay.Domain.Shared;
 using AiRelay.Domain.ProviderAccounts.ValueObjects;
 using AiRelay.Domain.Shared.ExternalServices.ModelProvider;
 using AiRelay.Domain.Shared.ExternalServices.ModelProvider.Dto;
@@ -223,9 +224,9 @@ public sealed class ModelProvider(ILogger<ModelProvider> logger) : IModelProvide
         ],
         [ModelVendor.Jimeng] =
         [
-            new("即梦文生图 3.1", "jimeng_t2i_v3_1", ModelCategory.Image),
-            new("即梦文生图 3.0", "jimeng_t2i_v3_0", ModelCategory.Image),
-            new("即梦视频 Pro", "jimeng_video_pro", ModelCategory.Video)
+            new(RelayText.Get("Jimeng31"), "jimeng_t2i_v3_1", ModelCategory.Image),
+            new(RelayText.Get("Jimeng30"), "jimeng_t2i_v3_0", ModelCategory.Image),
+            new(RelayText.Get("JimengVideo"), "jimeng_video_pro", ModelCategory.Video)
         ]
     };
 
@@ -307,7 +308,7 @@ public sealed class ModelProvider(ILogger<ModelProvider> logger) : IModelProvide
         // 精确匹配
         if (ClaudeModelMappings.TryGetValue(requestedModel, out var mapped))
         {
-            logger.LogDebug("Claude 模型映射：{RequestedModel} -> {MappedModel}", requestedModel, mapped);
+            logger.LogDebug("Claude mapping: {RequestedModel} -> {MappedModel}", requestedModel, mapped);
             return mapped;
         }
 
@@ -400,7 +401,7 @@ public sealed class ModelProvider(ILogger<ModelProvider> logger) : IModelProvide
         // 3.2 智能降级：opus 模型降级到 gemini-3-pro-preview
         if (requestedModel.Contains("opus", StringComparison.Ordinal))
         {
-            logger.LogDebug("Opus 模型降级：{RequestedModel} -> gemini-3-pro-preview", requestedModel);
+            logger.LogDebug("Opus fallback: {RequestedModel} -> gemini-3-pro-preview", requestedModel);
             return "gemini-3-pro-preview";
         }
 

@@ -35,7 +35,7 @@ public class GoogleOAuthProvider(
         {
             // 如果未配置，尝试从 ConfigService 获取默认的（例如 Gemini）
             // 但通常 ExternalAuth:Google 是用于系统登录的
-            throw new BusinessException(RelayErrorCodes.NotFound, "Google ClientId 未配置");
+            throw new BusinessException(RelayErrorCodes.NotFound, "Google ClientId is missing");
         }
 
         return $"{AuthorizationEndpoint}?client_id={clientId}&redirect_uri={Uri.EscapeDataString(redirectUri)}&response_type=code&scope=openid%20email%20profile&state={state}";
@@ -72,9 +72,9 @@ public class GoogleOAuthProvider(
         if (provider == null && !string.IsNullOrEmpty(redirectUri))
         {
             var sysClientId = configuration["ExternalAuth:Google:ClientId"]
-                ?? throw new BusinessException(RelayErrorCodes.NotFound, "Google ClientId 未配置");
+                ?? throw new BusinessException(RelayErrorCodes.NotFound, "Google ClientId is missing");
             var sysClientSecret = configuration["ExternalAuth:Google:ClientSecret"]
-                ?? throw new BusinessException(RelayErrorCodes.NotFound, "Google ClientSecret 未配置");
+                ?? throw new BusinessException(RelayErrorCodes.NotFound, "Google ClientSecret is missing");
 
             return await ExchangeInternalAsync(sysClientId, sysClientSecret, code, redirectUri, codeVerifier, cancellationToken);
         }
@@ -162,7 +162,7 @@ public class GoogleOAuthProvider(
 
         return new OAuthTokenInfo
         {
-            AccessToken = accessTokenElement.GetString() ?? throw new BusinessException(RelayErrorCodes.InvalidRequest, "Access Token 为空"),
+            AccessToken = accessTokenElement.GetString() ?? throw new BusinessException(RelayErrorCodes.InvalidRequest, "Empty access token"),
             TokenType = tokenResponse.TryGetValue("token_type", out var tokenType) ? tokenType.GetString() : null,
             ExpiresIn = tokenResponse.TryGetValue("expires_in", out var expiresIn) ? expiresIn.GetInt32() : null,
             RefreshToken = tokenResponse.TryGetValue("refresh_token", out var refreshToken) ? refreshToken.GetString() : null,
@@ -195,12 +195,12 @@ public class GoogleOAuthProvider(
             {
                 if (errorContent.Contains("invalid_grant") || errorContent.Contains("invalid_client"))
                 {
-                    throw new BusinessException(RelayErrorCodes.Unauthenticated, $"Google Token Refresh Failed: {errorContent}");
+                    throw new BusinessException(RelayErrorCodes.Unauthenticated, $"Google Token Refresh Failed: invalid_grant");
                 }
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Google Token Refresh Failed: {errorContent}");
+                throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Google Token Refresh Failed: {response.StatusCode}");
             }
 
-            throw new InvalidOperationException($"Google Token Service Error: {response.StatusCode} {errorContent}");
+            throw new InvalidOperationException($"Google Token Service Error: {response.StatusCode}");
         }
 
         var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);

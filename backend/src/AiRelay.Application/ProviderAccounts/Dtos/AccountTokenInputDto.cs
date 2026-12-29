@@ -5,12 +5,12 @@ namespace AiRelay.Application.ProviderAccounts.Dtos;
 [Serializable]
 public record AccountTokenInputDto
 {
-    [Display(Name = "账户名称")]
-    [Required(ErrorMessage = "{0}不能为空")]
-    [StringLength(256, MinimumLength = 1, ErrorMessage = "{0}长度必须在 {2}-{1} 个字符之间")]
+    [Display(Name = "Account name")]
+    [Required(ErrorMessage = "{0} is required.")]
+    [StringLength(256, MinimumLength = 1, ErrorMessage = "{0} must be between {2} and {1} characters.")]
     public required string Name { get; init; }
 
-    [Display(Name = "额外属性")]
+    [Display(Name = "Additional properties")]
     public Dictionary<string, string>? ExtraProperties { get; set; }
 
     public string? AuthCode { get; init; }
@@ -20,7 +20,7 @@ public record AccountTokenInputDto
     public string? AccessToken { get; set; }
 
     [Display(Name = "Base URL")]
-    [MaxLength(512, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
-    [Url(ErrorMessage = "{0}格式不正确")]
+    [MaxLength(512, ErrorMessage = "{0} cannot exceed {1} characters.")]
+    [Url(ErrorMessage = "{0} has an invalid format.")]
     public string? BaseUrl { get; init; }
 }

@@ -63,7 +63,7 @@ public class ProviderGroupDomainService(
     {
         if (await providerGroupRepository.CountAsync(g => g.Name == name, cancellationToken) > 0)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"已存在同名分组: {name}");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Group name taken: {name}");
         }
 
         var normalizedAssignedUserIds = NormalizeAssignedUserIds(assignedUserIds);
@@ -95,7 +95,7 @@ public class ProviderGroupDomainService(
         CancellationToken cancellationToken = default)
     {
         var group = await providerGroupRepository.GetWithDetailsAsync(id, cancellationToken)
-            ?? throw new BusinessException(RelayErrorCodes.InvalidRequest, $"分组不存在: {id}");
+            ?? throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Group not found: {id}");
 
         if (group.IsDefault && !string.Equals(name, DefaultGroupName, StringComparison.OrdinalIgnoreCase))
         {
@@ -112,7 +112,7 @@ public class ProviderGroupDomainService(
         if (!string.Equals(group.Name, name, StringComparison.OrdinalIgnoreCase) &&
             await providerGroupRepository.CountAsync(g => g.Id != id && g.Name == name, cancellationToken) > 0)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"已存在同名分组: {name}");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Group name taken: {name}");
         }
 
         await EnsureAssignedUsersExistAsync(normalizedAssignedUserIds, cancellationToken);
@@ -129,7 +129,7 @@ public class ProviderGroupDomainService(
     public async Task DeleteGroupAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var group = await providerGroupRepository.GetWithDetailsAsync(id, cancellationToken)
-            ?? throw new BusinessException(RelayErrorCodes.InvalidRequest, $"分组不存在: {id}");
+            ?? throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Group not found: {id}");
 
         if (group.IsDefault)
         {
@@ -138,7 +138,7 @@ public class ProviderGroupDomainService(
 
         if (group.ApiKeyBindings.Any())
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "分组已被 ApiKey 绑定，无法删除");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "Remove API key bindings before deleting this group");
         }
 
         await providerGroupRepository.DeleteAsync(group, cancellationToken);
@@ -201,7 +201,7 @@ public class ProviderGroupDomainService(
         {
             var existingIdSet = groups.Select(g => g.Id).ToHashSet();
             var missingIds = normalizedIds.Where(id => !existingIdSet.Contains(id)).ToList();
-            throw new BusinessException(RelayErrorCodes.NotFound, $"分组不存在: {string.Join(", ", missingIds)}");
+            throw new BusinessException(RelayErrorCodes.NotFound, $"Group not found: {string.Join(", ", missingIds)}");
         }
 
         return normalizedIds;
@@ -215,7 +215,7 @@ public class ProviderGroupDomainService(
             g => g.IsDefault,
             q => q.OrderBy(g => g.Id),
             cancellationToken)
-            ?? throw new BusinessException(RelayErrorCodes.NotFound, "默认分组不存在");
+            ?? throw new BusinessException(RelayErrorCodes.NotFound, "默认Group not found");
 
         return defaultGroup.Id;
     }

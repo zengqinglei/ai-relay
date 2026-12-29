@@ -11,36 +11,36 @@ public class UpdateAccountTokenInputDto
     /// <summary>
     /// 账户名称
     /// </summary>
-    [Display(Name = "账户名称")]
-    [MaxLength(256, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "Account name")]
+    [MaxLength(256, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Name { get; init; }
 
     /// <summary>
     /// 额外属性
     /// </summary>
-    [Display(Name = "额外属性")]
+    [Display(Name = "Additional properties")]
     public Dictionary<string, string>? ExtraProperties { get; init; }
 
     /// <summary>
     /// Base URL
     /// </summary>
-    [Display(Name = "BaseURL")]
-    [MaxLength(512, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
-    [RegularExpression(@"^(?:https?://.+|)$", ErrorMessage = "{0}格式不正确")]
+    [Display(Name = "Base URL")]
+    [MaxLength(512, ErrorMessage = "{0} cannot exceed {1} characters.")]
+    [RegularExpression(@"^(?:https?://.+|)$", ErrorMessage = "{0} has an invalid format.")]
     public string? BaseUrl { get; init; }
 
     /// <summary>
     /// 描述说明
     /// </summary>
-    [Display(Name = "描述")]
-    [MaxLength(1000, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "Description")]
+    [MaxLength(1000, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Description { get; init; }
 
     /// <summary>
     /// 凭证 (可选更新)
     /// </summary>
-    [Display(Name = "凭证")]
-    [MaxLength(2048, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "Credentials")]
+    [MaxLength(2048, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Credential { get; init; }
 
     /// <summary>
@@ -56,28 +56,28 @@ public class UpdateAccountTokenInputDto
     /// <summary>
     /// 最大并发数（0 表示不限制）
     /// </summary>
-    [Display(Name = "最大并发数")]
-    [Range(0, 1000, ErrorMessage = "{0}必须在 {1}-{2} 之间")]
+    [Display(Name = "Maximum concurrency")]
+    [Range(0, 1000, ErrorMessage = "{0} must be between {1} and {2}.")]
     public int? MaxConcurrency { get; init; }
 
     /// <summary>
     /// 调度优先级（值越小优先级越高）
     /// </summary>
-    [Display(Name = "调度优先级")]
-    [Range(1, 1000, ErrorMessage = "{0}必须在 {1}-{2} 之间")]
+    [Display(Name = "Scheduling priority")]
+    [Range(1, 1000, ErrorMessage = "{0} must be between {1} and {2}.")]
     public int? Priority { get; init; }
 
     /// <summary>
     /// 调度权重（同优先级内按权重分配）
     /// </summary>
-    [Display(Name = "调度权重")]
-    [Range(1, 100, ErrorMessage = "{0}必须在 {1}-{2} 之间")]
+    [Display(Name = "Scheduling weight")]
+    [Range(1, 100, ErrorMessage = "{0} must be between {1} and {2}.")]
     public int? Weight { get; init; }
 
     /// <summary>
     /// 账户所属分组ID列表（空数组时自动回退到 default）
     /// </summary>
-    [Display(Name = "所属分组")]
+    [Display(Name = "Provider group")]
     public List<Guid>? ProviderGroupIds { get; init; }
 
     /// <summary>

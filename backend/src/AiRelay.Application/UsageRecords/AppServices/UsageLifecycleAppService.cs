@@ -45,7 +45,7 @@ public class UsageLifecycleAppService(
         await usageRepository.InsertAsync(record, cancellationToken);
 
         logger.LogDebug(
-            "开始记录 Usage: Id={UsageId}, UserId={UserId}, Source={Source}, Path={Path}",
+            "Starting usage: Id={UsageId}, UserId={UserId}, Source={Source}, Path={Path}",
             record.Id,
             record.UserId,
             record.Source,
@@ -77,7 +77,7 @@ public class UsageLifecycleAppService(
         await attemptRepository.InsertAsync(attempt, cancellationToken);
 
         logger.LogDebug(
-            "开始 UsageRecordAttempt: UsageId={UsageId}, Attempt={AttemptNumber}, Account={AccountName}",
+            "Starting usage attempt: UsageId={UsageId}, Attempt={AttemptNumber}, Account={AccountName}",
             input.UsageRecordId,
             input.AttemptNumber,
             input.AccountTokenName);
@@ -114,7 +114,7 @@ public class UsageLifecycleAppService(
             input.Status == UsageStatus.Success, LocalDayAnchor.GetTodayUtcAnchor(), cancellationToken);
 
         logger.LogDebug(
-            "完成 UsageRecordAttempt: UsageId={UsageId}, Attempt={AttemptNumber}, Status={Status}",
+            "Completed usageRecordAttempt: UsageId={UsageId}, Attempt={AttemptNumber}, Status={Status}",
             input.UsageRecordId,
             input.AttemptNumber,
             input.Status);
@@ -165,7 +165,7 @@ public class UsageLifecycleAppService(
             cancellationToken);
 
         logger.LogDebug(
-            "完成 Usage: Id={UsageRecordId}, Source={Source}, Tokens={In}/{Out}, Cost={Cost}",
+            "Completed usage: Id={UsageRecordId}, Source={Source}, Tokens={In}/{Out}, Cost={Cost}",
             input.UsageRecordId,
             record.Source,
             input.InputTokens,

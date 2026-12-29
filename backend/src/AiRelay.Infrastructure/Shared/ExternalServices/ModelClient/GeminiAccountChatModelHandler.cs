@@ -133,7 +133,7 @@ public class GeminiAccountChatModelHandler(
 
         if (!response.IsSuccessStatusCode)
         {
-            Logger.LogDebug("Gemini OAuth 配额拉取失败: {StatusCode}", response.StatusCode);
+            Logger.LogDebug("Gemini OAuth quota request failed: {StatusCode}", response.StatusCode);
             return null;
         }
 
@@ -188,7 +188,7 @@ public class GeminiAccountChatModelHandler(
             .Distinct()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        Logger.LogInformation("Gemini OAuth 上游拉取成功: {Count} 个模型", upstreamModels.Count);
+        Logger.LogInformation("Gemini OAuth loaded {Count} upstream models", upstreamModels.Count);
 
         return upstreamModels.Select(m => new ModelOption(m!, m!)).ToList();
     }

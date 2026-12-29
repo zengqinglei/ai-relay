@@ -39,7 +39,7 @@ public class AccountRetryStrategyDomainService(IOptions<Options.ModelSchedulingO
             : isHealthCheckError
                 ? detail ?? "流健康检查到内部错误事件节点 'unknown'"
                 : isIoException
-                    ? $"上游流在首包前断开，触发同号重试或切号重试机制: {detail}"
+                    ? $"Retrying stream interrupted before first packet: {detail}"
                     : $"流尚未开始下发便中断异常，触发同号重试或切号重试机制: {detail}";
 
         return new ModelErrorAnalysisResult

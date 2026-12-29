@@ -1,3 +1,4 @@
+using AiRelay.Domain.Shared;
 using AiRelay.Domain.ChatSessions.ValueObjects;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Dto;
 using Leistd.Ddd.Domain.Entities;
@@ -65,7 +66,7 @@ public class ChatSession : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
     {
         Id = Guid.CreateVersion7();
         UserId = userId;
-        Title = string.IsNullOrWhiteSpace(title) ? "新会话" : title.Trim();
+        Title = string.IsNullOrWhiteSpace(title) ? RelayText.Get("NewChat") : title.Trim();
         ProviderGroupId = providerGroupId;
         ModelId = modelId;
         AccountId = accountId;
@@ -107,7 +108,7 @@ public class ChatSession : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
     {
         var message = AddMessage(ChatMessageRole.User, content, attachments);
 
-        if (string.Equals(Title, "新会话", StringComparison.Ordinal))
+        if (string.Equals(Title, RelayText.Get("NewChat"), StringComparison.Ordinal))
         {
             Title = BuildTitle(content);
         }
@@ -131,7 +132,7 @@ public class ChatSession : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
     {
         var message = CreateMessage(ChatMessageRole.User, content, attachments);
 
-        if (string.Equals(Title, "新会话", StringComparison.Ordinal))
+        if (string.Equals(Title, RelayText.Get("NewChat"), StringComparison.Ordinal))
         {
             Title = BuildTitle(content);
         }
@@ -178,7 +179,7 @@ public class ChatSession : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
         var normalized = NormalizeText(content);
         if (string.IsNullOrWhiteSpace(normalized))
         {
-            return "新会话";
+            return RelayText.Get("NewChat");
         }
 
         return normalized.Length > 20
@@ -196,7 +197,7 @@ public class ChatSession : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
                 : normalized;
         }
 
-        return attachments is { Count: > 0 } ? "[附件]" : string.Empty;
+        return attachments is { Count: > 0 } ? RelayText.Get("Attachment") : string.Empty;
     }
 
     private static string NormalizeText(string content)

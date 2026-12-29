@@ -39,7 +39,7 @@ public class ApiKeyAppService(
 {
     public async Task<ApiKeyOutputDto> CreateAsync(CreateApiKeyInputDto input, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("开始创建 API Key {Name}...", input.Name);
+        logger.LogInformation("Creating API key {Name}...", input.Name);
 
         var bindings = input.Bindings?.Select(b => (b.Priority, b.ProviderGroupId)).ToList()
                        ?? [];
@@ -60,13 +60,13 @@ public class ApiKeyAppService(
         result.Secret = DecryptSecret(apiKey.EncryptedSecret);
         await FillOwnerInfoAsync([result], cancellationToken);
 
-        logger.LogInformation("创建 ApiKey 成功 (ID: {Id})", apiKey.Id);
+        logger.LogInformation("Created API key (ID: {Id})", apiKey.Id);
         return result;
     }
 
     public async Task<ApiKeyOutputDto> UpdateAsync(Guid id, UpdateApiKeyInputDto input, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("开始更新 ApiKey {Id}...", id);
+        logger.LogInformation("Updating API key {Id}...", id);
 
         var apiKey = await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetWithDetailsAsync(id, cancellationToken), id, cancellationToken);
         var bindings = input.Bindings?.Select(b => (b.Priority, b.ProviderGroupId)).ToList();
@@ -86,25 +86,25 @@ public class ApiKeyAppService(
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("开始删除 ApiKey {Id}...", id);
+        logger.LogInformation("Deleting API key {Id}...", id);
 
         await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id, cancellationToken);
         await apiKeyDomainService.DeleteAsync(id, cancellationToken);
-        logger.LogInformation("删除 ApiKey 成功 (ID: {Id})", id);
+        logger.LogInformation("Deleted API key (ID: {Id})", id);
     }
 
     public async Task EnableAsync(Guid id, DateTime? newExpiresAt = null, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("开始启用 ApiKey {Id}...", id);
+        logger.LogInformation("Enabling API key {Id}...", id);
 
         await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id, cancellationToken);
         await apiKeyDomainService.EnableAsync(id, newExpiresAt, cancellationToken);
-        logger.LogInformation("启用 ApiKey 成功 (ID: {Id})", id);
+        logger.LogInformation("Enabled API key (ID: {Id})", id);
     }
 
     public async Task DisableAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("开始禁用 ApiKey {Id}...", id);
+        logger.LogInformation("Disabling API key {Id}...", id);
 
         await RequireAccessibleApiKeyAsync(await apiKeyRepository.GetByIdAsync(id, cancellationToken), id, cancellationToken);
         await apiKeyDomainService.DisableAsync(id, cancellationToken);
@@ -168,13 +168,13 @@ public class ApiKeyAppService(
     {
         if (string.IsNullOrWhiteSpace(plainKey))
         {
-            return ApiKeyValidationResult.Failure("API Key 不能为空");
+            return ApiKeyValidationResult.Failure("An API key is required");
         }
 
         var apiKey = await apiKeyDomainService.ValidateKeyAsync(plainKey, cancellationToken);
         if (apiKey == null)
         {
-            return ApiKeyValidationResult.Failure("API Key 无效、已禁用或已过期");
+            return ApiKeyValidationResult.Failure("Invalid, disabled or expired API key");
         }
 
         return ApiKeyValidationResult.Success(apiKey);
@@ -207,7 +207,7 @@ public class ApiKeyAppService(
         var defaultGroup = await providerGroupRepository.GetFirstAsync(x => x.IsDefault, cancellationToken: cancellationToken);
         if (defaultGroup == null)
         {
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, "默认供应商分组不存在");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, "默认供应商Group not found");
         }
 
         return await apiKeyDomainService.CreateWithKeyAsync(
@@ -253,12 +253,12 @@ public class ApiKeyAppService(
     {
         if (apiKey == null)
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"ApiKey 不存在: {id}");
+            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"API key not found: {id}");
         }
 
         if (apiKey.UserId != currentUser.Id!.Value && !await IsAdminAsync(cancellationToken))
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"ApiKey 不存在: {id}");
+            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"API key not found: {id}");
         }
 
         return apiKey;
@@ -322,7 +322,7 @@ public class ApiKeyAppService(
         var invalidIds = providerGroupIds.Where(x => !visibleGroupIds.Contains(x)).Distinct().ToList();
         if (invalidIds.Count > 0)
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"分组不可访问: {string.Join(", ", invalidIds)}");
+            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"Group access denied: {string.Join(", ", invalidIds)}");
         }
     }
 }

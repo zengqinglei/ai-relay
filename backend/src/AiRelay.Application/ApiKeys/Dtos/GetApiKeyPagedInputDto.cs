@@ -11,19 +11,19 @@ public record GetApiKeyPagedInputDto : PageRequest
     /// <summary>
     /// 搜索关键字（API Key 名称）
     /// </summary>
-    [Display(Name = "搜索关键字")]
-    [MaxLength(256, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "Search")]
+    [MaxLength(256, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Keyword { get; init; }
 
     /// <summary>
     /// 是否启用
     /// </summary>
-    [Display(Name = "是否启用")]
+    [Display(Name = "Active status")]
     public bool? IsActive { get; init; }
 
     /// <summary>
     /// 是否仅显示当前用户数据
     /// </summary>
-    [Display(Name = "仅当前用户")]
+    [Display(Name = "My records")]
     public bool? OnlyCurrentUser { get; init; }
 }

@@ -33,7 +33,7 @@ public sealed class InMemorySignatureCache(
         _cache[sessionId] = new CachedSignature(signature, expiresAt);
 
         logger.LogDebug(
-            "缓存签名 - SessionId: {SessionId}, 长度: {Length}, 过期时间: {ExpiresAt:yyyy-MM-dd HH:mm:ss}",
+            "缓存签名 - SessionId: {SessionId}, 长度: {Length}, expires: {ExpiresAt:yyyy-MM-dd HH:mm:ss}",
             sessionId, signature.Length, expiresAt);
     }
 
@@ -54,7 +54,7 @@ public sealed class InMemorySignatureCache(
             return null;
         }
 
-        logger.LogTrace("命中签名缓存 - SessionId: {SessionId}", sessionId);
+        logger.LogTrace("Signature cache hit - SessionId: {SessionId}", sessionId);
         return cached.Signature;
     }
 

@@ -88,7 +88,7 @@ public sealed class AntigravityChatModelHandler(
 
         if (!response.IsSuccessStatusCode)
         {
-            Logger.LogDebug("Antigravity 配额拉取失败: {StatusCode}", response.StatusCode);
+            Logger.LogDebug("Antigravity quota request failed: {StatusCode}", response.StatusCode);
             return null;
         }
 
@@ -139,7 +139,7 @@ public sealed class AntigravityChatModelHandler(
             .Distinct()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        Logger.LogInformation("Antigravity 上游拉取成功: {Count} 个模型", upstreamModels.Count);
+        Logger.LogInformation("Antigravity loaded {Count} upstream models", upstreamModels.Count);
 
         return upstreamModels.Select(m => new ModelOption(m!, m!)).ToList();
     }

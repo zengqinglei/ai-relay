@@ -60,7 +60,7 @@ public class ClaudeChatModelHandler(
         using var response = await SendCoreRequestAsync(up, down, ct);
         if (!response.IsSuccessStatusCode)
         {
-            Logger.LogWarning("Claude 上游模型拉取失败: {StatusCode}", response.StatusCode);
+            Logger.LogWarning("Claude upstream model request failed: {StatusCode}", response.StatusCode);
             return null;
         }
 
@@ -88,7 +88,7 @@ public class ClaudeChatModelHandler(
             }
         }
 
-        Logger.LogInformation("Claude 上游拉取成功: {Count} 个模型", models.Count);
+        Logger.LogInformation("Claude loaded {Count} upstream models", models.Count);
         return models.Count > 0 ? models : null;
     }
 

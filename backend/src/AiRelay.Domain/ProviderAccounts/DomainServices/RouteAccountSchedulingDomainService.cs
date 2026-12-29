@@ -58,7 +58,7 @@ public class RouteAccountSchedulingDomainService(
 
         if (filteredRelations.Count == 0)
         {
-            logger.LogWarning("分组 '{GroupName}' 中没有符合排除条件的活跃账号", group.ProviderGroup.Name);
+            logger.LogWarning("No eligible active accounts in group '{GroupName}'", group.ProviderGroup.Name);
             return null;
         }
 
@@ -110,7 +110,7 @@ public class RouteAccountSchedulingDomainService(
 
         if (qualifiedRelations.Count == 0)
         {
-            logger.LogWarning("分组 '{GroupName}' 中没有合规账号支持模型 {Model}", group.ProviderGroup.Name, context.RequestedModel);
+            logger.LogWarning("Group '{GroupName}' has no eligible accounts for model {Model}", group.ProviderGroup.Name, context.RequestedModel);
             return null;
         }
 
@@ -158,7 +158,7 @@ public class RouteAccountSchedulingDomainService(
 
         if (readyToUseRelations.Count == 0)
         {
-            logger.LogWarning("分组 '{GroupName}' 中当前无立即可用的有效账号", group.ProviderGroup.Name);
+            logger.LogWarning("Group '{GroupName}' has no available accounts", group.ProviderGroup.Name);
             return null;
         }
 

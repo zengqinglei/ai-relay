@@ -20,7 +20,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "ClaudeThinkingCleaner: FilterThinkingBlocks 失败");
+            logger.LogWarning(ex, "ClaudeThinkingCleaner: FilterThinkingBlocks failed");
             return false;
         }
     }
@@ -36,7 +36,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "ClaudeThinkingCleaner: FilterSignatureSensitiveBlocks 失败");
+            logger.LogWarning(ex, "ClaudeThinkingCleaner: FilterSignatureSensitiveBlocks failed");
             return false;
         }
     }
@@ -51,7 +51,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
         // 1. 移除顶层配置
         if (requestJson.Remove("thinking"))
         {
-            logger.LogDebug("已移除顶层 thinking 配置");
+            logger.LogDebug("Removed thinking configuration");
             modified = true;
         }
 
@@ -102,7 +102,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
             // 1. 处理签名（全级别清理）
             if (blockObj.Remove("signature"))
             {
-                logger.LogDebug("已从 content 块中移除残留的 signature 字段");
+                logger.LogDebug("Removed signature from content");
                 contentModified = true;
             }
 
@@ -121,7 +121,7 @@ public class ClaudeThinkingCleaner(ILogger<ClaudeThinkingCleaner> logger)
 
             if (type == "redacted_thinking")
             {
-                logger.LogDebug("已丢弃无法降级的 redacted_thinking 块");
+                logger.LogDebug("Dropped unsupported redacted_thinking block");
                 contentModified = true;
                 continue; // 直接丢弃加密思维，无法降级
             }

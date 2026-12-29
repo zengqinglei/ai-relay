@@ -42,7 +42,7 @@ public class AccountFingerprintDomainService(
             {
                 // 使用 Update 方法更新指纹信息（user-agent 在构造函数中设置，这里只需要保留原有其他字段）
                 await fingerprintRepository.UpdateAsync(cached, cancellationToken);
-                logger.LogInformation("已更新账户指纹 user-agent: {AccountTokenId}, UserAgent: {UserAgent}",
+                logger.LogInformation("Updated fingerprint user agent: {AccountTokenId}, UserAgent: {UserAgent}",
                     accountTokenId, clientUA);
             }
 
@@ -55,7 +55,7 @@ public class AccountFingerprintDomainService(
         // 保存到数据库
         await fingerprintRepository.InsertAsync(fingerprint, cancellationToken);
 
-        logger.LogInformation("为账户创建新指纹，ClientId: {ClientId}, AccountTokenId: {AccountTokenId}",
+        logger.LogInformation("Created account fingerprint，ClientId: {ClientId}, AccountTokenId: {AccountTokenId}",
             fingerprint.ClientId, accountTokenId);
 
         return fingerprint;
@@ -124,7 +124,7 @@ public class AccountFingerprintDomainService(
             {
                 // 刷新 TTL（每次调用都延长 15 分钟）
                 memoryCache.Set(cacheKey, maskedSessionId, MaskedSessionIdTtl);
-                logger.LogDebug("使用缓存的 session ID: {SessionId}, AccountTokenId: {AccountTokenId}",
+                logger.LogDebug("Reusing session: {SessionId}, AccountTokenId: {AccountTokenId}",
                     maskedSessionId, accountTokenId);
                 return maskedSessionId;
             }
@@ -159,7 +159,7 @@ public class AccountFingerprintDomainService(
         {
             string cacheKey = $"{MaskedSessionIdCacheKeyPrefix}{accountTokenId}";
             memoryCache.Set(cacheKey, newSessionId, MaskedSessionIdTtl);
-            logger.LogInformation("为账户创建新的 session ID: {SessionId}, AccountTokenId: {AccountTokenId}",
+            logger.LogInformation("Created account session: {SessionId}, AccountTokenId: {AccountTokenId}",
                 newSessionId, accountTokenId);
         }
 

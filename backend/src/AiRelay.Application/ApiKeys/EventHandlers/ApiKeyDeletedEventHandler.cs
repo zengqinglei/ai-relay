@@ -9,7 +9,7 @@ public class ApiKeyDeletedEventHandler(ILogger<ApiKeyDeletedEventHandler> logger
 {
     public async Task HandleAsync(ApiKeyDeletedEvent @event, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("处理 API Key 删除事件: {Name}", @event.Name);
+        logger.LogInformation("Handling API key deletion: {Name}", @event.Name);
         await Task.CompletedTask;
     }
 }

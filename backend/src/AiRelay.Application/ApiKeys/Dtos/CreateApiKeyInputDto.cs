@@ -10,16 +10,16 @@ public record CreateApiKeyInputDto
     /// <summary>
     /// 名称
     /// </summary>
-    [Display(Name = "API Key 名称")]
-    [Required(ErrorMessage = "{0}不能为空")]
-    [StringLength(256, MinimumLength = 1, ErrorMessage = "{0}长度必须在 {2}-{1} 个字符之间")]
+    [Display(Name = "API key name")]
+    [Required(ErrorMessage = "{0} is required.")]
+    [StringLength(256, MinimumLength = 1, ErrorMessage = "{0} must be between {2} and {1} characters.")]
     public required string Name { get; init; }
 
     /// <summary>
     /// 描述
     /// </summary>
-    [Display(Name = "API Key 描述")]
-    [MaxLength(1024, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "API key description")]
+    [MaxLength(1024, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Description { get; init; }
 
     /// <summary>
@@ -30,14 +30,14 @@ public record CreateApiKeyInputDto
     /// <summary>
     /// 自定义密钥值（为空则自动生成，6-48位，必须包含数字和字母，可选 - 和 _）
     /// </summary>
-    [Display(Name = "密钥值")]
+    [Display(Name = "Key value")]
     [RegularExpression(@"^(?=.*[0-9])(?=.*[a-zA-Z])[a-zA-Z0-9_-]{6,48}$",
-        ErrorMessage = "{0}格式不正确。必须是6-48位，包含数字和字母的组合，可包含下划线(_)或连字符(-)")]
+        ErrorMessage = "{0} must contain 6 to 48 characters including letters and digits. Hyphens and underscores are allowed.")]
     public string? CustomSecret { get; init; }
 
     /// <summary>
     /// 绑定分组列表
     /// </summary>
-    [Display(Name = "绑定分组")]
+    [Display(Name = "Bound groups")]
     public List<ApiKeyBindGroupInputDto> Bindings { get; init; } = new();
 }

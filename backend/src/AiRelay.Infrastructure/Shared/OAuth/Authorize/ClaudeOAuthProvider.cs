@@ -64,7 +64,7 @@ public class ClaudeOAuthProvider(
         if (!response.IsSuccessStatusCode)
         {
             logger.LogError("Token exchange failed with status {StatusCode}", response.StatusCode);
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Claude Token 交换失败: {response.StatusCode}");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"Claude token exchange failed: {response.StatusCode}");
         }
 
         var tokenResponse = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(content);

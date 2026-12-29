@@ -18,6 +18,6 @@ public record GetChatMessagePagedInputDto : PageRequest
     /// <summary>
     /// 向前分页游标消息 ID（为空时加载最新一页）
     /// </summary>
-    [Display(Name = "游标消息")]
+    [Display(Name = "Cursor message")]
     public Guid? CursorMessageId { get; init; }
 }

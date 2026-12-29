@@ -21,7 +21,7 @@ public class AccountTokenDomainService(
     IServiceProvider serviceProvider,
     IChatModelHandlerFactory chatModelHandlerFactory,
     IRepository<AccountToken, Guid> accountTokenRepository,
-    ILock distributedLock,
+    IDistributedLock distributedLock,
     IDistributedCache cache,
     IModelProvider modelProvider,
     ILogger<AccountTokenDomainService> logger)
@@ -101,7 +101,7 @@ public class AccountTokenDomainService(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "准备账户时刷新 Token 失败: {Name}({Provider}-{AuthMethod})",
+                logger.LogWarning(ex, "Failed to refresh token before request: {Name}({Provider}-{AuthMethod})",
                     accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
             }
         }
@@ -147,7 +147,7 @@ public class AccountTokenDomainService(
         if (lockHandle == null)
         {
             // 锁被占用，说明其他 worker 正在刷新，等待后重读 DB 使用最新 token
-            logger.LogDebug("Token 刷新锁被占用，等待后重读 DB: {Name}({Provider}-{AuthMethod})",
+            logger.LogDebug("Token refresh in progress, retrying database read: {Name}({Provider}-{AuthMethod})",
                 accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
             await Task.Delay(RefreshLockWait, cancellationToken);
             var fresh = await accountTokenRepository.GetByIdAsync(accountToken.Id, cancellationToken);
@@ -165,14 +165,14 @@ public class AccountTokenDomainService(
 
             if (!accountToken.IsNeedRefreshToken())
             {
-                logger.LogDebug("Token 已由其他 worker 刷新，跳过: {Name}({Provider}-{AuthMethod})",
+                logger.LogDebug("Token already refreshed by another worker: {Name}({Provider}-{AuthMethod})",
                     accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
                 return;
             }
 
             // 执行刷新
             var remainingMinutes = accountToken.GetTokenRemainingMinutes();
-            logger.LogInformation("开始刷新 Token - Name: {Name}({Provider}-{AuthMethod}), 剩余分钟数: {Minutes}",
+            logger.LogInformation("Refreshing token - Name: {Name}({Provider}-{AuthMethod}), minutes left: {Minutes}",
                 accountToken.Name, accountToken.Provider, accountToken.AuthMethod, remainingMinutes ?? 0);
 
             if (string.IsNullOrEmpty(accountToken.RefreshToken))
@@ -200,14 +200,14 @@ public class AccountTokenDomainService(
                 }
 
                 await accountTokenRepository.UpdateAsync(accountToken, cancellationToken);
-                logger.LogInformation("刷新 Token 成功: {Name}({Provider}-{AuthMethod})",
+                logger.LogInformation("Refreshed token: {Name}({Provider}-{AuthMethod})",
                     accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
             }
             catch (BusinessException ex) when (ex.Code == RelayErrorCodes.Unauthenticated && IsNonRecoverableCredentialError(ex.Message))
             {
                 // 不可恢复凭证错误：refresh token 已失效/已使用/账号已停用等
                 // 重试没有意义，直接标记为 Error 状态并持久化阻止后续重试
-                var description = $"凭证失效（不可恢复）: {ex.Message}";
+                var description = $"Invalid credential: {ex.Message}";
                 logger.LogError(ex,
                     "检测到不可恢复凭证错误，标记账号为异常状态: Name={Name}, Provider={Provider}",
                     accountToken.Name, accountToken.Provider);
@@ -396,7 +396,7 @@ public class AccountTokenDomainService(
                 // 直接返回 null，调用方将 fallback 到白名单 / 静态基准模型，不阻塞请求。
                 if (cachedValue == NegativeCacheSentinel)
                 {
-                    logger.LogInformation("上游模型列表命中负面缓存，跳过上游请求: Name={Name}, Provider={Provider}",
+                    logger.LogInformation("Skipping upstream request on negative cache hit: Name={Name}, Provider={Provider}",
                         account.Name, account.Provider);
                     return null;
                 }
@@ -404,7 +404,7 @@ public class AccountTokenDomainService(
                 var cachedIds = JsonSerializer.Deserialize<List<string>>(cachedValue);
                 if (cachedIds != null && cachedIds.Count > 0)
                 {
-                    logger.LogDebug("上游模型命中缓存: Name={Name}, Provider={Provider}, Count={Count}",
+                    logger.LogDebug("Upstream model cache hit: Name={Name}, Provider={Provider}, Count={Count}",
                         account.Name, account.Provider, cachedIds.Count);
                     return cachedIds;
                 }
@@ -412,7 +412,7 @@ public class AccountTokenDomainService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "从缓存获取上游模型失败（降级请求上游）: Name={Name}, Provider={Provider}, AuthMethod={AuthMethod}",
+            logger.LogWarning(ex, "Model cache unavailable, querying upstream: Name={Name}, Provider={Provider}, AuthMethod={AuthMethod}",
                 account.Name, account.Provider, account.AuthMethod);
         }
 
@@ -447,7 +447,7 @@ public class AccountTokenDomainService(
                     new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = ttl },
                     ct);
 
-                logger.LogInformation("同步并刷新上游模型缓存成功: Name={Name}, Provider={Provider}, Count={Count}, TTL={TTL}min",
+                logger.LogInformation("Refreshed model cache: Name={Name}, Provider={Provider}, Count={Count}, TTL={TTL}min",
                     account.Name, account.Provider, ids.Count, (int)ttl.TotalMinutes);
             }
             catch (Exception ex)
@@ -460,7 +460,7 @@ public class AccountTokenDomainService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "上游模型拉取失败: Name={Name}, Provider={Provider}, AuthMethod={AuthMethod}",
+            logger.LogWarning(ex, "upstream model request failed: Name={Name}, Provider={Provider}, AuthMethod={AuthMethod}",
                 account.Name, account.Provider, account.AuthMethod);
 
             // 写入负面缓存哨兵，在 NegativeCacheTtl 窗口内阻止重复穿透上游
@@ -475,7 +475,7 @@ public class AccountTokenDomainService(
             }
             catch (Exception cacheEx)
             {
-                logger.LogDebug(cacheEx, "写入负面缓存失败（不影响业务）: Name={Name}", account.Name);
+                logger.LogDebug(cacheEx, "Failed to update negative cache: Name={Name}", account.Name);
             }
 
             return null;
@@ -488,7 +488,7 @@ public class AccountTokenDomainService(
     public async Task ClearCacheAsync(Guid accountId, CancellationToken ct = default)
     {
         await cache.RemoveAsync(CacheKey(accountId), ct);
-        logger.LogInformation("已清除上游模型缓存: AccountId={AccountId}", accountId);
+        logger.LogInformation("Cleared model cache: AccountId={AccountId}", accountId);
     }
 
     private static string CacheKey(Guid accountId) => $"account:upstream-models:{accountId}";

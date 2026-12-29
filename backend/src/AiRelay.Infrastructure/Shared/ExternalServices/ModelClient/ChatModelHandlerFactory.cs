@@ -62,7 +62,7 @@ public class ChatModelHandlerFactory(IServiceProvider serviceProvider) : IChatMo
     private IChatModelHandler CreateHandlerWithOptions(Provider provider, AuthMethod authMethod, ChatModelConnectionOptions options)
     {
         if (!HandlerTypes.TryGetValue((provider, authMethod), out var handlerType))
-            throw new BusinessException(RelayErrorCodes.NotFound, $"不支持的提供商/认证组合: {provider} - {authMethod}");
+            throw new BusinessException(RelayErrorCodes.NotFound, $"Unsupported provider or authentication method: {provider} - {authMethod}");
 
         return (IChatModelHandler)ActivatorUtilities.CreateInstance(serviceProvider, handlerType, options);
     }

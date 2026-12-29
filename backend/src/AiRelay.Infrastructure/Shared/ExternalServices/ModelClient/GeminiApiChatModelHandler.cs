@@ -119,7 +119,7 @@ public class GeminiApiChatModelHandler(
 
         if (!response.IsSuccessStatusCode)
         {
-            Logger.LogWarning("Gemini 上游模型拉取失败: {StatusCode}", response.StatusCode);
+            Logger.LogWarning("Gemini upstream model request failed: {StatusCode}", response.StatusCode);
             return null;
         }
 
@@ -159,7 +159,7 @@ public class GeminiApiChatModelHandler(
             }
         }
 
-        Logger.LogInformation("Gemini 上游拉取成功: {Count} 个模型", models.Count);
+        Logger.LogInformation("Gemini loaded {Count} upstream models", models.Count);
         return models.Count > 0 ? models : null;
     }
 

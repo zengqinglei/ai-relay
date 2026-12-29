@@ -26,12 +26,12 @@ public class ClaudeDegradationRequestProcessor(
         if (degradationLevel == 1)
         {
             if (claudeThinkingCleaner.FilterThinkingBlocks(up.BodyJson))
-                logger.LogWarning("应用降级级别 1: 移除 thinking 配置并转换 thinking 块");
+                logger.LogWarning("Fallback level 1, converting thinking blocks");
         }
         else if (degradationLevel >= 2)
         {
             if (claudeThinkingCleaner.FilterSignatureSensitiveBlocks(up.BodyJson))
-                logger.LogWarning("应用降级级别 2: 转换所有签名敏感块（thinking + tools）");
+                logger.LogWarning("Fallback level 2, converting thinking and tool blocks");
         }
 
         return Task.CompletedTask;

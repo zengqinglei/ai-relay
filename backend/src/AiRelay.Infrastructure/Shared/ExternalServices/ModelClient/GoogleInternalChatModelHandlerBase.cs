@@ -62,7 +62,7 @@ public abstract class GoogleInternalChatModelHandlerBase(
             {
                 RetryType = RetryType.RetrySameAccountWithDowngrade,
                 RetryAfter = TimeSpan.FromSeconds(1), // 特殊信号：降级重试延迟 1s
-                Description = "[协议适配] 检测到 Google 签名无法解密或与 OAuth 协议冲突，正在执行自动降级修复"
+                Description = "Retrying with an OAuth-compatible Google signature"
             };
         }
 
@@ -194,7 +194,7 @@ public abstract class GoogleInternalChatModelHandlerBase(
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, ct);
 
             if (result == null)
-                return new ConnectionValidationResult(false, "LoadCodeAssist 返回空响应");
+                return new ConnectionValidationResult(false, "LoadCodeAssist returned an empty response");
             if (!string.IsNullOrEmpty(result.CloudaicompanionProject))
                 return new ConnectionValidationResult(true, ProjectId: result.CloudaicompanionProject);
             if (result.IneligibleTiers?.Count > 0)

@@ -116,7 +116,7 @@ public class AntigravityIdentityInjector(ILogger<AntigravityIdentityInjector> lo
         if (modified)
         {
             sysInst["parts"] = newParts;
-            logger.LogInformation("已过滤 {Count} 个 systemInstruction 部分", parts.Count - newParts.Count);
+            logger.LogInformation("Filtered {Count} systemInstruction parts", parts.Count - newParts.Count);
         }
     }
 }

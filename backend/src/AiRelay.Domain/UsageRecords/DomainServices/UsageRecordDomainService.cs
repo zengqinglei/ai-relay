@@ -144,7 +144,7 @@ public class UsageRecordDomainService(
             await attemptDetailRepository.DeleteManyAsync(d => expiredAttemptIds.Contains(d.UsageRecordAttemptId), cancellationToken);
         }
 
-        logger.LogDebug("已清理 Body 详情（过期阈值: {DetailCutoff:yyyy-MM-dd}）", detailCutoff);
+        logger.LogDebug("Deleted request bodies before {DetailCutoff:yyyy-MM-dd}", detailCutoff);
 
         var deletedAttemptSummaryCount = await asyncExecuter.CountAsync(
             attemptQuery.Where(a => a.StartTime < summaryCutoff),

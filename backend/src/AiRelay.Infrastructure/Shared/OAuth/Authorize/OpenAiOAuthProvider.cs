@@ -92,7 +92,7 @@ public class OpenAiOAuthProvider(
         if (!response.IsSuccessStatusCode)
         {
             logger.LogError("Token exchange failed with status {StatusCode}", response.StatusCode);
-            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"OpenAI Token 交换失败: {response.StatusCode}");
+            throw new BusinessException(RelayErrorCodes.InvalidRequest, $"OpenAI token exchange failed: {response.StatusCode}");
         }
 
         var tokenResponse = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(content);

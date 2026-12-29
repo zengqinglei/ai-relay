@@ -32,7 +32,7 @@ public class AccountQuotaAppService(
             a.IsActive);
         var accountTokens = await asyncExecuter.ToListAsync(accountQuery, cancellationToken);
 
-        logger.LogInformation("开始刷新 {Count} 个账户的配额信息", accountTokens.Count());
+        logger.LogInformation("Refreshing quotas for {Count} accounts", accountTokens.Count());
 
         int successCount = 0, failureCount = 0;
 
@@ -73,7 +73,7 @@ public class AccountQuotaAppService(
             catch (Exception ex)
             {
                 failureCount++;
-                logger.LogError(ex, "刷新账户 {AccountName} ({Provider}-{AuthMethod}) 配额时发生错误", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
+                logger.LogError(ex, "Failed to refresh quota for {AccountName} ({Provider}-{AuthMethod})", accountToken.Name, accountToken.Provider, accountToken.AuthMethod);
             }
         }
 

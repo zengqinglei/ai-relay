@@ -9,7 +9,7 @@ public class ApiKeyCreatedEventHandler(ILogger<ApiKeyCreatedEventHandler> logger
 {
     public async Task HandleAsync(ApiKeyCreatedEvent @event, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("处理 API Key 创建事件: {Name}", @event.Name);
+        logger.LogInformation("Handling API key creation: {Name}", @event.Name);
         await Task.CompletedTask;
     }
 }

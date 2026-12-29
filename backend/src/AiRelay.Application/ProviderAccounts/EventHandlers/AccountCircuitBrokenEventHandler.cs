@@ -14,7 +14,7 @@ public class AccountCircuitBrokenEventHandler(
     {
         // 记录审计日志
         logger.LogWarning(
-            "【账号熔断】账号 {AccountId} 触发熔断：{Description}",
+            "Circuit open for account {AccountId}. {Description}",
             @event.AccountId,
             @event.Description);
 

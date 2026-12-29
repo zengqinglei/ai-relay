@@ -48,7 +48,7 @@ public class AccountModelCacheRefreshRequestedEventHandler(
             }
             catch (Exception ex)
             {
-                logger.LogWarning(ex, "异步刷新账户模型缓存失败: AccountName={AccountName}, AccountId={AccountId}", accountName ?? "Unknown", @event.AccountId);
+                logger.LogWarning(ex, "Background model refresh failed: AccountName={AccountName}, AccountId={AccountId}", accountName ?? "Unknown", @event.AccountId);
             }
         });
 

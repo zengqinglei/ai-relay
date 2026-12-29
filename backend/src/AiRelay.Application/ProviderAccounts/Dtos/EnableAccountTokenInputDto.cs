@@ -10,7 +10,7 @@ public class EnableAccountTokenInputDto
     /// <summary>
     /// 备注（可选）
     /// </summary>
-    [Display(Name = "备注")]
-    [MaxLength(500, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "Notes")]
+    [MaxLength(500, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Remark { get; init; }
 }

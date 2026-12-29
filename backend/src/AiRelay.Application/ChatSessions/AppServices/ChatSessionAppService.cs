@@ -1,3 +1,4 @@
+using AiRelay.Domain.Shared;
 using System.Runtime.CompilerServices;
 using System.Text;
 using AiRelay.Application.ChatSessions.Dtos;
@@ -114,7 +115,7 @@ public class ChatSessionAppService(
         {
             if (!input.ProviderGroupId.HasValue)
             {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "固定账户模式下必须显式选择资源池分组");
+                throw new BusinessException(RelayErrorCodes.InvalidRequest, "Select a provider group for a fixed account");
             }
 
             await EnsureAccountBelongsToGroupAsync(input.ProviderGroupId.Value, input.AccountId.Value, cancellationToken);
@@ -122,13 +123,13 @@ public class ChatSessionAppService(
 
         var session = new ChatSession(
             currentUser.Id!.Value,
-            input.Title ?? "新会话",
+            input.Title ?? RelayText.Get("NewChat"),
             input.ProviderGroupId,
             input.ModelId,
             input.AccountId);
 
         await chatSessionRepository.InsertAsync(session, cancellationToken);
-        logger.LogInformation("创建工作区聊天会话成功: SessionId={SessionId}", session.Id);
+        logger.LogInformation("Created chat session: SessionId={SessionId}", session.Id);
         return objectMapper.Map<ChatSession, ChatSessionOutputDto>(session);
     }
 
@@ -147,7 +148,7 @@ public class ChatSessionAppService(
         {
             if (!providerGroupId.HasValue)
             {
-                throw new BusinessException(RelayErrorCodes.InvalidRequest, "固定账户模式下必须显式选择资源池分组");
+                throw new BusinessException(RelayErrorCodes.InvalidRequest, "Select a provider group for a fixed account");
             }
 
             await EnsureAccountBelongsToGroupAsync(providerGroupId.Value, accountId.Value, cancellationToken);
@@ -164,7 +165,7 @@ public class ChatSessionAppService(
     {
         var session = await GetOwnedSessionAsync(id, includeMessages: false, cancellationToken);
         await chatSessionRepository.DeleteAsync(session, cancellationToken: cancellationToken);
-        logger.LogInformation("删除工作区聊天会话成功: SessionId={SessionId}", session.Id);
+        logger.LogInformation("Deleted chat session: SessionId={SessionId}", session.Id);
     }
 
     public async Task<IReadOnlyList<ChatModelOptionOutputDto>> GetModelOptionsAsync(
@@ -342,7 +343,7 @@ public class ChatSessionAppService(
 
         if (session == null)
         {
-            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"会话不存在: {id}");
+            throw new BusinessException(RelayErrorCodes.Unauthenticated, $"Chat session not found: {id}");
         }
 
         return session;

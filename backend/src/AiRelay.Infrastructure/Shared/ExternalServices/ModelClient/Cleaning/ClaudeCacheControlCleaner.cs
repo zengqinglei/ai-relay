@@ -46,12 +46,12 @@ public class ClaudeCacheControlCleaner(ILogger<ClaudeCacheControlCleaner> logger
                 break; // 无法继续移除
             }
 
-            logger.LogInformation("cache_control 块数量已调整为 {Count}", count);
+            logger.LogInformation("Adjusted cache_control count to {Count}", count);
             return true;
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "EnforceCacheControlLimit 失败");
+            logger.LogWarning(ex, "EnforceCacheControlLimit failed");
             return false;
         }
     }
@@ -150,7 +150,7 @@ public class ClaudeCacheControlCleaner(ILogger<ClaudeCacheControlCleaner> logger
                         if (block.ContainsKey("cache_control"))
                         {
                             block.Remove("cache_control");
-                            logger.LogDebug("从 messages 中移除一个 cache_control");
+                            logger.LogDebug("Removed cache_control from messages");
                             return true;
                         }
                     }
@@ -186,7 +186,7 @@ public class ClaudeCacheControlCleaner(ILogger<ClaudeCacheControlCleaner> logger
                 if (block.ContainsKey("cache_control"))
                 {
                     block.Remove("cache_control");
-                    logger.LogDebug("从 system 中移除一个 cache_control（索引 {Index}）", i);
+                    logger.LogDebug("Removed cache_control at system index {Index}", i);
                     return true;
                 }
             }

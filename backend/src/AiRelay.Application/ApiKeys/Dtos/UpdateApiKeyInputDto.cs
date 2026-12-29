@@ -10,15 +10,15 @@ public record UpdateApiKeyInputDto
     /// <summary>
     /// API Key 名称
     /// </summary>
-    [Display(Name = "API Key 名称")]
-    [MaxLength(256, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "API key name")]
+    [MaxLength(256, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Name { get; init; }
 
     /// <summary>
     /// 描述
     /// </summary>
-    [Display(Name = "API Key 描述")]
-    [MaxLength(1024, ErrorMessage = "{0}长度不能超过 {1} 个字符")]
+    [Display(Name = "API key description")]
+    [MaxLength(1024, ErrorMessage = "{0} cannot exceed {1} characters.")]
     public string? Description { get; init; }
 
     /// <summary>
@@ -29,6 +29,6 @@ public record UpdateApiKeyInputDto
     /// <summary>
     /// 绑定分组列表（全量更新）
     /// </summary>
-    [Display(Name = "绑定分组")]
+    [Display(Name = "Bound groups")]
     public List<ApiKeyBindGroupInputDto> Bindings { get; init; } = new();
 }
