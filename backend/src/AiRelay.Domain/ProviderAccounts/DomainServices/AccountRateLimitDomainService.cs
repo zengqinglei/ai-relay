@@ -27,46 +27,28 @@ public class AccountRateLimitDomainService(
     /// 锁定账号：仅写入 Redis TTL，不操作数据库。
     /// 数据库持久化由调用方统一完成，避免重复 DB 写入。
     /// </summary>
-    public async Task LockAsync(Guid accountId, TimeSpan lockDuration, CancellationToken cancellationToken = default)
-    {
-        var lockDurationSeconds = NormalizeLockDurationSeconds(lockDuration);
-        var key = GetAccountRateLimitKey(accountId);
-        var lockInfo = new RateLimitLockInfo
-        {
-            LockedAt = DateTime.UtcNow,
-            UnlockAt = DateTime.UtcNow.AddSeconds(lockDurationSeconds),
-            Reason = "Rate limited by upstream API"
-        };
-
-        await cache.SetStringAsync(key, JsonSerializer.Serialize(lockInfo), new DistributedCacheEntryOptions
-        {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(lockDurationSeconds)
-        }, cancellationToken);
-    }
+    internal Task LockAsync(Guid accountId, DateTime lockedAt, TimeSpan lockDuration, CancellationToken cancellationToken)
+        => WriteLockAsync(GetAccountRateLimitKey(accountId), lockedAt, lockDuration, cancellationToken);
 
     /// <summary>
     /// 锁定账号下的某个具体模型。
     /// 仅在按模型限流模式下使用。
     /// </summary>
-    public async Task LockModelAsync(Guid accountId, string modelKey, TimeSpan lockDuration, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(modelKey))
-        {
-            return;
-        }
+    internal Task LockModelAsync(Guid accountId, string modelKey, DateTime lockedAt, TimeSpan lockDuration, CancellationToken cancellationToken)
+        => WriteLockAsync(GetModelRateLimitKey(accountId, modelKey), lockedAt, lockDuration, cancellationToken);
 
-        var lockDurationSeconds = NormalizeLockDurationSeconds(lockDuration);
-        var key = GetModelRateLimitKey(accountId, modelKey);
+    private Task WriteLockAsync(string key, DateTime lockedAt, TimeSpan lockDuration, CancellationToken cancellationToken)
+    {
         var lockInfo = new RateLimitLockInfo
         {
-            LockedAt = DateTime.UtcNow,
-            UnlockAt = DateTime.UtcNow.AddSeconds(lockDurationSeconds),
+            LockedAt = lockedAt,
+            UnlockAt = lockedAt.Add(lockDuration),
             Reason = "Rate limited by upstream API"
         };
 
-        await cache.SetStringAsync(key, JsonSerializer.Serialize(lockInfo), new DistributedCacheEntryOptions
+        return cache.SetStringAsync(key, JsonSerializer.Serialize(lockInfo), new DistributedCacheEntryOptions
         {
-            AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(lockDurationSeconds)
+            AbsoluteExpiration = lockInfo.UnlockAt
         }, cancellationToken);
     }
 
@@ -245,10 +227,10 @@ public class AccountRateLimitDomainService(
         return string.IsNullOrEmpty(currentStr) ? 0 : int.Parse(currentStr);
     }
 
-    private static int NormalizeLockDurationSeconds(TimeSpan lockDuration)
+    internal static TimeSpan NormalizeLockDuration(TimeSpan requested)
     {
-        var seconds = (int)Math.Ceiling(lockDuration.TotalSeconds);
-        return Math.Max(BACKOFF_BASE_SECONDS, Math.Min(seconds, BACKOFF_MAX_SECONDS));
+        var seconds = Math.Clamp(Math.Ceiling(requested.TotalSeconds), BACKOFF_BASE_SECONDS, BACKOFF_MAX_SECONDS);
+        return TimeSpan.FromSeconds(seconds);
     }
 
     private static bool TryReadActiveLock(string? cachedValue, out DateTime unlockAt)

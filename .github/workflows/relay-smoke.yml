@@ -4,6 +4,18 @@ on:
   push:
     branches: [feature/2.0-backend]
   workflow_call:
+    inputs:
+      preserve_image:
+        required: false
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: Measure a synthetic 500000-record 1.13.2 upgrade on PostgreSQL 15
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,11 +68,14 @@ jobs:
       - name: TLS proxy on the Compose network via a fixed peer address
         if: ${{ !cancelled() && steps.fresh.outcome != 'skipped' }}
         run: python3 scripts/relay-smoke.py tls-network
+      - name: Measure preview, upgrade and cleanup for 500000 usage records
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.scale }}
+        run: python3 scripts/relay-smoke.py scale
       - name: Preserve the verified image for release
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.preserve_image
         run: docker save relay-smoke:local | gzip -1 > "$RUNNER_TEMP/relay.tar.gz"
       - uses: actions/upload-artifact@v7
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.preserve_image
         with:
           name: verified-image
           path: ${{ runner.temp }}/relay.tar.gz

@@ -17,16 +17,41 @@ internal sealed class ContractReplay(RelayFixture fixture, ITestOutputHelper out
             await SendAsync(contract.FollowUp, scenario);
     });
 
+    public async Task ReplayAfterInterruptionAsync(Contract interruption, Contract billing)
+    {
+        // 提前建好两组数据，两次 SendAsync 之间不写库也不等待异步用量落库。
+        var interrupted = await fixture.SeedAsync(interruption, sharedOrigin: true);
+        var next = await fixture.SeedAsync(billing, sharedOrigin: true);
+        await ObserveAsync(interrupted, async () =>
+        {
+            await SendAsync(interruption, interrupted, waitForUsage: false);
+            await ObserveAsync(next, async () =>
+            {
+                await SendAsync(billing, next);
+                Assert.Single(next.Plan.Received);
+                Assert.Equal(Assert.Single(interrupted.Plan.Connections), Assert.Single(next.Plan.Connections));
+            });
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await AssertUsageAsync(interruption, interrupted, timeout.Token);
+        });
+    }
+
     private async Task WithDiagnosticsAsync(Contract contract, Func<Scenario, Task> run)
     {
         var scenario = await fixture.SeedAsync(contract);
+        await ObserveAsync(scenario, () => run(scenario));
+    }
+
+    private async Task ObserveAsync(Scenario scenario, Func<Task> run)
+    {
         try
         {
-            await run(scenario);
+            await run();
         }
         catch
         {
-            output.WriteLine($"Transport: {string.Join(", ", scenario.Plan.Transport)}. Received: {scenario.Plan.Received.Count}.");
+            var quotaCount = scenario.Plan.Received.Count(r => r.Target == "/v1internal:retrieveUserQuota");
+            output.WriteLine($"Transport: {string.Join(", ", scenario.Plan.Transport)}. Received: {scenario.Plan.Received.Count}. Quota: {quotaCount}.");
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
@@ -47,7 +72,7 @@ internal sealed class ContractReplay(RelayFixture fixture, ITestOutputHelper out
         }
     }
 
-    private async Task SendAsync(Contract contract, Scenario scenario)
+    internal async Task SendAsync(Contract contract, Scenario scenario, bool waitForUsage = true)
     {
         var received = scenario.Plan.Received.Count;
         // 聚合或转换后逐事件比对的样本不要求上下游分块一一对应。
@@ -62,7 +87,7 @@ internal sealed class ContractReplay(RelayFixture fixture, ITestOutputHelper out
         AssertUpstream(contract, scenario, scenario.Plan.Received.ToArray()[received..]);
         if (contract.ExpectHealthyAccounts)
             await fixture.AssertHealthyAsync(scenario, ct);
-        if (contract.Expect.Usage != null)
+        if (waitForUsage && contract.Expect.Usage != null)
             await AssertUsageAsync(contract, scenario, ct);
     }
 

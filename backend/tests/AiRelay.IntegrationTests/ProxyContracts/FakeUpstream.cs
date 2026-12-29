@@ -53,13 +53,13 @@ internal sealed class FakeUpstream : IAsyncDisposable
         await _app.DisposeAsync();
     }
 
-    public string Register(ExchangePlan plan, string credential, bool refuseConnection = false)
+    public string Register(ExchangePlan plan, string credential, bool refuseConnection = false, bool sharedOrigin = false)
     {
         var path = Guid.NewGuid().ToString("N");
         _plans[path] = plan;
         _plans["backup-" + path] = plan;
         _backupPaths[credential] = "backup-" + path;
-        var origin = refuseConnection ? RefusedOrigin : plan.InterruptsConnection ? InterruptedOrigin : Origin;
+        var origin = refuseConnection ? RefusedOrigin : plan.InterruptsConnection && !sharedOrigin ? InterruptedOrigin : Origin;
         return new Uri(origin, path).AbsoluteUri;
     }
 
@@ -116,6 +116,7 @@ internal sealed class ExchangePlan(UpstreamExchange[] exchanges)
     private int _next;
     public bool InterruptsConnection => exchanges.Any(x => x.Reply.End != "complete");
     public ConcurrentQueue<string> Transport { get; } = new();
+    public ConcurrentQueue<(int Port, Guid Pipeline)> Connections { get; } = new();
     public ConcurrentQueue<ReceivedRequest> Received { get; } = new();
     public SemaphoreSlim NextChunk { get; } = new(0);
     public TaskCompletionSource ClientDisconnected { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

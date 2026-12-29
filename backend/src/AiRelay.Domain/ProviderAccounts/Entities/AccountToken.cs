@@ -391,28 +391,27 @@ public class AccountToken : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
             : null;
     }
 
-    public void MarkAsRateLimited(TimeSpan lockDuration, string description)
+    public void MarkAsRateLimited(DateTime lockedAt, TimeSpan lockDuration, string description)
     {
         LimitedModels = null;
         Status = AccountStatus.RateLimited;
         RateLimitDurationSeconds = (int)lockDuration.TotalSeconds;
-        LockedUntil = DateTime.UtcNow.AddSeconds((int)lockDuration.TotalSeconds);
+        LockedUntil = lockedAt.Add(lockDuration);
         StatusDescription = description?.Length > 512 ? description[..512] : description;
-        LastStatusUpdateTime = DateTime.UtcNow;
+        LastStatusUpdateTime = lockedAt;
 
         AddLocalEvent(new AccountCircuitBrokenEvent(Id, lockDuration, StatusDescription));
     }
 
-    public void MarkAsModelRateLimited(string modelKey, string? displayName, TimeSpan lockDuration, string? description)
+    public void MarkAsModelRateLimited(string modelKey, string? displayName, DateTime lockedAt, TimeSpan lockDuration, string? description)
     {
         if (string.IsNullOrWhiteSpace(modelKey))
         {
             return;
         }
 
-        var now = DateTime.UtcNow;
-        var lockedUntil = now.AddSeconds((int)lockDuration.TotalSeconds);
-        var activeModels = GetActiveLimitedModelsInternal(now);
+        var lockedUntil = lockedAt.Add(lockDuration);
+        var activeModels = GetActiveLimitedModelsInternal(lockedAt);
         activeModels.RemoveAll(model => string.Equals(model.ModelKey, modelKey, StringComparison.OrdinalIgnoreCase));
         activeModels.Add(new LimitedModelState
         {
@@ -427,7 +426,7 @@ public class AccountToken : DeletionAuditedEntity<Guid>, IAggregateRoot<Guid>
         RateLimitDurationSeconds = null;
         LockedUntil = null;
         StatusDescription = $"Rate limited models ({activeModels.Count})";
-        LastStatusUpdateTime = now;
+        LastStatusUpdateTime = lockedAt;
     }
 
     public void MarkAsError(string? description)
