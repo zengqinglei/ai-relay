@@ -53,6 +53,8 @@ public sealed class ProjectWebApplicationFactory : WebApplicationFactory<Program
     }
 
 
+    // 派生宿主共用同一测试库，部署密钥和数据库保持相同生命周期。
+    private readonly string encryptionKey = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
     private string? connectionString;
 
     // 每个宿主一份密钥目录：开发环境以外 Data Protection 要求显式的持久位置，测试给临时目录
@@ -77,7 +79,7 @@ public sealed class ProjectWebApplicationFactory : WebApplicationFactory<Program
         // 只在 Provider 构建前读取，所以也经 UseSetting；遥测自己的用例在派生宿主上设回 false
         builder.UseSetting(TelemetryExportOptions.SdkDisabledKey, "true");
         builder.UseSetting("OAuth:UseDevelopmentCertificates", "true");
-        builder.UseSetting("Encryption:Key", Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));
+        builder.UseSetting("Encryption:Key", encryptionKey);
 
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
