@@ -130,12 +130,12 @@ export const CHAT_API = {
             'Preview',
             ' · ',
             'Streaming',
-            ...(scenario === 'error' || scenario === 'disconnect' ? [] : [' · ', 'OK']),
+            ...(scenario === 'error' || scenario === 'disconnect' || scenario === 'invalid' ? [] : [' · ', 'OK']),
           ];
     return new PreviewStream(
       parts,
       () => append(row, 'assistant', parts.join('')),
-      scenario === 'error' || scenario === 'disconnect' ? scenario : undefined,
+      scenario === 'error' || scenario === 'disconnect' || scenario === 'invalid' ? scenario : undefined,
     );
   },
 };

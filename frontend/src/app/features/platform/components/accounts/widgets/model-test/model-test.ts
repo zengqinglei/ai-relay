@@ -20,6 +20,7 @@ import { Subscription, switchMap, finalize, catchError, of } from 'rxjs';
 import { ModelPicker } from '../../../../../../shared/components/model-picker/model-picker';
 import { AccountTokenOutputDto } from '../../../../../../shared/dtos/account-token.dto';
 import { inlineImage } from '../../../../../../shared/utils/inline-image';
+import { ChatStreamFailure } from '../../../../../../core/services/chat-stream-service';
 import { AccountTokenService } from '../../../../services/account-token-service';
 
 @Component({
@@ -58,6 +59,7 @@ export class ModelTest {
   });
   protected readonly running = signal(false);
   protected readonly failed = signal(false);
+  protected readonly failureDetail = signal('');
   protected readonly system = signal('');
   protected readonly reasoning = signal('');
   protected readonly images = signal<string[]>([]);
@@ -72,6 +74,7 @@ export class ModelTest {
     this.active?.unsubscribe();
   }
   protected send() {
+    this.failureDetail.set('');
     const { modelId, message } = this.draft();
     if (this.running() || !message.trim() || !modelId.trim()) {
       this.failed.set(true);
@@ -103,7 +106,10 @@ export class ModelTest {
               ]);
           }
         },
-        error: () => this.failed.set(true),
+        error: (reason: unknown) => {
+          if (reason instanceof ChatStreamFailure) this.failureDetail.set(reason.event.content ?? '');
+          this.failed.set(true);
+        },
       });
   }
 }

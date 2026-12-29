@@ -4,6 +4,18 @@ import { Observable } from 'rxjs';
 
 import { ChatStreamEvent } from '../../shared/dtos/chat-stream-event.dto';
 
+export class ChatStreamFailure extends Error {
+  constructor(readonly event: ChatStreamEvent) {
+    super('Stream failed');
+  }
+
+  get publicMessage(): string | undefined {
+    return this.event.code === 'Relay:InvalidRequest' && typeof this.event.content === 'string'
+      ? this.event.content
+      : undefined;
+  }
+}
+
 /** Angular 的文本下载进度包含至今收到的全部内容。只解析新片段，保留跨分块的行。 */
 @Injectable({ providedIn: 'root' })
 export class ChatStreamService {
@@ -29,7 +41,11 @@ export class ChatStreamService {
           if (!data) continue;
           try {
             const event = JSON.parse(data) as ChatStreamEvent;
-            if (event.type === 'Error') throw new Error();
+            if (event.type === 'Error') {
+              done = true;
+              observer.error(new ChatStreamFailure(event));
+              return;
+            }
             observer.next(event);
             if (event.isComplete) done = true;
           } catch {

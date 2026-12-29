@@ -4,7 +4,7 @@ import {
   CreateProviderGroupInputDto,
 } from '../../src/app/shared/dtos/provider-group.dto';
 import { ApiKeyOutputDto, CreateApiKeyInputDto } from '../../src/app/shared/dtos/subscription.dto';
-import { UsageRecordOutputDto } from '../../src/app/shared/dtos/usage.dto';
+import { UsageRecordOutputDto, WorkspaceUsageRecordOutputDto, WorkspaceUsageRecordDetailOutputDto } from '../../src/app/shared/dtos/usage.dto';
 import { MockRequest, MockResponse, MockException } from '../core/models';
 import { USERS } from '../data/user';
 import { getCurrentUser } from '../utils/current-user';
@@ -192,11 +192,44 @@ const history: UsageRecordOutputDto[] = Array.from({ length: 76 }, (_, i) => {
     attemptCount: i % 4 === 0 ? 2 : 1,
   };
 });
+// 显式投影工作区响应。新增平台字段不会自动进入个人视图。
+function personalUsage(row: UsageRecordOutputDto): WorkspaceUsageRecordOutputDto {
+  return {
+    id: row.id,
+    userId: row.userId,
+    username: row.username,
+    creationTime: row.creationTime,
+    source: row.source,
+    apiKeyName: row.apiKeyName,
+    sessionId: row.sessionId,
+    provider: row.provider,
+    providerGroupName: row.providerGroupName,
+    downModelId: row.downModelId,
+    upModelId: row.upModelId,
+    downRequestUrl: row.downRequestUrl,
+    downRequestMethod: row.downRequestMethod,
+    isStreaming: row.isStreaming,
+    downUserAgent: row.downUserAgent,
+    downClientIp: row.downClientIp,
+    inputTokens: row.inputTokens,
+    outputTokens: row.outputTokens,
+    cacheReadTokens: row.cacheReadTokens,
+    cacheCreationTokens: row.cacheCreationTokens,
+    totalTokens: row.totalTokens,
+    finalCost: row.finalCost,
+    status: row.status,
+    durationMs: row.durationMs,
+    attemptCount: row.attemptCount,
+    upStatusCode: row.upStatusCode,
+    downStatusCode: row.downStatusCode,
+    statusDescription: row.status === 'failed' ? 'Service temporarily unavailable' : undefined,
+  };
+}
 function detail(req: MockRequest) {
   const row = find(history, req);
   const response = JSON.stringify({ model: row.upModelId, status: row.status });
   const request = JSON.stringify({ model: row.downModelId, stream: row.isStreaming });
-  return {
+  const result = {
     usageRecordId: row.id,
     apiKeyName: row.apiKeyName,
     source: row.source,
@@ -224,6 +257,28 @@ function detail(req: MockRequest) {
       };
     }),
   };
+  if (!req.url.includes('/workspace/')) return result;
+  return {
+    usageRecordId: result.usageRecordId,
+    totalTokens: result.totalTokens,
+    source: result.source ?? 'apiProxy',
+    apiKeyName: result.apiKeyName,
+    downRequestUrl: result.downRequestUrl,
+    downRequestHeaders: result.downRequestHeaders,
+    downRequestBody: result.downRequestBody,
+    downResponseBody: result.downResponseBody,
+    attempts: result.attempts.map((a) => ({
+      attemptNumber: a.attemptNumber,
+      startTime: a.startTime,
+      endTime: a.endTime,
+      provider: a.provider!,
+      upModelId: a.upModelId,
+      upStatusCode: a.upStatusCode,
+      durationMs: a.durationMs ?? 0,
+      status: a.status,
+      statusDescription: a.status === 'failed' ? 'Service temporarily unavailable' : undefined,
+    })),
+  } satisfies WorkspaceUsageRecordDetailOutputDto;
 }
 const routes = {
   'GET /api/v1/provider-groups': (req: MockRequest) =>
@@ -283,12 +338,12 @@ const routes = {
     page(
       history.filter(
         (r) =>
-          keyword(req, r.downModelId, r.apiKeyName, r.accountTokenName) &&
+          keyword(req, r.downModelId, r.apiKeyName, req.url.includes('/workspace/') ? undefined : r.accountTokenName) &&
           matches(req, 'sessionId', r.sessionId) &&
           matches(req, 'source', r.source) &&
           matches(req, 'provider', r.provider) &&
           matches(req, 'status', r.status) &&
-          matches(req, 'authMethod', r.authMethod) &&
+          (req.url.includes('/workspace/') || matches(req, 'authMethod', r.authMethod)) &&
           (!query(req, 'providerGroupId') ||
             groupData.find((g) => g.id === query(req, 'providerGroupId'))?.name ===
               r.providerGroupName) &&
@@ -296,7 +351,7 @@ const routes = {
           (!query(req, 'endTime') || r.creationTime < query(req, 'endTime')) &&
           ((!req.url.includes('/workspace/') && query(req, 'onlyCurrentUser') !== 'true') ||
             r.userId === getCurrentUser()?.id),
-      ),
+      ).map((row) => req.url.includes('/workspace/') ? personalUsage(row) : row),
       req,
     ),
   'GET /api/v1/usage-records/:id/detail': detail,

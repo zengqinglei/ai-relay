@@ -166,6 +166,10 @@ export const ACCOUNT_API = {
   'POST /api/v1/account-tokens/:id/model-test': (req: MockRequest) => {
     requirePermission(PERMISSIONS.accounts.test);
     find(req);
+    if (sessionStorage.getItem('previewModelFailure') === 'error') {
+      sessionStorage.removeItem('previewModelFailure');
+      return new PreviewStream([], undefined, 'error');
+    }
     return new PreviewStream(['Preview', ' · ', req.body.modelId, ' · ', 'OK']);
   },
   'GET /api/v1/account-tokens': ({ queryParams: q }: MockRequest) => {

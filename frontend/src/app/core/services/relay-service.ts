@@ -97,10 +97,12 @@ export class SubscriptionService {
 @Injectable({ providedIn: 'root' })
 export class UsageRecordService {
   private readonly http = inject(HttpClient);
-  private readonly url = `${inject(WORKSPACE_API, { optional: true }) ?? '/api/v1'}/usage-records`;
+  private readonly workspace = inject(WORKSPACE_API, { optional: true });
+  private readonly url = `${this.workspace ?? '/api/v1'}/usage-records`;
   list(query: UsageRecordPagedInputDto) {
+    const params = new HttpParams({ fromObject: { ...query } });
     return this.http.get<PagedResultDto<UsageRecordOutputDto>>(this.url, {
-      params: new HttpParams({ fromObject: { ...query } }),
+      params: this.workspace ? params.delete('authMethod') : params,
     });
   }
   detail(id: string) {

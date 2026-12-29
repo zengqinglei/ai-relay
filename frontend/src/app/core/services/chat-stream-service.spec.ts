@@ -2,7 +2,7 @@ import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { ChatStreamService } from './chat-stream-service';
+import { ChatStreamFailure, ChatStreamService } from './chat-stream-service';
 
 describe('ChatStreamService', () => {
   function open() {
@@ -40,6 +40,19 @@ describe('ChatStreamService', () => {
       request.flush(body);
       expect(error).toHaveBeenCalledOnce();
       expect(complete).not.toHaveBeenCalled();
+    },
+  );
+  it.each(['Relay:InvalidRequest', 'Relay:Unavailable', 'Relay:Unknown', undefined])(
+    'exposes only request errors for chat and retains admin diagnostics (%s)',
+    (code) => {
+      const { request, error } = open();
+      const content = '<strong>Check input</strong>';
+      request.flush('data: ' + JSON.stringify({ type: 'Error', code, content }) + '\n\n');
+      expect(error).toHaveBeenCalledOnce();
+      const failure = error.mock.calls[0]?.[0] as ChatStreamFailure;
+      expect(failure).toBeInstanceOf(ChatStreamFailure);
+      expect(failure.event.content).toBe(content);
+      expect(failure.publicMessage).toBe(code === 'Relay:InvalidRequest' ? content : undefined);
     },
   );
   it('cancels the active request on unsubscribe', () => {

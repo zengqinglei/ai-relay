@@ -36,6 +36,7 @@ import { Subscription, of, switchMap, catchError, firstValueFrom, finalize } fro
 
 import { ConfirmService } from '../../../../core/feedback/confirm-service';
 import { AccountPreferencesService } from '../../../../core/services/account-preferences-service';
+import { ChatStreamFailure } from '../../../../core/services/chat-stream-service';
 import { LayoutService } from '../../../../core/services/layout-service';
 import { ProviderGroupService } from '../../../../core/services/relay-service';
 import { ListEmpty } from '../../../../shared/components/list-empty/list-empty';
@@ -102,9 +103,11 @@ export class Chat {
   });
   private readonly viewport = viewChild<ElementRef<HTMLElement>>('viewport');
   private pending?: Subscription;
+  private readonly promptInput = viewChild<ElementRef<HTMLTextAreaElement>>('promptInput');
+  private editedRequest?: SendChatMessageInputDto;
   protected readonly sessions = signal<ChatSessionOutputDto[]>([]);
   protected readonly messages = signal<
-    (ChatMessageOutputDto & { failedRequest?: SendChatMessageInputDto })[]
+    (ChatMessageOutputDto & { failedRequest?: SendChatMessageInputDto; requestError?: string })[]
   >([]);
   protected readonly remaining = signal(0);
   protected readonly search = signal('');
@@ -160,6 +163,7 @@ export class Chat {
       this.messages.set([]);
       this.remaining.set(0);
       this.editing.set(false);
+      this.editedRequest = undefined;
       this.draft.set('');
       if (id) void this.load(id);
     });
@@ -338,6 +342,13 @@ export class Chat {
     if (this.id()) void this.load(this.id()!);
     else void this.start();
   }
+  protected editRequest(request: SendChatMessageInputDto) {
+    if (this.draft() || this.files().length || this.uploading() || this.sending()) return;
+    this.editedRequest = request;
+    this.draft.set(request.content);
+    this.files.set(request.attachments ?? []);
+    this.promptInput()?.nativeElement.focus();
+  }
   protected send(previous?: SendChatMessageInputDto) {
     const id = this.id(),
       content = previous?.content ?? this.draft().trim();
@@ -347,7 +358,9 @@ export class Chat {
       : this.files().length
         ? this.files()
         : undefined;
+    const resolvedRequest = previous ?? this.editedRequest;
     if (!previous) {
+      this.editedRequest = undefined;
       this.files.set([]);
       this.draft.set('');
     }
@@ -357,9 +370,12 @@ export class Chat {
     const creationTime = new Date().toISOString();
     const reply = crypto.randomUUID();
     this.messages.update((rows) => [
-      ...rows.map((row) =>
-        previous && row.failedRequest === previous ? { ...row, failedRequest: undefined } : row,
-      ),
+      ...rows.flatMap((row) => {
+        if (!resolvedRequest || row.failedRequest !== resolvedRequest) return [row];
+        return row.content || row.reasoningContent || row.attachments?.length
+          ? [{ ...row, failedRequest: undefined, requestError: undefined }]
+          : [];
+      }),
       { id: crypto.randomUUID(), content, attachments, sessionId: id, role: 'user', creationTime },
       { id: reply, sessionId: id, content: '', role: 'assistant', creationTime },
     ]);
@@ -396,10 +412,11 @@ export class Chat {
           );
           if (following) this.scroll();
         },
-        error: () => {
+        error: (reason: unknown) => {
+          const requestError = reason instanceof ChatStreamFailure ? reason.publicMessage : undefined;
           this.messages.update((rows) =>
             rows.map((row) =>
-              row.id === reply ? { ...row, failedRequest: { content, attachments } } : row,
+              row.id === reply ? { ...row, requestError, failedRequest: { content, attachments } } : row,
             ),
           );
           this.scroll();

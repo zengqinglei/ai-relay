@@ -373,6 +373,11 @@ try {
       await page.getByTestId('test-send').click();
       await expect(page.getByTestId('test-output')).toContainText('OK');
       await shot('account-test');
+      if (name === 'desktop') {
+        await page.evaluate(() => sessionStorage.setItem('previewModelFailure', 'error'));
+        await page.getByTestId('test-send').click();
+        await expect(page.getByTestId('test-diagnostic')).toHaveText('Hidden diagnostic');
+      }
       await page.keyboard.press('Escape');
       await page.locator('#test-model').waitFor({ state: 'hidden' });
       if (width < 640) await page.getByTestId('account-more').nth(1).click();
@@ -470,6 +475,9 @@ try {
       await shot('workspace');
       await page.getByTestId('recent-row').first().click();
       await page.getByTestId('usage-drawer').locator('dl').waitFor();
+      await expect(page.getByTestId('usage-drawer').getByTestId('upstream-account')).toHaveCount(0);
+      await expect(page.getByTestId('usage-drawer').getByTestId('upstream-request')).toHaveCount(0);
+      await shot('my-usage-detail');
       await page.keyboard.press('Escape');
       await page.getByTestId('usage-drawer').waitFor({ state: 'hidden' });
       for (const section of ['subscriptions', 'usage']) {
@@ -479,6 +487,7 @@ try {
           .first()
           .waitFor();
         await expect(page.locator('app-' + section + ' tbody')).not.toContainText('Beacon');
+        if (section === 'usage') await expect(page.getByTestId('usage-auth')).toHaveCount(0);
         await shot('my-' + section);
         if (name === 'desktop') {
           await page.reload();
@@ -556,6 +565,8 @@ try {
         await expect(page.getByTestId('chat-reply').last()).toContainText('Streaming');
         await expect(page.getByTestId('chat-reply').last().getByTestId('retry-chat')).toBeVisible();
         await expect(page.getByTestId('chat-reply').last()).not.toContainText('OK');
+        await expect(page.getByTestId('chat-error')).toHaveText('服务暂时不可用，请稍后重试');
+        await expect(page.getByTestId('chat-reply').last()).not.toContainText('Hidden diagnostic');
         await shot('chat-interrupted');
         await page.getByTestId('retry-chat').click();
         await page.getByTestId('chat-stop').waitFor();
@@ -567,6 +578,16 @@ try {
         await page.getByTestId('chat-send').waitFor();
         await expect(page.getByTestId('retry-chat')).toHaveCount(0);
         await expect(page.getByTestId('chat-reply').last()).toContainText('OK');
+        await ask('invalid');
+        await expect(page.getByTestId('chat-error')).toHaveText('<b>Check input</b>');
+        await expect(page.getByTestId('chat-error').locator('b')).toHaveCount(0);
+        await shot('chat-invalid');
+        await page.getByTestId('edit-chat').click();
+        await expect(page.getByTestId('chat-input')).toHaveValue('Review');
+        await page.getByTestId('chat-input').fill('Revised');
+        await page.getByTestId('chat-send').click();
+        await expect(page.getByTestId('chat-reply').last()).toContainText('OK');
+        await expect(page.getByTestId('retry-chat')).toHaveCount(0);
         await ask('long');
         const scroll = page.getByTestId('chat-scroll');
         await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
