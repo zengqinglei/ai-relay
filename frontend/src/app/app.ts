@@ -22,7 +22,7 @@ import { StartupService } from './core/services/startup-service';
 import { ThemeService } from './core/services/theme-service';
 
 /** 应用名的英文原文，与 `index.html` 启动前的标题一致。 */
-const APP_NAME = 'Template Project';
+const APP_NAME = 'AI Relay';
 
 @Component({
   selector: 'app-root',

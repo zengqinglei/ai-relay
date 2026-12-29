@@ -192,7 +192,7 @@
       "platformSettings": "Platform settings",
       "navigation": "Navigation",
       "navigationDescription": "Browse the sections of this area.",
-      "appTitle": "Template Project",
+      "appTitle": "AI Relay",
       "switchArea": "Switch area",
       "groupWork": "Work",
       "dashboard": "Dashboard",
@@ -262,7 +262,7 @@
     }
   },
   "app": {
-    "name": "Template Project",
+    "name": "AI Relay",
     "navigation": {
       "loading": "Loading..."
     },

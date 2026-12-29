@@ -22,6 +22,7 @@ for (const keepSignedIn of [false, true]) {
       let browser = await launch();
       try {
         const page = browser.pages()[0]!;
+        await page.addInitScript(() => localStorage.setItem('app_lang', 'en'));
         await page.goto('/auth/login');
         await page.getByLabel('Username or Email').fill(account.username);
         await page.getByLabel('Password', { exact: true }).fill(account.password);
@@ -42,6 +43,7 @@ for (const keepSignedIn of [false, true]) {
         await browser.close();
         browser = await launch();
         const reopened = browser.pages()[0]!;
+        await reopened.addInitScript(() => localStorage.setItem('app_lang', 'en'));
         await reopened.goto('/platform/roles');
         await expect(reopened.getByRole('row').filter({ hasText: 'E2E viewer' })).toBeVisible();
       } finally {

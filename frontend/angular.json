@@ -48,6 +48,21 @@
                 }
               ]
             },
+            "pages": {
+              "baseHref": "/ai-relay/",
+              "outputHashing": "all",
+              "optimization": { "styles": { "inlineCritical": false } },
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.pages.ts"
+                },
+                {
+                  "replace": "_mock/core/providers.ts",
+                  "with": "_mock/core/providers.mock.ts"
+                }
+              ]
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,

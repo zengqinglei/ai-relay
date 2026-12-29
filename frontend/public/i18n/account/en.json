@@ -232,25 +232,25 @@
     "reauthDescription": "Changing your sign-in email affects how you sign in and recover your account."
   },
   "brand": {
-    "title": "Template Project",
-    "subtitle": "Full-stack development template based on Angular + .NET",
-    "headlineLead": "Your team, permissions and data,",
-    "headlineAccent": "in one console",
+    "title": "AI Relay",
+    "subtitle": "Manage models, accounts and usage",
+    "headlineLead": "One gateway,",
+    "headlineAccent": "multiple AI providers",
     "highlights": {
       "security": {
-        "title": "Secure sign-in",
-        "description": "Password policy, lockout and two-factor authentication out of the box"
+        "title": "Account routing",
+        "description": "Group upstream accounts and monitor availability and rate limits"
       },
       "access": {
-        "title": "Roles and permissions",
-        "description": "Grant permissions by role; menus and APIs follow the same rules"
+        "title": "Subscriptions",
+        "description": "Manage API key access, expiration and limits"
       },
       "fullStack": {
-        "title": "Full stack, end to end",
-        "description": "Angular and .NET wired together, ready to deploy from day one"
+        "title": "Usage insights",
+        "description": "Track requests, tokens and cost by model and subscription"
       }
     },
-    "note": "Open source · Self-hosted · Front end and back end included",
+    "note": "Open source · Self-hosted · Multi-provider",
     "register": {
       "headlineLead": "Sign up and get",
       "headlineAccent": "a workspace ready to use",
@@ -286,7 +286,6 @@
     "passkeyFailed": "The passkey couldn't be used. Try again, or sign in with your password.",
     "or": "Or continue with",
     "keepSignedIn": "Keep me signed in",
-    "testAccount": "Development test account",
     "loginSuccess": "Signed in successfully",
     "welcomeBack": "Welcome back!",
     "loginFailed": "Sign-in failed",

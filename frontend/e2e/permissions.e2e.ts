@@ -4,6 +4,10 @@ import { authStatePath, restricted } from './support/accounts';
 
 test.use({ storageState: authStatePath(restricted()) });
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('app_lang', 'en'));
+});
+
 test(
   'opens the protected role list with a restricted session',
   { tag: ['@auth', '@proves:auth-session'] },

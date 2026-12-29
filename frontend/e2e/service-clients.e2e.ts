@@ -4,6 +4,10 @@ import { admin, authStatePath } from './support/accounts';
 
 test.use({ storageState: authStatePath(admin()) });
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('app_lang', 'en'));
+});
+
 test(
   'registers a service API, grants it to an internal client, refuses deleting its owner and disables it',
   { tag: ['@crud', '@proves:main-flow'] },

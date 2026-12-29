@@ -3,7 +3,10 @@ import { Provider } from '@angular/core';
 import { finalize } from 'rxjs/operators';
 
 import { MOCKED_URL } from '../../src/app/core/mock/mocked-url';
-import { persistMockUsers, restoreMockUsers } from '../data/user';
+import { PREVIEW_ACCOUNT } from '../../src/app/core/mock/preview-account';
+import { environment } from '../../src/environments/environment';
+import label from '../data/preview-label.json';
+import { USERS, persistMockUsers, restoreMockUsers } from '../data/user';
 import * as allApis from '../index';
 import { MOCK_APIS, mockInterceptor } from './interceptor';
 import { isMockedUrl, shouldProvideMock } from './matching';
@@ -25,6 +28,19 @@ export function provideMock(config: boolean | MockConfig): Provider[] {
     .reduce((acc, current) => ({ ...acc, ...current }), {});
 
   return [
+    ...(environment.preview
+      ? [
+          {
+            provide: PREVIEW_ACCOUNT,
+            useFactory: () => {
+              const user = USERS.find((entry) => entry.username === 'admin');
+              return user?.password
+                ? { usernameOrEmail: user.username, password: user.password, label }
+                : null;
+            },
+          },
+        ]
+      : []),
     { provide: MOCK_APIS, useValue: apis },
     { provide: MOCKED_URL, useValue: (url: string) => isMockedUrl(config, url) },
   ];

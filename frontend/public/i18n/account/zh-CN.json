@@ -232,25 +232,25 @@
     "reauthDescription": "修改登录邮箱会影响你的登录与找回。"
   },
   "brand": {
-    "title": "模板项目",
-    "subtitle": "基于 Angular + .NET 的全栈开发模板",
-    "headlineLead": "团队、权限与数据，",
-    "headlineAccent": "在同一个控制台里管理",
+    "title": "AI Relay 控制台",
+    "subtitle": "统一管理模型、账号与用量",
+    "headlineLead": "一个入口，",
+    "headlineAccent": "连接多家模型服务",
     "highlights": {
       "security": {
-        "title": "安全登录",
-        "description": "口令策略、登录锁定与两步验证开箱即用"
+        "title": "账号调度",
+        "description": "按分组分配上游账号，查看健康状态与限流情况"
       },
       "access": {
-        "title": "角色与权限",
-        "description": "按角色授权，菜单与接口遵循同一套规则"
+        "title": "订阅管理",
+        "description": "管理 API Key 的权限、有效期与使用额度"
       },
       "fullStack": {
-        "title": "前后端一体",
-        "description": "Angular 与 .NET 已经打通，第一天就能部署上线"
+        "title": "用量分析",
+        "description": "按模型和订阅追踪请求、Token 与费用"
       }
     },
-    "note": "开源 · 可私有化部署 · 前后端完整",
+    "note": "开源 · 自托管 · 多模型接入",
     "register": {
       "headlineLead": "注册后立刻获得",
       "headlineAccent": "一个可用的工作台",
@@ -286,7 +286,6 @@
     "passkeyFailed": "无法使用这把通行密钥。请再试一次，或用密码登录。",
     "or": "或使用以下方式登录",
     "keepSignedIn": "保持登录",
-    "testAccount": "开发环境测试账号",
     "loginSuccess": "登录成功",
     "welcomeBack": "欢迎回来！",
     "loginFailed": "登录失败",

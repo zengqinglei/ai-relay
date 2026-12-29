@@ -192,7 +192,7 @@
       "platformSettings": "平台设置",
       "navigation": "导航",
       "navigationDescription": "浏览本区域的各项功能。",
-      "appTitle": "模板项目",
+      "appTitle": "AI Relay 控制台",
       "switchArea": "切换区域",
       "groupWork": "工作",
       "dashboard": "仪表盘",
@@ -262,7 +262,7 @@
     }
   },
   "app": {
-    "name": "模板项目",
+    "name": "AI Relay 控制台",
     "navigation": {
       "loading": "正在加载..."
     },

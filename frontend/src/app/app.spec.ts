@@ -169,7 +169,7 @@ describe('App document title', () => {
     layout.title.set('Users');
     await TestBed.inject(ApplicationRef).whenStable();
 
-    expect(title.getTitle()).toBe('Users · Template Project');
+    expect(title.getTitle()).toBe('Users · AI Relay');
   });
 });
 

@@ -297,7 +297,7 @@ export const SETTING_DEFINITIONS: MockSettingDefinition[] = [
     name: 'Email.DefaultFromName',
     displayName: 'Sender name',
     group: 'Email',
-    defaultValue: 'Template Project',
+    defaultValue: 'AI Relay',
     allowsTenantScope: false,
     allowsUserScope: false,
     allowsHostScope: true,

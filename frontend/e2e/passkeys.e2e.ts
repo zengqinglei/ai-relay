@@ -7,6 +7,10 @@ import { json } from './support/http';
 
 // 通行密钥走真实浏览器的 WebAuthn：Chromium 的虚拟认证器代替指纹或屏幕锁（自动通过用户验证），
 // 服务端给的选项、浏览器交回的凭据与服务端校验在这里首尾相接，单元测试与接口测试都覆盖不到这一段。
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('app_lang', 'en'));
+});
+
 test(
   'adds a passkey, then signs in with it without a password and as the second step',
   { tag: ['@auth', '@proves:auth-session'] },

@@ -4,6 +4,10 @@ import { admin, authStatePath } from './support/accounts';
 
 test.use({ storageState: authStatePath(admin()) });
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('app_lang', 'en'));
+});
+
 test(
   'creates, edits and deletes a role',
   { tag: ['@crud', '@proves:main-flow'] },

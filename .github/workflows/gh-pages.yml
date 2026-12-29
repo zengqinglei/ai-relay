@@ -39,3 +39,67 @@ jobs:
         with:
           name: formatting
           path: ${{ runner.temp }}/format.patch
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Verify production isolation
+        run: |
+          npm run build -- --configuration=production --stats-json
+          node scripts/check-production.mjs
+      - name: Build preview
+        run: npm run build -- --configuration=pages
+      - run: npx playwright install --with-deps chromium
+      - name: Check preview and capture screenshots
+        run: node scripts/preview.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: frontend/screenshots/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/2.0-leistd'
+        with:
+          path: frontend/dist/airelay-web/browser
+
+  deploy:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/2.0-leistd'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Verify live site
+        env:
+          PREVIEW_URL: ${{ steps.deployment.outputs.page_url }}
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node scripts/preview.mjs

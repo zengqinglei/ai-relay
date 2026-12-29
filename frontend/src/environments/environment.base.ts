@@ -2,6 +2,7 @@ import { MockConfig } from '../../_mock/core/models';
 
 export interface Environment {
   production: boolean;
+  preview?: boolean;
   /**
    * 是否启用哈希路由（`#/path`）。只在本地身份形态下提供：OIDC 回调地址是无 fragment 的普通路径，
    * 哈希路由下回调组件不会渲染。

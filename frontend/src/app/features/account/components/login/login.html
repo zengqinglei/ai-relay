@@ -168,17 +168,20 @@
       </p>
     }
 
-    <!-- 开发环境的测试账号：填账号口令时提示 -->
-    @if (isMockEnabled()) {
-      <p
+    @if (preview) {
+      <button
+        type="button"
         authShellFooter
+        hlmBtn
+        variant="secondary"
+        class="w-full"
         data-testid="login-test-account"
-        class="bg-muted text-muted-foreground flex flex-wrap items-center gap-2 rounded-md px-3 py-2 text-xs"
+        [disabled]="isLoading() || passkeyBusy() || authBlocked()"
+        (click)="signInDemo()"
       >
-        <ng-icon name="lucideInfo" />
-        {{ t('account.login.testAccount') }}
-        <span class="text-foreground ms-auto font-mono">admin / Admin&#64;123456</span>
-      </p>
+        <ng-icon name="lucideInfo" data-icon="inline-start" />
+        {{ previewLabel }} · {{ preview.usernameOrEmail }}
+      </button>
     }
   </app-auth-shell>
 </ng-container>

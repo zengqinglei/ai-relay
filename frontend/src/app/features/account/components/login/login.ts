@@ -43,7 +43,7 @@ import {
   ApplicationHttpError,
   applicationErrorMessage,
 } from '../../../../core/errors/application-http-error';
-import { MOCKED_URL } from '../../../../core/mock/mocked-url';
+import { PREVIEW_ACCOUNT } from '../../../../core/mock/preview-account';
 import { ReturnUrlService } from '../../../../core/routing/return-url-service';
 import { AuthService } from '../../../../core/services/auth-service';
 import { SecurityConfigService } from '../../../../core/services/security-config-service';
@@ -135,8 +135,21 @@ export class Login implements OnInit {
    */
   protected readonly loginError = signal<string | null>(null);
 
-  // 登录接口由 Mock 应答时才提示演示账号：只 Mock 了别的模块时，演示账号登不进真实后端
-  public readonly isMockEnabled = signal(inject(MOCKED_URL)(AuthService.loginUrl));
+  protected readonly preview = inject(PREVIEW_ACCOUNT, { optional: true });
+
+  protected get previewLabel(): string | undefined {
+    return this.preview?.label[this.transloco.getActiveLang()];
+  }
+
+  protected async signInDemo(): Promise<void> {
+    if (this.preview) {
+      const { usernameOrEmail, password } = this.preview;
+      this.model.set({ usernameOrEmail, password });
+      await this.onSubmit();
+    }
+  }
+
+
   /**
    * 登录完成后回到的地址（OIDC 授权回跳等）。外部登录与去找回页都原样带上它，找回后回到登录页仍能接续；
    * 是否可接续只在登录完成时由 ReturnUrlService 判定。

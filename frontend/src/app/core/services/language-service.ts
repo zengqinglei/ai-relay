@@ -309,10 +309,7 @@ export class LanguageService {
     }
   }
 
-  /**
-   * 本设备的语言：显式选过的 → 浏览器语言 → 默认语言。跳过浏览器语言会让中文浏览器首次进入
-   * 也看到英文。
-   */
+  /** 优先使用已保存的选择，首次访问使用中文。 */
   private loadDeviceLang(): Lang {
     if (!isPlatformBrowser(this.platformId)) {
       return DEFAULT_LANG;
@@ -329,7 +326,7 @@ export class LanguageService {
       return stored as Lang;
     }
 
-    return systemLang() ?? DEFAULT_LANG;
+    return 'zh-CN';
   }
 }
 
@@ -356,46 +353,4 @@ class NoAutomaticFallback implements TranslocoFallbackStrategy {
  */
 export function provideLanguageFallbackStrategy(): EnvironmentProviders {
   return provideTranslocoFallbackStrategy(NoAutomaticFallback);
-}
-
-/**
- * 浏览器偏好的语言里第一个本端支持的：按 `navigator.languages` 顺序先精确匹配，再按主语言子标签
- * 匹配（`en-GB` → `en`、`zh-Hans-CN` → `zh-CN`）。Safari 与 Chrome 隐身模式会把它截成一项，
- * 取不到时退回 `navigator.language`。
- */
-function systemLang(): Lang | undefined {
-  let preferred: readonly string[];
-  try {
-    preferred = navigator.languages?.length ? navigator.languages : [navigator.language];
-  } catch {
-    return undefined;
-  }
-
-  for (const tag of preferred) {
-    if (!tag) {
-      continue;
-    }
-
-    const exact = SUPPORTED_LANGS.find((lang) => lang.toLowerCase() === tag.toLowerCase());
-    if (exact) {
-      return exact;
-    }
-
-    const primary = primarySubtag(tag);
-    const byPrimary = SUPPORTED_LANGS.find((lang) => primarySubtag(lang) === primary);
-    if (byPrimary) {
-      return byPrimary;
-    }
-  }
-
-  return undefined;
-}
-
-/** 语言标签的主语言子标签（`zh-Hans-CN` → `zh`）；解析不了就取第一段。 */
-function primarySubtag(tag: string): string {
-  try {
-    return new Intl.Locale(tag).language.toLowerCase();
-  } catch {
-    return tag.split('-')[0]!.toLowerCase();
-  }
 }
