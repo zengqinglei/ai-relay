@@ -46,7 +46,7 @@ jobs:
           for round in 1 2 3; do
             echo "Contract round $round"
             dotnet test backend/tests/AiRelay.IntegrationTests -c Release --no-build \
-              --filter 'FullyQualifiedName~ProxyContracts.ProxyContractTests|FullyQualifiedName~ProxyContracts.RedisConcurrencyTests'
+              --filter 'FullyQualifiedName~ProxyContracts.ProxyContractTests|FullyQualifiedName~ProxyContracts.ProxyConnectionReuseTests|FullyQualifiedName~ProxyContracts.RedisConcurrencyTests'
           done
 
   verify:

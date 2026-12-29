@@ -44,6 +44,28 @@ public sealed class ProxyContractTests(RelayFixture fixture, ITestOutputHelper o
 }
 
 [Collection("Proxy HTTP")]
+public sealed class ProxyConnectionReuseTests(RelayFixture fixture, ITestOutputHelper output) : IClassFixture<RelayFixture>
+{
+    [Fact]
+    public async Task The_same_client_and_upstream_pool_survive_twenty_pairs_of_stream_interruptions()
+    {
+        var replay = new ContractReplay(fixture, output);
+        var billing = Contract.Read("billing").Single(c => c.Id == "bill-internal-json");
+        var faults = Contract.Read("disconnects").ToList();
+        Assert.Contains(faults, c => c.Id == "upstream-abort");
+        Assert.Contains(faults, c => c.Id == "client-close");
+        for (var round = 1; round <= 20; round++)
+        {
+            foreach (var fault in faults)
+            {
+                output.WriteLine($"Round {round}: {fault.Id} then {billing.Id}");
+                await replay.ReplayAfterInterruptionAsync(fault, billing);
+            }
+        }
+    }
+}
+
+[Collection("Proxy HTTP")]
 public sealed class RedisConcurrencyTests(RedisRelayFixture fixture, ITestOutputHelper output) : IClassFixture<RedisRelayFixture>
 {
     [RedisContractTheory]

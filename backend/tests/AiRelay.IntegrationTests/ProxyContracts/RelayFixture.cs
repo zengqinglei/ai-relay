@@ -106,7 +106,7 @@ public class RelayFixture : IAsyncLifetime
         }
     }
 
-    internal async Task<Scenario> SeedAsync(Contract contract)
+    internal async Task<Scenario> SeedAsync(Contract contract, bool sharedOrigin = false)
     {
         var exchanges = contract.Concurrency == null
             ? Enumerable.Repeat(contract.Upstream, contract.Repetitions).SelectMany(x => x)
@@ -149,7 +149,7 @@ public class RelayFixture : IAsyncLifetime
         for (var i = 0; i < count; i++)
         {
             credentials[i] = RandomValue();
-            var origin = _upstream.Register(plan, credentials[i], i == 0 && contract.RefusePrimaryConnection);
+            var origin = _upstream.Register(plan, credentials[i], i == 0 && contract.RefusePrimaryConnection, sharedOrigin);
             var account = new AccountToken(provider, auth, $"account-{i + 1}-{suffix}", contract.Concurrency?.Limit ?? 10,
                 priority: i + 1, accessToken: credentials[i], expiresIn: 3600, baseUrl: origin,
                 modelWhites: [contract.AccountModel], modelMapping: contract.ModelMapping,
@@ -262,9 +262,12 @@ public class RelayFixture : IAsyncLifetime
     // 仅允许请求测试的回环端口，避免凭据刷新、备用域名或定价更新访问外部网络。
     private sealed class LocalOnlyHandler(FakeUpstream upstream) : DelegatingHandler
     {
+        private readonly Guid _pipeline = Guid.NewGuid();
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var plan = upstream.RequireLocalEndpoint(request);
+            plan?.Connections.Enqueue((request.RequestUri!.Port, _pipeline));
             try
             {
                 var response = await base.SendAsync(request, ct);
