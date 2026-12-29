@@ -25,10 +25,16 @@
 | B1 代理 | 75a2418、b084529、6909a86、68f8486、a419de4、2b0fa09、06f3cd1 | [业务表迁移](https://github.com/zengqinglei/ai-relay/actions/runs/52434347651)，[完整验证](https://github.com/zengqinglei/ai-relay/actions/runs/52439061247)。100/100 个代理样本通过，未修改原有期望值。 |
 | B2 管理 | 06f3cd1、14a0412、beb527f、2790d28、332fd6d、e793502、d7ce450、f6e0fc8、9058616 | [完整验证](https://github.com/zengqinglei/ai-relay/actions/runs/52439061247)，[分组和工作区复验](https://github.com/zengqinglei/ai-relay/actions/runs/52443040438) |
 | B3 身份 | 711e42c、128bc7c、1c9fd24、9c45328 | [服务主体、用户和过期授权会话](https://github.com/zengqinglei/ai-relay/actions/runs/52443040438) |
-| B4 升级 | 5193178、ba3b2d8、897f410、9c45328 | [凭据列迁移](https://github.com/zengqinglei/ai-relay/actions/runs/52441964709)，[并发与轮换复验](https://github.com/zengqinglei/ai-relay/actions/runs/52443040438) |
-| B5 部署 | 27b480f、cc74b5a、c7b032a | [安装、升级和退回手册](../operations/runbooks/relay-v2.md) |
+| B4 升级 | 5193178、ba3b2d8、897f410、9c45328、fa57b50、a80ce95、55332a6、5c7e2da | [凭据列迁移](https://github.com/zengqinglei/ai-relay/actions/runs/52441964709)，[双终点升级与轮换](https://github.com/zengqinglei/ai-relay/actions/runs/52446377770) |
+| B5 部署 | 27b480f、cc74b5a、c7b032a、b9e9c89、e21ab35 | [镜像验证](https://github.com/zengqinglei/ai-relay/actions/runs/52446377723)，[安装、升级和退回手册](../operations/runbooks/relay-v2.md) |
 
 两份 EF 迁移均由本分支的临时 Actions 工作流生成，产物提交后移除生成工作流。运行条件与算法依据见[决定记录](../project/relay-backend.md)。管理字段和访问权限以[接口约定](../api-contract.md)为准。
+
+### 升级和退回验证
+
+- [独立诊断](https://github.com/zengqinglei/ai-relay/actions/runs/52445309112)在首段业务库合并迁移脚本复现 42601。正式执行器改用 EF 迁移并由外层事务持有全部锁。LegacyUpgradeTests 用真实 PostgreSQL 的两个独立数据库分别跑两种迁移终点，验证预演、写入中途出错、整体回滚和重试。
+- 新镜像在 PostgreSQL 18 空库部署，代理请求经本地模拟上游完成并结算。两个旧镜像分别在 PostgreSQL 15 造数，原配置密钥、历史回退密钥和混合来源均升级成功。普通迁移拒绝旧库。只读预演前后比较逻辑备份，写入冲突时停止，模拟账号写入失败后确认备份一致。
+- 验证原 API Key、账号、用量、密码、第三方绑定、管理权限、低权限数据库账号及 OAuth 客户端。1.11.0 的开放应用表没有对应的创建接口，合成客户端由另一个隔离库中的 1.13.2 生成，旧库直接升级。1.13.2 的原刷新令牌返回 invalid_grant，重新授权经同源请求缓存回到原回调页。对照空库检查升级后全部表的列、默认值、索引和约束，恢复备份并用各自原版镜像验证原 API Key。
 
 ### 与 1.x 的差异
 
