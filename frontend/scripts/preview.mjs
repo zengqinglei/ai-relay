@@ -105,6 +105,23 @@ try {
         await page.locator('app-landing h1').waitFor();
         await page.locator('app-landing code').first().waitFor();
         await shot('landing');
+        if(name==='desktop'){
+          const language=page.locator('app-landing app-language-switcher button');
+          for(const [label,locale] of [['English','en'],['中文','zh-CN']]){
+            await language.focus();
+            await page.keyboard.press('Enter');
+            await page.getByRole('menuitem',{name:label,exact:true}).press('Enter');
+            await expect(page.locator('html')).toHaveAttribute('lang',locale);
+          }
+          const theme=page.locator('app-landing app-theme-mode-toggle button');
+          const initial=await theme.getAttribute('aria-label');
+          await theme.press('Enter');
+          await expect(theme).not.toHaveAttribute('aria-label',initial);
+          await theme.press('Enter');
+          await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+          await theme.press('Enter');
+          await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+        }
         await page
           .locator('app-landing')
           .getByRole('button', { name: 'Gemini', exact: true })
@@ -152,6 +169,21 @@ try {
             page.locator('[data-testid$="-new"], [data-testid$="-edit"], [data-testid$="-toggle"]'),
           ).toHaveCount(0);
         }
+        await page.goto(base.href+'#/platform/roles');
+        await page.locator('app-forbidden').waitFor();
+        await shot('forbidden');
+        await page.goto(base.href+'#/workspace/dashboard');
+        await page.getByTestId('relay-summary').waitFor();
+        await page.locator('app-relay-dashboard app-list-empty').first().waitFor();
+        await expect(page.getByTestId('recent-row')).toHaveCount(0);
+        await shot('empty-workspace');
+        for(const path of ['subscriptions','usage']){
+          await page.goto(base.href+'#/workspace/'+path);
+          const empty=page.locator('app-'+path+' app-list-empty');
+          await empty.waitFor();
+          await expect(empty.getByRole('alert')).toHaveCount(0);
+          await shot('empty-'+path);
+        }
         continue;
       }
       await page.getByTestId('relay-summary').waitFor();
@@ -188,6 +220,25 @@ try {
       await page.goto(base.href + '#/workspace/settings/profile');
       await page.locator('#profile-username').waitFor();
       await shot('profile');
+      for (const [route, selector, id] of [
+        ['workspace/settings/security','app-security-panel','security'],
+        ['workspace/settings/preferences','app-personal-settings app-setting-section','preferences'],
+        ['platform/sign-ins','app-dashboard','sign-ins'],
+        ['page-unavailable','app-not-found','not-found'],
+      ]) {
+        await page.goto(base.href+'#/'+route);
+        await page.locator(selector).waitFor();
+        await shot(id);
+      }
+      await page.evaluate(()=>sessionStorage.setItem('previewListFailure','groups'));
+      await page.goto(base.href+'#/platform/groups');
+      const retry=page.getByTestId('list-retry');
+      await retry.waitFor();
+      await shot('load-error');
+      await retry.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Production',{exact:true}).first()).toBeVisible();
+      await expect(retry).toHaveCount(0);
       await page.goto(base.href + '#/platform/accounts');
       await page.locator('app-accounts tbody tr').filter({ hasText: 'Atlas' }).first().waitFor();
       await expect(page.locator('app-accounts tbody')).not.toContainText(/group-\d+/);
@@ -205,6 +256,13 @@ try {
       await expect(input).toHaveValue(/Atlas/);
       await expect(page.locator('#account-groups')).toContainText('Production');
       await shot('account-edit');
+      if(name==='desktop'){
+        await input.focus();
+        await page.keyboard.press('Tab');
+        await expect(input).not.toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(input).toBeFocused();
+      }
       const originalName = await input.inputValue();
       await input.fill('Atlas review');
       await page.getByTestId('account-save').click();
@@ -341,6 +399,11 @@ try {
           .waitFor();
         await expect(page.locator('app-' + section + ' tbody')).not.toContainText('Beacon');
         await shot('my-' + section);
+        if(name==='desktop'){
+          await page.reload();
+          await page.locator('app-' + section + ' tbody button').first().waitFor();
+          await expect(page.locator('app-' + section + ' tbody')).not.toContainText('Beacon');
+        }
       }
       await page.goto(base.href + '#/workspace/chat');
       await page.getByTestId('chat-reply').first().waitFor();
@@ -408,6 +471,7 @@ try {
         await expect(page.getByTestId('sent-image')).toBeVisible();
         await expect(page.getByTestId('chat-reply').last()).toContainText('Streaming');
         await expect(page.getByTestId('chat-reply').last().getByTestId('retry-chat')).toBeVisible();
+        await expect(page.getByTestId('chat-reply').last()).not.toContainText('OK');
         await shot('chat-interrupted');
         await page.getByTestId('retry-chat').click();
         await page.getByTestId('chat-stop').waitFor();

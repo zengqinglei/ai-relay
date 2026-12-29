@@ -88,3 +88,9 @@
 开放应用按模板固定隐式同意（implicit），不展示或传递 consentType。1.x 签发流程没有同意页，旧设置不影响授权结果。用户角色过滤使用可重复的 roles 参数，写入传 roleIds。
 
 以上是控制台使用的管理接口。对外 /connect/* 协议与代理接口仍按 1.x 契约验收，不由演示页面替代。
+
+## F6 跨页面验收
+
+- 匿名入口从 GET /api/v1/auth/security-config 读取注册与找回策略。登录后的语言、主题等偏好由 PATCH /api/v1/auth/me/preferences 保存，字段见 [个人偏好 DTO](../frontend/src/app/shared/dtos/account-preferences.dto.ts)。个人安全设置通过 [账号服务](../frontend/src/app/features/account/services/account-service.ts) 调用 /api/v1/auth/me/two-factor 及其子路径。
+- 登录统计使用 GET /api/v1/platform/statistics，见 [平台统计 DTO](../frontend/src/app/features/platform/dtos/platform-statistics.dto.ts)。当前主体授权由 GET /api/v1/permissions/current 提供。无管理权限时界面隐藏操作，深链显示无权限页，接口仍须在服务端鉴权。
+- 列表成功但无数据时返回 items 为空数组、totalCount 为 0。失败保持 HTTP 错误状态，列表可单独重试。预览仅在模拟服务里构造失败，不增加业务参数。
