@@ -221,6 +221,16 @@ public class ModelRouteAppService(
         string? downResponseBody = null;
         ResponseUsage? finalUsage = null;
         int? finalDownStatusCode = null;
+        RouteTerminalError? rejectedRequest = null;
+
+        async Task<bool> ReturnRejectionAsync(RouteTerminalError rejection)
+        {
+            finalStatus = UsageStatus.Failed;
+            finalDownStatusCode = rejection.StatusCode;
+            finalStatusDescription = $"Upstream rejected request ({rejection.StatusCode})";
+            downResponseBody = LoggingSubBody(await responseHandler.OnTerminalErrorAsync(rejection, cancellationToken), force: true);
+            return false;
+        }
 
         var downRequestHeaders = CaptureHeaders(baseDownContext.Headers);
         var downRequestBody = baseDownContext.IsMultipart ? "[Multipart Data - Logging Skipped]" : baseDownContext.PreloadedBodyPreview;
@@ -268,6 +278,12 @@ public class ModelRouteAppService(
                         baseDownContext.Headers,
                         excludedAccountIds,
                         cancellationToken);
+                }
+                catch (BusinessException ex) when (rejectedRequest != null &&
+                    ex.Code is RelayErrorCodes.NotFound or RelayErrorCodes.Unavailable)
+                {
+                    // 没有可补偿的账号时，保留上游对请求本身的判断。
+                    return await ReturnRejectionAsync(rejectedRequest);
                 }
                 catch (Exception ex) when (
                     failoverContext is { HasNextModel: true } &&
@@ -511,6 +527,20 @@ public class ModelRouteAppService(
 
                             var (instruction, retryAfter) = DetermineFailureInstruction(retryPolicy, currentAccountRetryCount, maxSameAccountRetries, excludedAccountIds.Count);
 
+                            if (retryPolicy.RequestRejected)
+                            {
+                                rejectedRequest = RouteTerminalError.UpstreamNormalized(proxyResponse.StatusCode,
+                                    proxyResponse.ErrorBody, proxyResponse.Headers.GetValueOrDefault("Content-Type")?.FirstOrDefault())
+                                    with { PreserveBody = true };
+                                attemptStatusDesc = $"Upstream rejected request ({proxyResponse.StatusCode})";
+                                if (instruction == FailureInstruction.SwitchAccount && maxCandidateAttempts > 1)
+                                {
+                                    shouldSwitchAccount = true;
+                                    break;
+                                }
+                                return await ReturnRejectionAsync(rejectedRequest);
+                            }
+
                             switch (instruction)
                             {
                                 case FailureInstruction.RetrySameAccount:
@@ -544,7 +574,8 @@ public class ModelRouteAppService(
                                     finalStatusDescription = attemptStatusDesc;
                                     finalDownStatusCode = httpStatusCode;
                                     downResponseBody = LoggingSubBody(await responseHandler.OnTerminalErrorAsync(
-                                        RouteTerminalError.UpstreamNormalized(httpStatusCode ?? 500, proxyResponse.ErrorBody),
+                                        RouteTerminalError.UpstreamNormalized(httpStatusCode ?? 500, proxyResponse.ErrorBody,
+                                            proxyResponse.Headers.GetValueOrDefault("Content-Type")?.FirstOrDefault()),
                                         cancellationToken), force: true);
                                     return false;
                             }

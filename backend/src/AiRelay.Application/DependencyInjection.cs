@@ -1,3 +1,4 @@
+using AiRelay.Application.Shared;
 using AiRelay.Application.Systems.AppServices;
 using Leistd.Settings.Definitions;
 using Leistd.Settings.Events;
@@ -133,6 +134,7 @@ public static class DependencyInjection
         services.TryAddTransient<IAccountTokenAppService, AccountTokenAppService>();
         services.TryAddTransient<IAccountTokenMetricAppService, AccountTokenMetricAppService>();
         services.TryAddTransient<IProviderGroupAppService, ProviderGroupAppService>();
+        services.TryAddTransient<WorkspaceErrors>();
         services.TryAddTransient<IUsageRecordAppService, UsageRecordAppService>();
         services.TryAddTransient<IUsageRecordMetricAppService, UsageRecordMetricAppService>();
         services.TryAddTransient<IWorkspaceChatExecutionAppService, WorkspaceChatExecutionAppService>();

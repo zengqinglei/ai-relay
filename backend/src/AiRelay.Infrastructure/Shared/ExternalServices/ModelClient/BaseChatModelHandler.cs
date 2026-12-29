@@ -341,6 +341,10 @@ public abstract partial class BaseChatModelHandler : IChatModelHandler
             });
         }
 
+        // 厂商特定的签名、配额等错误已由子类先行处理。
+        if (!isOfficialAccount && statusCode is 400 or 413 or 422)
+            return Task.FromResult(new ModelErrorAnalysisResult { RetryType = RetryType.NoRetry, RequestRejected = true });
+
         // 兜底策略：
         // 非官方中转账号的状态码/错误语义通常不稳定，保持改造前的宽松容错：
         // 未显式分类的 4xx/5xx 统一允许同号重试，耗尽后再交由外层切号。

@@ -22,6 +22,9 @@ public class ModelErrorAnalysisResult
      /// </summary>
     public RetryType RetryType { get; init; } = RetryType.NoRetry;
 
+    /// <summary>请求本身被拒绝。可切换一次账号，不能将其计为账号故障。</summary>
+    public bool RequestRejected { get; init; }
+
     /// <summary>
     /// 重试等待时间（仅对 RetrySameAccount / RetrySameAccountWithDowngrade 有意义）
     /// </summary>

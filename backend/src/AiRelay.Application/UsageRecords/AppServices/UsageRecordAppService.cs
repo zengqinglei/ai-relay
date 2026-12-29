@@ -25,6 +25,7 @@ public class UsageRecordAppService(
     IRepository<User, Guid> userRepository,
     IQueryableAsyncExecuter asyncExecuter,
     IObjectMapper objectMapper,
+    WorkspaceErrors errors,
     RelayDataScope scope) : BaseAppService, IUsageRecordAppService
 {
     public async Task<UsageRecordDetailOutputDto> GetDetailAsync(Guid id, CancellationToken cancellationToken = default)
@@ -51,7 +52,7 @@ public class UsageRecordAppService(
                 .OrderBy(x => x.AttemptNumber),
             cancellationToken);
 
-        return new UsageRecordDetailOutputDto
+        var result = new UsageRecordDetailOutputDto
         {
             UsageRecordId = record.Id,
             TotalTokens = TotalTokens(record, attempts.LastOrDefault()),
@@ -63,6 +64,23 @@ public class UsageRecordAppService(
             DownResponseBody = UsageRedaction.Body(record.Detail?.DownResponseBody),
             Attempts = objectMapper.Map<List<UsageRecordAttempt>, List<UsageRecordAttemptOutputDto>>(attempts)
         };
+        if (!scope.IsPlatform)
+        {
+            foreach (var attempt in result.Attempts)
+            {
+                attempt.StatusDescription = attempt.Status == UsageStatus.Failed
+                    ? errors.Create(attempt.UpStatusCode, attempt.UpResponseBody).Content
+                    : null;
+            }
+
+            if (record.Status == UsageStatus.Failed && result.DownResponseBody != null)
+            {
+                var last = result.Attempts.LastOrDefault();
+                result.DownResponseBody = errors.Create(record.DownStatusCode,
+                    last?.UpStatusCode == record.DownStatusCode ? last?.UpResponseBody : null).Content;
+            }
+        }
+        return result;
     }
 
     public async Task<PagedResult<UsageRecordOutputDto>> GetPagedListAsync(
@@ -82,6 +100,7 @@ public class UsageRecordAppService(
         if (!string.IsNullOrWhiteSpace(input.Keyword))
         {
             var keyword = input.Keyword.Trim();
+            var includeAccounts = scope.IsPlatform;
             var matchedUserIds = await userRepository
                 .GetListAsync(u => u.Username.Contains(keyword), cancellationToken);
             var userIds = matchedUserIds.Select(u => u.Id).ToList();
@@ -95,7 +114,7 @@ public class UsageRecordAppService(
                 (r.DownClientIp != null && r.DownClientIp.Contains(keyword)) ||
                 userIds.Contains(r.UserId) ||
                 r.Attempts.Any(a =>
-                    (a.AccountTokenName != null && a.AccountTokenName.Contains(keyword)) ||
+                    (includeAccounts && a.AccountTokenName != null && a.AccountTokenName.Contains(keyword)) ||
                     (a.UpModelId != null && a.UpModelId.Contains(keyword))
                 )
             );
@@ -121,7 +140,7 @@ public class UsageRecordAppService(
             query = query.Where(r => r.Attempts.Any(a => a.ProviderGroupId == input.ProviderGroupId.Value));
         }
 
-        if (input.AuthMethod.HasValue)
+        if (scope.IsPlatform && input.AuthMethod.HasValue)
         {
             query = query.Where(r => r.Attempts.Any(a => a.AuthMethod == input.AuthMethod.Value));
         }
@@ -147,6 +166,7 @@ public class UsageRecordAppService(
 
         var sortedQuery = query.OrderBySorting(sorting).ThenBy(x => x.Id);
 
+        var workspace = !scope.IsPlatform;
         var pagedRecords = await asyncExecuter.ToListAsync(
             sortedQuery
                 .Skip(input.Offset)
@@ -154,6 +174,12 @@ public class UsageRecordAppService(
                 .Select(r => new
                 {
                     Record = r,
+                    Rejection = workspace && r.Status == UsageStatus.Failed &&
+                        (r.DownStatusCode == 400 || r.DownStatusCode == 413 || r.DownStatusCode == 422)
+                        ? r.Attempts.OrderByDescending(a => a.AttemptNumber)
+                            .Select(a => a.UpStatusCode == r.DownStatusCode ? a.Detail.UpResponseBody : null)
+                            .FirstOrDefault()
+                        : null,
                     LatestAttempt = r.Attempts
                         .OrderByDescending(a => a.AttemptNumber)
                         .FirstOrDefault()
@@ -170,10 +196,14 @@ public class UsageRecordAppService(
             dto.Provider = x.LatestAttempt?.Provider;
             dto.TotalTokens = TotalTokens(x.Record, x.LatestAttempt);
             dto.AuthMethod = x.LatestAttempt?.AuthMethod;
+            if (workspace)
+                dto.StatusDescription = dto.Status == UsageStatus.Failed
+                    ? errors.Create(dto.DownStatusCode, UsageRedaction.Body(x.Rejection)).Content : null;
             return dto;
         }).ToList();
 
-        await FillOwnerInfoAsync(items, cancellationToken);
+        if (!workspace)
+            await FillOwnerInfoAsync(items, cancellationToken);
         return new PagedResult<UsageRecordOutputDto>(totalCount, items);
     }
 

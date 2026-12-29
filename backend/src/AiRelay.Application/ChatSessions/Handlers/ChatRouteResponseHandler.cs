@@ -1,11 +1,11 @@
 using System.Threading.Channels;
 using AiRelay.Application.ModelRoutes.Handlers;
 using AiRelay.Domain.Shared.ExternalServices.ModelClient.Dto;
-using AiRelay.Domain.Shared.Utilities;
+using AiRelay.Application.Shared;
 
 namespace AiRelay.Application.ChatSessions.Handlers;
 
-public class ChatRouteResponseHandler(Channel<StreamEvent> channel) : IRouteResponseHandler
+public class ChatRouteResponseHandler(Channel<StreamEvent> channel, WorkspaceErrors errors) : IRouteResponseHandler
 {
     private bool _hasStarted = false;
 
@@ -30,39 +30,26 @@ public class ChatRouteResponseHandler(Channel<StreamEvent> channel) : IRouteResp
     public async Task OnDataAsync(StreamEvent streamEvent, byte[]? originalBytes, CancellationToken ct)
     {
         _hasStarted = true;
-        await channel.Writer.WriteAsync(streamEvent, ct);
+        var outgoing = streamEvent.Type == StreamEventType.Error || streamEvent.IsTerminalFailure
+            ? errors.Create() : streamEvent;
+        await channel.Writer.WriteAsync(outgoing, ct);
     }
 
     public async Task<string?> OnTerminalErrorAsync(RouteTerminalError error, CancellationToken ct)
     {
-        var message = BuildMessage(error);
-
-        await channel.Writer.WriteAsync(new StreamEvent
-        {
-            Type = StreamEventType.Error,
-            Content = message,
-            IsComplete = true
-        }, ct);
-
-        channel.Writer.Complete();
-        return message;
+        var outgoing = error.Kind == RouteTerminalErrorKind.UpstreamNormalized
+            ? errors.Create(error.StatusCode, error.ErrorBody, error.ContentType)
+            : errors.Create();
+        await channel.Writer.WriteAsync(outgoing, ct);
+        channel.Writer.TryComplete();
+        return outgoing.Content;
     }
 
-    private static string BuildMessage(RouteTerminalError error)
-    {
-        var message = error.Kind == RouteTerminalErrorKind.UpstreamNormalized
-            ? ErrorMessageExtractor.TryExtractMessage(error.ErrorBody) ?? "Service Temporarily Unavailable"
-            : error.Exception?.Message ?? error.ErrorBody ?? "Unknown error";
-
-        return error.Kind == RouteTerminalErrorKind.UpstreamNormalized
-            ? message
-            : $"Relay error: {message}";
-    }
-
-
+    public bool Aborted { get; private set; }
 
     public void AbortConnection()
     {
-        channel.Writer.Complete(new OperationCanceledException("Connection aborted"));
+        Aborted = true;
+        channel.Writer.TryComplete();
     }
 }

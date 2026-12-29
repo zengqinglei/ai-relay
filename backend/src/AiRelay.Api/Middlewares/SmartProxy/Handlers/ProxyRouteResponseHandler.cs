@@ -45,6 +45,17 @@ public class ProxyRouteResponseHandler(
 
         if (error.Kind == RouteTerminalErrorKind.UpstreamNormalized)
         {
+            if (error.PreserveBody)
+            {
+                var mediaType = error.ContentType?.Split(';')[0].Trim();
+                context.Response.StatusCode = error.StatusCode;
+                context.Response.ContentType = string.Equals(mediaType, "application/json", StringComparison.OrdinalIgnoreCase)
+                    || mediaType?.EndsWith("+json", StringComparison.OrdinalIgnoreCase) == true
+                    ? "application/json" : "text/plain; charset=utf-8";
+                await context.Response.WriteAsync(error.ErrorBody ?? "", ct);
+                return error.ErrorBody;
+            }
+
             var normalized = formatter.Normalize(error.StatusCode, error.ErrorBody);
             if (!context.Response.HasStarted)
             {

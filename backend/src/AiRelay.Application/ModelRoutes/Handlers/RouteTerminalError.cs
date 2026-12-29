@@ -12,8 +12,11 @@ public sealed record RouteTerminalError(
     string? ErrorBody = null,
     Exception? Exception = null)
 {
-    public static RouteTerminalError UpstreamNormalized(int statusCode, string? errorBody) =>
-        new(RouteTerminalErrorKind.UpstreamNormalized, statusCode, errorBody);
+    public string? ContentType { get; init; }
+    public bool PreserveBody { get; init; }
+
+    public static RouteTerminalError UpstreamNormalized(int statusCode, string? errorBody, string? contentType = null) =>
+        new(RouteTerminalErrorKind.UpstreamNormalized, statusCode, errorBody) { ContentType = contentType };
 
     public static RouteTerminalError InternalException(Exception exception, int statusCode, string? errorBody = null) =>
         new(RouteTerminalErrorKind.InternalException, statusCode, errorBody, exception);
