@@ -118,7 +118,7 @@ public sealed class OpenIddictAuthorizationTests(ProjectWebApplicationFactory fa
         using var machine = await CreateMachineClientAsync(
             superAdmin.Client, $"client-{Guid.CreateVersion7():N}");
 
-        // client_credentials 的 sub 形如 client:<client_id>，代表工作负载而非人。默认策略是管理接口的兜底，
+        // client_credentials 的本地身份按机器主体处理，代表工作负载而非人。默认策略是管理接口的兜底，
         // 它要表达的是"一个可用的自然人"——放行等于任何机器令牌都能列用户和 OAuth 客户端，
         // 而裁掉角色的项目里这些接口只剩 [Authorize]，没有第二道拦截。
         Assert.Equal(
