@@ -115,12 +115,20 @@
                 }
               }
             </div>
-            @if(expired()||exchangeError()){
-              <p role="alert" class="text-sm text-destructive" data-testid="authorization-error">{{expired()?t('accounts.expired'):t('accounts.exchangeError')}}</p>
-              @if(account()){<button type="button" hlmBtn variant="outline" (click)="clearAuthorization()">{{t('accounts.keep')}}</button>}
+            @if (expired() || exchangeError()) {
+              <p role="alert" class="text-sm text-destructive" data-testid="authorization-error">
+                {{ expired() ? t('accounts.expired') : t('accounts.exchangeError') }}
+              </p>
+              @if (account()) {
+                <button type="button" hlmBtn variant="outline" (click)="clearAuthorization()">
+                  {{ t('accounts.keep') }}
+                </button>
+              }
             }
             @if (authError()) {
-              <p role="alert" class="text-destructive text-sm"><span data-testid="link-error">{{ t('accounts.authError') }}</span></p>
+              <p role="alert" class="text-destructive text-sm">
+                <span data-testid="link-error">{{ t('accounts.authError') }}</span>
+              </p>
             }
             @if (!demo) {
               <hlm-field
@@ -217,32 +225,37 @@
           </div>
           <hlm-field
             ><label hlmFieldLabel for="account-groups">{{ t('accounts.groups') }}</label>
-            @if(groupResult()===undefined){<hlm-skeleton data-testid="account-group-loading" class="h-9 w-full"/>}
-            @else if(!canBind()){
-              <p role="alert" class="text-destructive text-sm">{{missing()?t('accounts.unavailableGroup'):t('accounts.groupLoadError')}}</p>
-              <button hlmBtn type="button" variant="outline" (click)="reload.set(reload()+1)">{{t('common.retry')}}</button>
-            }@else{
-            <hlm-select-multiple [formField]="fields.groupIds">
-              <hlm-select-trigger buttonId="account-groups" class="w-full">
-                <hlm-select-placeholder>{{ t('accounts.requireGroup') }}</hlm-select-placeholder>
-                <ng-template hlmSelectValues let-values
-                  ><hlm-select-values-content
-                    >{{ groupName(values[0]) }}
-                    @if (values.length > 1) {
-                      (+{{ values.length - 1 }})
+            @if (groupResult() === undefined) {
+              <hlm-skeleton data-testid="account-group-loading" class="h-9 w-full" />
+            } @else if (!canBind()) {
+              <p role="alert" class="text-destructive text-sm">
+                {{ missing() ? t('accounts.unavailableGroup') : t('accounts.groupLoadError') }}
+              </p>
+              <button hlmBtn type="button" variant="outline" (click)="reload.set(reload() + 1)">
+                {{ t('common.retry') }}
+              </button>
+            } @else {
+              <hlm-select-multiple [formField]="fields.groupIds">
+                <hlm-select-trigger buttonId="account-groups" class="w-full">
+                  <hlm-select-placeholder>{{ t('accounts.requireGroup') }}</hlm-select-placeholder>
+                  <ng-template hlmSelectValues let-values
+                    ><hlm-select-values-content
+                      >{{ groupName(values[0]) }}
+                      @if (values.length > 1) {
+                        (+{{ values.length - 1 }})
+                      }
+                    </hlm-select-values-content></ng-template
+                  ></hlm-select-trigger
+                >
+                <hlm-select-content *hlmSelectPortal
+                  ><hlm-select-group>
+                    @for (g of groups(); track g.id) {
+                      <hlm-select-item [value]="g.id">{{ g.name }}</hlm-select-item>
                     }
-                  </hlm-select-values-content></ng-template
-                ></hlm-select-trigger
+                  </hlm-select-group></hlm-select-content
+                ></hlm-select-multiple
               >
-              <hlm-select-content *hlmSelectPortal
-                ><hlm-select-group>
-                  @for (g of groups(); track g.id) {
-                    <hlm-select-item [value]="g.id">{{ g.name }}</hlm-select-item>
-                  }
-                </hlm-select-group></hlm-select-content
-              ></hlm-select-multiple
-            >
-}
+            }
             @for (error of fields.groupIds().errors(); track error.kind) {
               <hlm-field-error [validator]="error.kind">{{
                 t('accounts.requireGroup')
@@ -301,33 +314,53 @@
             <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
               <hlm-field
                 ><label hlmFieldLabel [for]="'model-from-' + i">{{ t('accounts.source') }}</label>
-                <app-model-picker [fieldId]="'model-from-'+i" [options]="available()" [formField]="pair.from" /></hlm-field>
+                <app-model-picker
+                  [fieldId]="'model-from-' + i"
+                  [options]="available()"
+                  [formField]="pair.from"
+              /></hlm-field>
               <hlm-field
                 ><label hlmFieldLabel [for]="'model-to-' + i">{{ t('accounts.target') }}</label>
-                <app-model-picker [fieldId]="'model-to-'+i" [options]="available()" [formField]="pair.to" /></hlm-field>
+                <app-model-picker
+                  [fieldId]="'model-to-' + i"
+                  [options]="available()"
+                  [formField]="pair.to"
+              /></hlm-field>
               <div class="flex flex-wrap items-center gap-1">
                 <button
-                  hlmBtn [attr.aria-label]="t('accounts.up')"
+                  hlmBtn
+                  [attr.aria-label]="t('accounts.up')"
+                  [hlmTooltip]="t('accounts.up')"
                   type="button"
                   size="icon-sm"
                   variant="ghost"
                   [disabled]="$first"
                   (click)="moveMapping(i, -1)"
                 >
-                  <ng-icon name="lucideArrowUp"/>
+                  <ng-icon name="lucideArrowUp" />
                 </button>
                 <button
-                  hlmBtn [attr.aria-label]="t('accounts.down')"
+                  hlmBtn
+                  [attr.aria-label]="t('accounts.down')"
+                  [hlmTooltip]="t('accounts.down')"
                   type="button"
                   size="icon-sm"
                   variant="ghost"
                   [disabled]="$last"
                   (click)="moveMapping(i, 1)"
                 >
-                  <ng-icon name="lucideArrowDown"/>
+                  <ng-icon name="lucideArrowDown" />
                 </button>
-                <button hlmBtn [attr.aria-label]="t('accounts.removeMapping')"  type="button" size="icon-sm" variant="ghost" (click)="removeMapping(i)">
-                  <ng-icon name="lucideTrash2"/>
+                <button
+                  hlmBtn
+                  [attr.aria-label]="t('accounts.removeMapping')"
+                  [hlmTooltip]="t('accounts.removeMapping')"
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  (click)="removeMapping(i)"
+                >
+                  <ng-icon name="lucideTrash2" />
                 </button>
               </div>
             </div>
@@ -395,7 +428,9 @@
           <button
             type="submit"
             hlmBtn
-            [disabled]="fields().submitting()||!canBind()||authorizing()||expired()||exchangeError()"
+            [disabled]="
+              fields().submitting() || !canBind() || authorizing() || expired() || exchangeError()
+            "
             data-testid="account-save"
           >
             {{ t('common.save') }}

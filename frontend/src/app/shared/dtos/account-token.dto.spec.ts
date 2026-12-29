@@ -1,5 +1,5 @@
-import en from '../../../../../public/i18n/en.json';
-import zh from '../../../../../public/i18n/zh-CN.json';
+import en from '../../../../public/i18n/en.json';
+import zh from '../../../../public/i18n/zh-CN.json';
 import { authMethods, providers } from './account-token.dto';
 
 describe('Relay display labels', () => {

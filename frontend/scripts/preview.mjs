@@ -186,14 +186,15 @@ try {
       await page.locator('[hlmSheetTitle]').waitFor({ state: 'hidden' });
       await page.getByTestId('account-more').first().click();
       await page.getByTestId('account-test').click();
-      const chooseModel=async(id,value,custom=false)=>{
-        await page.locator('#'+id).click();
-        await page.locator('#'+id+'-search').fill(value);
-        if(custom)await page.getByTestId('custom-model-option').click();
-        else await page.locator('hlm-combobox-item').getByText(value,{exact:true}).first().click();
-        await expect(page.locator('#'+id)).toContainText(value);
+      const chooseModel = async (id, value, custom = false) => {
+        await page.locator('#' + id).click();
+        await page.locator('#' + id + '-search').fill(value);
+        if (custom) await page.getByTestId('custom-model-option').click();
+        else
+          await page.locator('hlm-combobox-item').getByText(value, { exact: true }).first().click();
+        await expect(page.locator('#' + id)).toContainText(value);
       };
-      await chooseModel('test-model','gpt-4.1');
+      await chooseModel('test-model', 'gpt-4.1');
       await page.locator('#test-message').fill('Hello');
       await page.getByTestId('test-send').click();
       await expect(page.getByTestId('test-output')).toContainText('OK');
@@ -215,8 +216,8 @@ try {
       await page.getByRole('option', { name: 'gpt-4.1', exact: true }).click();
       await page.keyboard.press('Escape');
       await page.getByTestId('add-mapping').click();
-      await chooseModel('model-from-0','standard',true);
-      await chooseModel('model-to-0','gpt-4.1');
+      await chooseModel('model-from-0', 'standard', true);
+      await chooseModel('model-to-0', 'gpt-4.1');
       await shot('account-mapping');
       await page.keyboard.press('Escape');
       await page
@@ -287,21 +288,26 @@ try {
         }
       }
 
-      await page.goto(base.href+'#/workspace/dashboard');
+      await page.goto(base.href + '#/workspace/dashboard');
       await page.getByTestId('recent-row').first().waitFor();
-      await expect(page.locator('app-relay-dashboard tanstack-chart:not([aria-hidden])').first()).toBeVisible();
+      await expect(
+        page.locator('app-relay-dashboard tanstack-chart:not([aria-hidden])').first(),
+      ).toBeVisible();
       await shot('workspace');
       await page.getByTestId('recent-row').first().click();
       await page.getByTestId('usage-drawer').locator('dl').waitFor();
       await page.keyboard.press('Escape');
-      await page.getByTestId('usage-drawer').waitFor({state:'hidden'});
-      for (const section of ['subscriptions','usage']){
-        await page.goto(base.href+'#/workspace/'+section);
-        await page.locator('app-'+section+' tbody button').first().waitFor();
-        await expect(page.locator('app-'+section+' tbody')).not.toContainText('Beacon');
-        await shot('my-'+section);
+      await page.getByTestId('usage-drawer').waitFor({ state: 'hidden' });
+      for (const section of ['subscriptions', 'usage']) {
+        await page.goto(base.href + '#/workspace/' + section);
+        await page
+          .locator('app-' + section + ' tbody button')
+          .first()
+          .waitFor();
+        await expect(page.locator('app-' + section + ' tbody')).not.toContainText('Beacon');
+        await shot('my-' + section);
       }
-      await page.goto(base.href+'#/workspace/chat');
+      await page.goto(base.href + '#/workspace/chat');
       await page.getByTestId('chat-reply').first().waitFor();
       await page.getByTestId('chat-new').click();
       await expect(page.getByTestId('chat-reply')).toHaveCount(0);
@@ -314,19 +320,26 @@ try {
       await page.getByTestId('chat-send').click();
       await page.getByTestId('chat-stop').click();
       await expect(page.getByTestId('chat-send')).toBeVisible();
-      if(name==='desktop'){
-        const ask=async mode=>{
-          await page.evaluate(value=>sessionStorage.setItem('previewStream',value),mode);
+      if (name === 'desktop') {
+        const ask = async (mode) => {
+          await page.evaluate((value) => sessionStorage.setItem('previewStream', value), mode);
           await page.getByTestId('chat-input').fill('Review');
           await page.getByTestId('chat-send').click();
         };
-        const image=await page.evaluate(()=>{
-          const canvas=document.createElement('canvas');
-          canvas.width=80;canvas.height=60;
-          const context=canvas.getContext('2d');context.fillStyle='#3377bb';context.fillRect(0,0,80,60);
+        const image = await page.evaluate(() => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 80;
+          canvas.height = 60;
+          const context = canvas.getContext('2d');
+          context.fillStyle = '#3377bb';
+          context.fillRect(0, 0, 80, 60);
           return canvas.toDataURL().split(',')[1];
         });
-        await page.getByTestId('chat-file').setInputFiles({name:'sample.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+        await page.getByTestId('chat-file').setInputFiles({
+          name: 'sample.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from(image, 'base64'),
+        });
         await page.getByTestId('remove-image').waitFor();
         await ask('error');
         await page.getByTestId('retry-chat').waitFor();
@@ -344,10 +357,12 @@ try {
         await expect(page.getByTestId('retry-chat')).toHaveCount(0);
         await expect(page.getByTestId('chat-reply').last()).toContainText('OK');
         await ask('long');
-        const scroll=page.getByTestId('chat-scroll');
-        await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+        const scroll = page.getByTestId('chat-scroll');
+        await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
         await page.getByTestId('chat-send').waitFor();
-        await expect.poll(()=>scroll.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThan(5);
+        await expect
+          .poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+          .toBeLessThan(5);
         await shot('chat-long');
         await ask('long');
         await page.getByTestId('chat-stop').waitFor();

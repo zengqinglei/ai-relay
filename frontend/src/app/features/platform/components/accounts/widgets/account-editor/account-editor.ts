@@ -1,11 +1,5 @@
-import {Subscription,timer,startWith} from 'rxjs';
-import {DestroyRef} from '@angular/core';
-import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {NgIcon,provideIcons} from '@ng-icons/core';
-import {lucideArrowUp,lucideArrowDown,lucideTrash2} from '@ng-icons/lucide';
-import {HlmSkeleton} from '@spartan-ng/helm/skeleton';
-import {ModelPicker} from '../../../../../../shared/components/model-picker/model-picker';
 import {
+  DestroyRef,
   computed,
   effect,
   ChangeDetectionStrategy,
@@ -18,20 +12,26 @@ import {
   viewChild,
   OnInit,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { form, FormField, required, maxLength, min, validate } from '@angular/forms/signals';
 import { translateSignal, translateObjectSignal, TranslocoDirective } from '@jsverse/transloco';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowUp, lucideArrowDown, lucideTrash2 } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckboxImports } from '@spartan-ng/helm/checkbox';
 import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
-import { catchError, of, switchMap, firstValueFrom } from 'rxjs';
+import { HlmSkeleton } from '@spartan-ng/helm/skeleton';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
+import { Subscription, timer, startWith, catchError, of, switchMap, firstValueFrom } from 'rxjs';
 
 import { DialogClose } from '../../../../../../core/components/dialog-close/dialog-close';
 import { injectPreviewLabels, PREVIEW_ACCOUNT } from '../../../../../../core/mock/preview-account';
+import { ProviderGroupService } from '../../../../../../core/services/relay-service';
 import { injectFormSubmission } from '../../../../../../core/validation/form-submission';
+import { ModelPicker } from '../../../../../../shared/components/model-picker/model-picker';
 import { ImeGuard } from '../../../../../../shared/directives/ime-guard';
 import { KeepOpenOnHistory } from '../../../../../../shared/directives/keep-open-on-history';
 import {
@@ -41,18 +41,21 @@ import {
   Provider,
   AuthMethod,
   RateLimitScope,
-} from '../../../../dtos/account-token.dto';
+} from '../../../../../../shared/dtos/account-token.dto';
 import { AccountTokenService } from '../../../../services/account-token-service';
-import { ProviderGroupService } from '../../../../services/relay-service';
 
 @Component({
   selector: 'app-account-editor',
-  providers:[provideIcons({lucideArrowUp,lucideArrowDown,lucideTrash2})],
-  imports: [NgIcon,ModelPicker,HlmSkeleton,
+  providers: [provideIcons({ lucideArrowUp, lucideArrowDown, lucideTrash2 })],
+  imports: [
+    NgIcon,
+    ModelPicker,
+    HlmSkeleton,
     DialogClose,
     FormField,
     TranslocoDirective,
     HlmButton,
+    ...HlmTooltipImports,
     ...HlmCheckboxImports,
     ...HlmDialogImports,
     ...HlmFieldImports,
@@ -108,17 +111,26 @@ export class AccountEditor implements OnInit {
     {},
     { scope: 'accounts' },
   );
-  private readonly catalog=inject(ProviderGroupService);
-  protected readonly reload=signal(0);
-  protected readonly groupResult=toSignal(toObservable(this.reload).pipe(
-    switchMap(()=>this.catalog.accountGroups().pipe(catchError(()=>of(null)),startWith(undefined)))
-  ));
-  protected readonly groups=computed(()=>this.groupResult()??[]);
-  protected readonly missing=computed(()=>{
-    const groups=this.groupResult();
-    return !!groups&&!!this.account()?.providerGroupIds.some(id=>!groups.some(g=>g.id===id));
+  private readonly catalog = inject(ProviderGroupService);
+  protected readonly reload = signal(0);
+  protected readonly groupResult = toSignal(
+    toObservable(this.reload).pipe(
+      switchMap(() =>
+        this.catalog.accountGroups().pipe(
+          catchError(() => of(null)),
+          startWith(undefined),
+        ),
+      ),
+    ),
+  );
+  protected readonly groups = computed(() => this.groupResult() ?? []);
+  protected readonly missing = computed(() => {
+    const groups = this.groupResult();
+    return (
+      !!groups && !!this.account()?.providerGroupIds.some((id) => !groups.some((g) => g.id === id))
+    );
   });
-  protected readonly canBind=computed(()=>!!this.groupResult()&&!this.missing());
+  protected readonly canBind = computed(() => !!this.groupResult() && !this.missing());
   protected groupName(id: string) {
     return this.groups().find((g) => g.id === id)?.name ?? this.unknownGroup();
   }
@@ -141,15 +153,16 @@ export class AccountEditor implements OnInit {
     sessionId: string;
   } | null>(null);
   protected readonly authorizing = signal(false);
-  private readonly owner=inject(DestroyRef);
-  private expiry?:Subscription;
-  protected readonly expired=signal(false);
-  protected readonly exchangeError=signal(false);
-  protected clearAuthorization(){
+  private readonly owner = inject(DestroyRef);
+  private expiry?: Subscription;
+  protected readonly expired = signal(false);
+  protected readonly exchangeError = signal(false);
+  protected clearAuthorization() {
     this.expiry?.unsubscribe();
-    this.expired.set(false);this.exchangeError.set(false);
+    this.expired.set(false);
+    this.exchangeError.set(false);
     this.authorization.set(null);
-    this.draft.update(d=>({...d,code:''}));
+    this.draft.update((d) => ({ ...d, code: '' }));
   }
   protected readonly authError = signal(false);
   constructor() {
@@ -264,10 +277,15 @@ export class AccountEditor implements OnInit {
     try {
       const data = await firstValueFrom(this.service.authorize(provider));
       if (provider !== this.provider() || this.method() !== 'OAuth') return;
-      if(!this.demo&&(!data.sessionId||new URL(data.authUrl).protocol!=='https:'))throw new Error();
-      if(!this.demo)this.expiry=timer(30*60*1000).pipe(takeUntilDestroyed(this.owner)).subscribe(()=>{
-        this.clearAuthorization();this.expired.set(true);
-      });
+      if (!this.demo && (!data.sessionId || new URL(data.authUrl).protocol !== 'https:'))
+        throw new Error();
+      if (!this.demo)
+        this.expiry = timer(30 * 60 * 1000)
+          .pipe(takeUntilDestroyed(this.owner))
+          .subscribe(() => {
+            this.clearAuthorization();
+            this.expired.set(true);
+          });
       this.authorization.set({ ...data, provider });
     } catch {
       this.authError.set(true);
@@ -279,7 +297,7 @@ export class AccountEditor implements OnInit {
     await navigator.clipboard.writeText(url);
   }
   protected async save() {
-    if(!this.canBind()||this.authorizing()||this.expired()||this.exchangeError())return;
+    if (!this.canBind() || this.authorizing() || this.expired() || this.exchangeError()) return;
     this.draft.update((d) => ({ ...d, name: d.name.trim() }));
     await this.submitForm(this.fields, this.root().nativeElement, async () => {
       const row = this.account();
@@ -311,14 +329,14 @@ export class AccountEditor implements OnInit {
           ? { authCode, sessionId: session.sessionId }
           : {}),
       };
-      try{
+      try {
         await firstValueFrom(
-        row
-          ? this.service.update(row.id, input)
-          : this.service.create({ ...input, provider, authMethod }),
-      );
-      }catch(error){
-        if(!this.demo&&authCode&&authMethod==='OAuth'){
+          row
+            ? this.service.update(row.id, input)
+            : this.service.create({ ...input, provider, authMethod }),
+        );
+      } catch (error) {
+        if (!this.demo && authCode && authMethod === 'OAuth') {
           this.clearAuthorization();
           this.exchangeError.set(true);
           return;

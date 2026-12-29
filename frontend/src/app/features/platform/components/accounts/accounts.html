@@ -158,7 +158,11 @@
             {{ t('relay.labels.' + row.authMethod) }}
           }
           @case ('groups') {
-            @if(loadingGroups()){<hlm-skeleton class="h-4 w-24"/>}@else{ {{groupNames(row.providerGroupIds)||'-'}} }
+            @if (loadingGroups()) {
+              <hlm-skeleton class="h-4 w-24" />
+            } @else {
+              {{ groupNames(row.providerGroupIds) || '-' }}
+            }
           }
           @case ('created') {
             {{

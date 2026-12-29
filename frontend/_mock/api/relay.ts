@@ -1,12 +1,12 @@
 import {
   ProviderGroupOutputDto,
   CreateProviderGroupInputDto,
-} from '../../src/app/features/platform/dtos/provider-group.dto';
+} from '../../src/app/shared/dtos/provider-group.dto';
 import {
   ApiKeyOutputDto,
   CreateApiKeyInputDto,
-} from '../../src/app/features/platform/dtos/subscription.dto';
-import { UsageRecordOutputDto } from '../../src/app/features/platform/dtos/usage.dto';
+} from '../../src/app/shared/dtos/subscription.dto';
+import { UsageRecordOutputDto } from '../../src/app/shared/dtos/usage.dto';
 import { PERMISSIONS } from '../../src/app/shared/constants/permission.constants';
 import { MockRequest, MockResponse, MockException } from '../core/models';
 import { USERS } from '../data/user';
@@ -319,20 +319,38 @@ export const RELAY_API = Object.fromEntries(
   ]),
 );
 
-export const WORKSPACE_ROUTES=Object.fromEntries(
- Object.entries(routes).filter(([key])=>!key.includes('/provider-groups')).map(([key,handler])=>[
- key.replace('/api/v1/','/api/v1/workspace/'),(req:MockRequest)=>{
-  const user=getCurrentUser();
-  if(!user)throw new MockException(401);
-  if(req.params.id){
-    const owner=key.includes('/api-keys')?find(keys,req).userId:find(history,req).userId;
-    if(owner!==user.id)throw new MockException(404);
-  }
-  return handler(req);
- }
- ]));
-export function myMetrics(){
- if(!getCurrentUser())throw new MockException(401);
- const own=keys.filter(k=>k.userId===getCurrentUser()?.id);
- return {totalSubscriptions:own.length,activeSubscriptions:own.filter(k=>k.isActive).length,expiringSoon:own.filter(k=>k.expiresAt&&Date.parse(k.expiresAt)>now&&Date.parse(k.expiresAt)<now+7*86400000).length,totalUsageToday:own.reduce((sum,k)=>sum+k.usageToday,0),usageGrowthRate:4.3,topUsageKeys:own.slice(0,3).map(k=>({name:k.name,usage:k.usageToday}))};
+export const WORKSPACE_ROUTES = Object.fromEntries(
+  Object.entries(routes)
+    .filter(([key]) => !key.includes('/provider-groups'))
+    .map(([key, handler]) => [
+      key.replace('/api/v1/', '/api/v1/workspace/'),
+      (req: MockRequest) => {
+        const user = getCurrentUser();
+        if (!user) throw new MockException(401);
+        if (req.params.id) {
+          const owner = key.includes('/api-keys')
+            ? find(keys, req).userId
+            : find(history, req).userId;
+          if (owner !== user.id) throw new MockException(404);
+        }
+        return handler(req);
+      },
+    ]),
+);
+export function myMetrics() {
+  if (!getCurrentUser()) throw new MockException(401);
+  const own = keys.filter((k) => k.userId === getCurrentUser()?.id);
+  return {
+    totalSubscriptions: own.length,
+    activeSubscriptions: own.filter((k) => k.isActive).length,
+    expiringSoon: own.filter(
+      (k) =>
+        k.expiresAt &&
+        Date.parse(k.expiresAt) > now &&
+        Date.parse(k.expiresAt) < now + 7 * 86400000,
+    ).length,
+    totalUsageToday: own.reduce((sum, k) => sum + k.usageToday, 0),
+    usageGrowthRate: 4.3,
+    topUsageKeys: own.slice(0, 3).map((k) => ({ name: k.name, usage: k.usageToday })),
+  };
 }

@@ -9,8 +9,11 @@
         <div data-dialog-body class="flex flex-col gap-4">
           <hlm-field
             ><label hlmFieldLabel for="test-model">{{ t('accounts.model') }}</label
-            ><app-model-picker fieldId="test-model" [options]="available()" [formField]="fields.modelId"/></hlm-field
-          >
+            ><app-model-picker
+              fieldId="test-model"
+              [options]="available()"
+              [formField]="fields.modelId"
+          /></hlm-field>
           <hlm-field
             ><label hlmFieldLabel for="test-message">{{ t('accounts.message') }}</label
             ><textarea

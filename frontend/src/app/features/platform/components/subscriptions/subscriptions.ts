@@ -35,19 +35,19 @@ import { injectPreviewLabels } from '../../../../core/mock/preview-account';
 import { AccountPreferencesService } from '../../../../core/services/account-preferences-service';
 import { AuthorizationService } from '../../../../core/services/authorization-service';
 import { LayoutService } from '../../../../core/services/layout-service';
+import { SubscriptionService } from '../../../../core/services/relay-service';
 import { ListFilterReset } from '../../../../shared/components/list-filter-reset/list-filter-reset';
 import { StatPanel } from '../../../../shared/components/stat-panel/stat-panel';
 import { StatusSegmentFilter } from '../../../../shared/components/status-segment-filter/status-segment-filter';
 import { PERMISSIONS } from '../../../../shared/constants/permission.constants';
 import { ColumnValue } from '../../../../shared/directives/column-value';
 import { ToolbarFit } from '../../../../shared/directives/toolbar-fit';
+import { ApiKeyOutputDto } from '../../../../shared/dtos/subscription.dto';
 import { AppDate } from '../../../../shared/pipes/app-date-pipe';
 import { AppNumber } from '../../../../shared/pipes/app-number-pipe';
 import { columnType } from '../../../../shared/utils/table-column-meta';
 import { AppTableFeatures } from '../../../../shared/utils/table-features';
 import { smViewportSignal } from '../../../../shared/utils/table-viewport';
-import { ApiKeyOutputDto } from '../../dtos/subscription.dto';
-import { SubscriptionService } from '../../services/relay-service';
 import { injectRelayList } from '../../utils/relay-list';
 import { SubscriptionEditor } from './widgets/subscriptions-editor/subscriptions-editor';
 
@@ -177,9 +177,7 @@ export class Subscriptions {
   protected readonly metrics = toSignal(
     this.list.refresh.pipe(
       startWith(undefined),
-      switchMap(() =>
-        this.service.metrics().pipe(catchError(() => of(null))),
-      ),
+      switchMap(() => this.service.metrics().pipe(catchError(() => of(null)))),
     ),
   );
   protected expired(row: ApiKeyOutputDto) {

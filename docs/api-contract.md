@@ -4,7 +4,7 @@
 
 ## F1 平台仪表盘
 
-沿用模板的本地会话、权限与个人偏好。仪表盘使用 `App.Dashboard`，下列统计均为 GET。字段类型见 [relay-metrics.dto.ts](../frontend/src/app/features/platform/dtos/relay-metrics.dto.ts)。
+沿用模板的本地会话、权限与个人偏好。仪表盘使用 `App.Dashboard`，下列统计均为 GET。字段类型见 [relay-metrics.dto.ts](../frontend/src/app/shared/dtos/relay-metrics.dto.ts)。
 
 | 路径 | 查询 | 返回 |
 | --- | --- | --- |
@@ -19,7 +19,7 @@
 
 ## F1 上游账号
 
-管理路径为 `/api/v1/account-tokens`，查看与维护使用下方权限。字段见 [account-token.dto.ts](../frontend/src/app/features/platform/dtos/account-token.dto.ts)。
+管理路径为 `/api/v1/account-tokens`，查看与维护使用下方权限。字段见 [account-token.dto.ts](../frontend/src/app/shared/dtos/account-token.dto.ts)。
 
 | 方法 | 相对路径 | 请求 | 返回 |
 | --- | --- | --- | --- |
@@ -46,7 +46,7 @@
 
 分组未指定用户时公开，选择用户沿用模板用户列表。订阅分组按选择顺序传 priority，首项为 1。订阅列表省略 secret，只有获得权限时详情可返回。用量详情中请求和响应载荷须在服务端脱敏。工作区使用下方独立路径，服务端按当前主体校验对象权限。
 
-字段参见 [分组](../frontend/src/app/features/platform/dtos/provider-group.dto.ts)、[订阅](../frontend/src/app/features/platform/dtos/subscription.dto.ts)、[用量](../frontend/src/app/features/platform/dtos/usage.dto.ts)。
+字段参见 [分组](../frontend/src/app/shared/dtos/provider-group.dto.ts)、[订阅](../frontend/src/app/shared/dtos/subscription.dto.ts)、[用量](../frontend/src/app/shared/dtos/usage.dto.ts)。
 
 ## 权限与工作区
 

@@ -1,4 +1,4 @@
-import {InlineDataPart} from '../../../shared/dtos/chat-stream-event.dto';
+import { InlineDataPart } from '../../../shared/dtos/chat-stream-event.dto';
 
 export type ChatMessageRole = 'user' | 'assistant' | 'system';
 
