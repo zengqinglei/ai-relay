@@ -69,7 +69,7 @@ jobs:
         if: ${{ !cancelled() && steps.fresh.outcome != 'skipped' }}
         run: python3 scripts/relay-smoke.py tls-network
       - name: Measure preview, upgrade and cleanup for 500000 usage records
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.scale) || (github.ref == 'refs/heads/feature/2.0-backend' && github.event_name == 'push' && contains(github.event.head_commit.message, '[scale]')) }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.scale }}
         run: python3 scripts/relay-smoke.py scale
       - name: Preserve the verified image for release
         if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.preserve_image

@@ -26,9 +26,16 @@
 | B2 管理 | 06f3cd1、14a0412、beb527f、2790d28、332fd6d、e793502、d7ce450、f6e0fc8、9058616、1b917a5、24ac65e、9638bed、cae2774、173f749、77fdced | [完整验证](https://github.com/zengqinglei/ai-relay/actions/runs/52439061247)，[分组、工作区和授权会话复验](https://github.com/zengqinglei/ai-relay/actions/runs/52447749874) |
 | B3 身份 | 711e42c、128bc7c、1c9fd24、9c45328 | [服务主体、用户和过期授权会话](https://github.com/zengqinglei/ai-relay/actions/runs/52443040438) |
 | B4 升级 | 5193178、ba3b2d8、897f410、9c45328、fa57b50、a80ce95、55332a6、5c7e2da、1b200ba | [凭据列迁移](https://github.com/zengqinglei/ai-relay/actions/runs/52441964709)，[双终点升级与轮换](https://github.com/zengqinglei/ai-relay/actions/runs/52446377770) |
-| B5 部署 | 27b480f、cc74b5a、c7b032a、b9e9c89、e21ab35、506063b | [镜像验证](https://github.com/zengqinglei/ai-relay/actions/runs/52446377723)，[安装、升级和退回手册](../operations/runbooks/relay-v2.md) |
+| B5 部署 | 27b480f、cc74b5a、c7b032a、b9e9c89、e21ab35、506063b、9e7982d、5537429 | [镜像验证](https://github.com/zengqinglei/ai-relay/actions/runs/52446377723)，[安装、升级和退回手册](../operations/runbooks/relay-v2.md) |
+
+B4 与 B5 在 5537429 的[完整 CI](https://github.com/zengqinglei/ai-relay/actions/runs/52452649880)和[同版镜像演练](https://github.com/zengqinglei/ai-relay/actions/runs/52452649976)通过。镜像演练包括宿主机与容器网络两种 TLS 反向代理、旧 Compose 启动保护、双版本备份恢复。
 
 [完整验证](https://github.com/zengqinglei/ai-relay/actions/runs/52445309011)包含两个 PostgreSQL 迁移终点，后续[专项复验](https://github.com/zengqinglei/ai-relay/actions/runs/52447749874)另含内存与双实例 Redis 并发领取。[列表与会话筛选验证](https://github.com/zengqinglei/ai-relay/actions/runs/52448815208)另覆盖分组厂商及工作区会话隔离，[镜像测试](https://github.com/zengqinglei/ai-relay/actions/runs/52448815192)与该验证使用同一提交。完整 CI 保留全部用例。两份 EF 迁移均由本分支的临时 Actions 工作流生成，产物提交后移除生成工作流。运行条件与算法依据见[决定记录](../project/relay-backend.md)。管理字段和访问权限以[接口约定](../api-contract.md)为准。
+
+### 后续联调与专项验证
+
+- b2ea820、733902c、5bf7849、47701cb、7d345ec 增加请求错误和工作区数据范围验证、断流后同池计费、熔断恢复及独立配额请求。每轮覆盖原有 100 份契约、新增 6 份、流式基线、固定顺序回放、同池回放、6 个恢复场景和独立配额查询。每组同池回放含上游中断和客户端关闭各 20 次，紧接原计费样本。保留所有原有断言和期望值。历史偶发 503 的确切原因仍未确认，见[连接复用记录](../project/relay-backend.md#契约连接复用)。
+- 3a843d9 增加手动规模场景。[47701cb 镜像演练](https://github.com/zengqinglei/ai-relay/actions/runs/52455465835)验证四张大表各 50 万行以及 100 万条详情的过滤结果。耗时和磁盘变化见[升级手册](../operations/runbooks/relay-v2.md#停机与磁盘开销参考)。完成测量后移除分支专用的临时触发条件。
 
 ### 升级和退回验证
 
@@ -38,6 +45,7 @@
 
 ### 与 1.x 的差异
 
+- 账号和模型统一按调度锁的有效时长计算恢复时间。Retry-After 向上取整后最短 5 秒、最长 216000 秒，原先持久化状态和调度锁可能使用不同的时长。
 - 自定义上游判断请求本身有误时，400、413、422 最多补偿切换一次，保留错误体，不影响共享账号状态。原有 100 个样本期望不变，另加 6 个请求错误样本。工作区按字段清单返回用量，聊天错误带公开 code，隐藏内部诊断。
 - 管理分页、枚举、操作记录和授权目录沿用新模板，工作区按登录用户隔离。其他角色和个人的旧授权在预演中列出，升级后需按目录重新授予。账号编辑不回传原凭据，订阅密钥仅限获准的详情请求。厂商重新授权取地址时传 accountId，会话按用户、厂商和用途隔离。分组支持按 provider 筛选。用量接口新增 totalTokens、previousRequests 与 sessionId 精确查询。
 - 使用 PostgreSQL 持久化。原身份表保留，业务表迁入 airelay。首次验证成功后升级用户密码哈希，外部登录保留绑定，旧令牌与会话需要重新获取。开放应用保留原密钥哈希。
@@ -46,4 +54,4 @@
 
 ### 验证范围
 
-真实旧镜像、隔离数据库和合成账号用于 Actions 验证。未接入生产数据、真实第三方登录或计费用的厂商端点。两个历史终点之外的中间版本仅对照迁移链。尚未执行正式发布、生产容量与停机时长演练。
+真实旧镜像、隔离数据库和合成账号用于 Actions 验证。未接入生产数据、真实第三方登录或计费用的厂商端点。两个历史终点之外的中间版本仅对照迁移链。未执行正式发布。合成规模演练不代表实际生产容量或停机时长。
