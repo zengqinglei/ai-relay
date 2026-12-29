@@ -13,6 +13,9 @@ public class UsageMetricsOutputDto
     /// </summary>
     public int TotalRequests { get; set; }
 
+    /// <summary>紧邻当前查询区间、长度相同的上一周期请求数。</summary>
+    public int PreviousRequests { get; init; }
+
     /// <summary>
     /// 请求数趋势 (百分比)
     /// </summary>

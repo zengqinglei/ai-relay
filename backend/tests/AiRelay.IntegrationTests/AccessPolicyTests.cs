@@ -185,6 +185,50 @@ public sealed class AccessPolicyTests(ProjectWebApplicationFactory factory)
             id, null, "test", false, "POST", "/v1/messages", "sample", null, null, null, null);
     }
 
+    [Theory]
+    [InlineData(0, 100)]
+    [InlineData(1, 100)]
+    [InlineData(2, 0)]
+    public async Task Request_metrics_distinguish_an_empty_baseline_from_growth_and_respect_workspace_scope(int previous, int trend)
+    {
+        using var admin = await ProjectWebApplicationFactory.SignInAsync(Factory);
+        var owner = await CreateUserAsync(admin.Client);
+        var outsider = await CreateUserAsync(admin.Client);
+        using var member = await Factory.LoginAsync(owner.Username, TestPassword);
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = await scope.ServiceProvider.GetRequiredService<IDbContextProvider<AiRelayDbContext>>().GetDbContextAsync();
+        var start = new DateTime(2024, 1, 2 + 3 * previous, 0, 0, 0, DateTimeKind.Utc);
+        var path = $"/usage/query/metrics?startTime={start:O}&endTime={start.AddDays(1):O}";
+        for (var i = 0; i < previous; i++)
+            await RecordAsync(owner.Id, start.AddDays(-1));
+        await RecordAsync(owner.Id, start);
+        await RecordAsync(owner.Id, start.AddHours(1));
+        var platform = await admin.Client.GetFromJsonAsync<JsonElement>("/api/v1" + path);
+        AssertMetrics(platform);
+        await RecordAsync(outsider.Id, start.AddHours(-1));
+        await RecordAsync(outsider.Id, start.AddHours(2));
+        var workspace = await member.Client.GetFromJsonAsync<JsonElement>("/api/v1/workspace" + path);
+        AssertMetrics(workspace);
+
+        void AssertMetrics(JsonElement metrics)
+        {
+            Assert.Equal(previous, metrics.GetProperty("previousRequests").GetInt32());
+            Assert.Equal(2, metrics.GetProperty("totalRequests").GetInt32());
+            Assert.Equal((decimal)trend, metrics.GetProperty("requestsTrend").GetDecimal());
+        }
+
+        async Task RecordAsync(Guid userId, DateTime timestamp)
+        {
+            var id = Guid.NewGuid();
+            var usage = new UsageRecord(id, userId, UsageSource.ApiProxy, id.ToString("N"), null,
+                null, "test", false, "POST", "/v1/messages", "sample", null, null, null, null);
+            db.UsageRecords.Add(usage);
+            await db.SaveChangesAsync();
+            await db.UsageRecords.Where(r => r.Id == id)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.CreationTime, timestamp));
+        }
+    }
+
     [Fact]
     public async Task Workspace_reports_count_provider_cache_once_and_hide_other_users_details()
     {
