@@ -6,7 +6,7 @@ import { MOCKED_URL } from '../../src/app/core/mock/mocked-url';
 import { PREVIEW_ACCOUNT } from '../../src/app/core/mock/preview-account';
 import { environment } from '../../src/environments/environment';
 import label from '../data/preview-label.json';
-import {TENANT_SETTING_VALUES} from '../data/settings';
+import { TENANT_SETTING_VALUES } from '../data/settings';
 import { USERS, persistMockUsers, restoreMockUsers } from '../data/user';
 import * as allApis from '../index';
 import { MOCK_APIS, mockInterceptor } from './interceptor';
@@ -25,7 +25,7 @@ export function provideMock(config: boolean | MockConfig): Provider[] {
 
   restoreMockUsers();
   if (environment.preview && sessionStorage.getItem('previewRegistration') === 'closed') {
-    TENANT_SETTING_VALUES.set('host:Registration.Enabled','false');
+    TENANT_SETTING_VALUES.set('host:Registration.Enabled', 'false');
   }
   const apis = Object.values(allApis)
     .filter((value) => typeof value === 'object' && value !== null)

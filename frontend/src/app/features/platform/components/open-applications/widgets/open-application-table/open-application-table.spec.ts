@@ -223,7 +223,9 @@ describe('OpenApplicationTable', () => {
       const summary = cell.querySelector<HTMLElement>(
         '[data-testid="open-app-permissions-summary"]',
       )!;
-      expect(summary.textContent).toMatch(/Authorization code|openApp\.permission\.authorizationCode/);
+      expect(summary.textContent).toMatch(
+        /Authorization code|openApp\.permission\.authorizationCode/,
+      );
       expect(cell.querySelector('[data-testid="permission-count"]')?.textContent).toContain('+2');
       expect(
         cell.querySelector('[data-readonly-list-trigger]')!.getAttribute('aria-label'),

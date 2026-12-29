@@ -19,7 +19,7 @@ if (
 const labels = JSON.parse(await readFile('_mock/data/preview-label.json', 'utf8'));
 const markers = [
   'MOCK_ROUTE_NOT_FOUND',
-  ...Object.values(labels).flatMap(({badgeTag,...language}) => Object.values(language)),
+  ...Object.values(labels).flatMap(({ badgeTag, ...language }) => Object.values(language)),
 ];
 for await (const file of glob(root + '/browser/**/*.{js,json,html}')) {
   const code = await readFile(file, 'utf8');

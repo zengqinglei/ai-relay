@@ -157,7 +157,7 @@ export class AccountEditor implements OnInit {
   private expiry?: Subscription;
   protected readonly expired = signal(false);
   protected readonly exchangeError = signal(false);
-  private authorizationRevision=0;
+  private authorizationRevision = 0;
   protected clearAuthorization() {
     this.authorizationRevision++;
     this.expiry?.unsubscribe();
@@ -276,27 +276,27 @@ export class AccountEditor implements OnInit {
     this.authorizing.set(true);
     this.authError.set(false);
     this.clearAuthorization();
-    const revision=this.authorizationRevision;
+    const revision = this.authorizationRevision;
     try {
-      const data = await firstValueFrom(this.service.authorize(provider,this.account()?.id));
-      if(this.owner.destroyed || revision!==this.authorizationRevision)return;
+      const data = await firstValueFrom(this.service.authorize(provider, this.account()?.id));
+      if (this.owner.destroyed || revision !== this.authorizationRevision) return;
       if (provider !== this.provider() || this.method() !== 'OAuth') return;
       if (!this.demo && (!data.sessionId || new URL(data.authUrl).protocol !== 'https:'))
         throw new Error();
       this.expiry = timer(30 * 60 * 1000)
-          .pipe(takeUntilDestroyed(this.owner))
-          .subscribe(() => {
-            this.clearAuthorization();
-            this.expired.set(true);
-          });
+        .pipe(takeUntilDestroyed(this.owner))
+        .subscribe(() => {
+          this.clearAuthorization();
+          this.expired.set(true);
+        });
       this.authorization.set({ ...data, provider });
     } catch {
-      if(revision===this.authorizationRevision)this.authError.set(true);
+      if (revision === this.authorizationRevision) this.authError.set(true);
     } finally {
       this.authorizing.set(false);
     }
   }
-  protected close(){
+  protected close() {
     this.clearAuthorization();
     this.closed.emit();
   }
@@ -332,8 +332,8 @@ export class AccountEditor implements OnInit {
         modelWhites: Array.from(new Set([...models, ...(custom.trim() ? [custom.trim()] : [])])),
         modelMapping: Object.fromEntries(mapping.map((m) => [m.from.trim(), m.to.trim()])),
         ...(!this.demo && authMethod === 'ApiKey' && credential ? { credential } : {}),
-        ...(authMethod === 'OAuth' && session?.provider === provider && (this.demo||authCode)
-          ? { ...(this.demo?{}:{authCode}), sessionId: session.sessionId }
+        ...(authMethod === 'OAuth' && session?.provider === provider && (this.demo || authCode)
+          ? { ...(this.demo ? {} : { authCode }), sessionId: session.sessionId }
           : {}),
       };
       try {

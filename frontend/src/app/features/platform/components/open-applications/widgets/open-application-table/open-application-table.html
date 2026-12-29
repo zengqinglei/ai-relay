@@ -347,12 +347,29 @@
                   [emptyText]="t('openApp.popover.noMatches')"
                 >
                   @let grant = firstGrant(app);
-                  <span hlmBadge variant="secondary" class="min-w-0 shrink" data-testid="open-app-permissions-summary">
-                    <span class="truncate">{{grant==='authorization_code'?t('openApp.permission.authorizationCode'):grant==='refresh_token'?t('openApp.permission.refreshToken'):grant || t('openApp.permission.notConfigured')}}</span>
+                  <span
+                    hlmBadge
+                    variant="secondary"
+                    class="min-w-0 shrink"
+                    data-testid="open-app-permissions-summary"
+                  >
+                    <span class="truncate">{{
+                      grant === 'authorization_code'
+                        ? t('openApp.permission.authorizationCode')
+                        : grant === 'refresh_token'
+                          ? t('openApp.permission.refreshToken')
+                          : grant || t('openApp.permission.notConfigured')
+                    }}</span>
                   </span>
-                  @let rest=app.permissions.length-(grant?1:0);
-                  @if (rest>0) {
-                    <span hlmBadge variant="outline" class="shrink-0 tabular-nums" data-testid="permission-count">+{{ rest | appNumber: 'integer' : displayLocale() }}</span>
+                  @let rest = app.permissions.length - (grant ? 1 : 0);
+                  @if (rest > 0) {
+                    <span
+                      hlmBadge
+                      variant="outline"
+                      class="shrink-0 tabular-nums"
+                      data-testid="permission-count"
+                      >+{{ rest | appNumber: 'integer' : displayLocale() }}</span
+                    >
                   }
                 </app-readonly-list-popover>
               } @else {

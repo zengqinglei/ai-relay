@@ -30,9 +30,21 @@ try {
     page.setDefaultTimeout(15000);
     const issue = (kind) => issues.push(name + ' ' + kind);
     page.on('console', (message) => {
-      if(message.type()==='error'){
-        const kind=message.text().match(/NG\d+|Global error caught|ViewTransition|Failed to load resource|TypeError|ExpressionChanged|AbortError|Failed to execute|permission|ARIA|blocked|Error|transition|Content Security Policy/i)?.[0] ?? 'unclassified';
-        issue('console '+kind+' '+new URL(page.url()).hash.split('?')[0]+' line '+message.location().lineNumber);
+      if (message.type() === 'error') {
+        const kind =
+          message
+            .text()
+            .match(
+              /NG\d+|Global error caught|ViewTransition|Failed to load resource|TypeError|ExpressionChanged|AbortError|Failed to execute|permission|ARIA|blocked|Error|transition|Content Security Policy/i,
+            )?.[0] ?? 'unclassified';
+        issue(
+          'console ' +
+            kind +
+            ' ' +
+            new URL(page.url()).hash.split('?')[0] +
+            ' line ' +
+            message.location().lineNumber,
+        );
       }
     });
     page.on('pageerror', (error) => issue('exception ' + error.name));
@@ -121,7 +133,7 @@ try {
             await page.getByRole('menuitem', { name: label, exact: true }).press('Enter');
             await expect(page.locator('html')).toHaveAttribute('lang', locale);
           }
-          await page.emulateMedia({reducedMotion:'reduce'});
+          await page.emulateMedia({ reducedMotion: 'reduce' });
           const theme = page.locator('app-landing app-theme-mode-toggle button');
           const initial = await theme.getAttribute('aria-label');
           await theme.press('Enter');
@@ -142,23 +154,23 @@ try {
         await page.goto(base.href + '#/auth/forgot-password');
         await page.locator('app-forgot-password #email').waitFor();
         await shot('forgot');
-        if(name==='desktop'){
-          await page.evaluate(()=>sessionStorage.setItem('previewRegistration','closed'));
+        if (name === 'desktop') {
+          await page.evaluate(() => sessionStorage.setItem('previewRegistration', 'closed'));
           await page.reload();
           await page.locator('app-forgot-password').waitFor();
-          await page.goto(base.href+'#/auth/register');
+          await page.goto(base.href + '#/auth/register');
           await page.getByTestId('registration-closed').waitFor();
           await expect(page.locator('app-register form')).toHaveCount(0);
           await shot('register-closed');
-          await page.goto(base.href+'#/');
+          await page.goto(base.href + '#/');
           await page.locator('app-landing h1').waitFor();
           await expect(page.locator('app-landing a[href$="/auth/register"]')).toHaveCount(0);
           await shot('landing-closed');
-          await page.goto(base.href+'#/auth/login');
+          await page.goto(base.href + '#/auth/login');
           await page.getByTestId('login-test-account').waitFor();
           await expect(page.getByTestId('register-prompt')).toHaveCount(0);
           await shot('login-closed');
-          await page.evaluate(()=>sessionStorage.removeItem('previewRegistration'));
+          await page.evaluate(() => sessionStorage.removeItem('previewRegistration'));
           await page.reload();
         }
       }
@@ -241,11 +253,19 @@ try {
           .locator(tag + ' tbody td')
           .first()
           .waitFor();
-        if(path==='open-applications'&&width>=1280){
-          const count=page.getByTestId('permission-count').first();
+        if (path === 'open-applications' && width >= 1280) {
+          const count = page.getByTestId('permission-count').first();
           await expect(count).toBeVisible();
           await expect(count).toHaveText(/^\+\d+$/);
-          await expect.poll(()=>count.evaluate(el=>el.getBoundingClientRect().right<=el.closest('td').getBoundingClientRect().right+1)).toBeTruthy();
+          await expect
+            .poll(() =>
+              count.evaluate(
+                (el) =>
+                  el.getBoundingClientRect().right <=
+                  el.closest('td').getBoundingClientRect().right + 1,
+              ),
+            )
+            .toBeTruthy();
         }
         await shot(path);
       }

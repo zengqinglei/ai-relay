@@ -50,7 +50,7 @@ import { Logo } from '../../../../shared/components/logo/logo';
 })
 export class Landing {
   protected readonly year = new Date().getFullYear();
-  protected readonly preview=injectPreviewLabels();
+  protected readonly preview = injectPreviewLabels();
   /** 关闭自助注册时不给注册入口。 */
   private readonly securityConfig = inject(SecurityConfigService);
   protected readonly registrationOpen = this.securityConfig.registrationOpen;
