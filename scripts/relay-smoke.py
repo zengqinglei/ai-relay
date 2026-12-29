@@ -272,9 +272,11 @@ def issue_refresh_token(admin, client_secret=None):
     location = request("/connect/authorize?" + query, cookie=admin, expected=(302,))
     # 新模板在原端点缓存授权请求，按同源 request_uri 回跳后才签发授权码。
     cached = urllib.parse.urlsplit(urllib.parse.urljoin(URL, location))
+    print("Authorization path", cached.path, flush=True)
     if cached.path == "/connect/authorize" and "request_uri" in urllib.parse.parse_qs(cached.query):
         require(cached.netloc == urllib.parse.urlsplit(URL).netloc, "Unexpected authorization host")
         location = request(cached.path + "?" + cached.query, cookie=admin, expected=(302,))
+        print("Authorization path", urllib.parse.urlsplit(location).path, flush=True)
     require(location and location.startswith(redirect + "?"), "Unexpected authorization redirect")
     code = urllib.parse.parse_qs(urllib.parse.urlsplit(location).query)["code"][0]
     result = request("/connect/token", {
@@ -487,6 +489,10 @@ def legacy():
         require(json.loads(stale)["error"] == "invalid_grant", "Unexpected old refresh response")
         _, new_refresh = issue_refresh_token(admin, web_secret)
         require(new_refresh and new_refresh != old_refresh, "Reauthorization failed")
+    require(sql("""SELECT "IsActive" AND "Status" <> 'Error' AND "ExpiresAt" > now() AND
+                   "RefreshToken" LIKE 'v1.%' AND "AccessToken" LIKE 'v1.%'
+                   FROM airelay."AccountTokens" WHERE "Name"='smoke-account'""") == "t",
+            "Original account unavailable after rotation")
     proxy(api_key, "airelay")
     proxy(fallback, "airelay")
     stop()
