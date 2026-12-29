@@ -1,5 +1,6 @@
 import { SUPPORTED_LANGS } from '../../src/app/core/services/language-service';
 import { THEME_MODES } from '../../src/app/core/services/theme-service';
+import { environment } from '../../src/environments/environment';
 import { StoredMap } from '../utils/stored-map';
 
 /** 设置的 Mock 数据。覆盖值按主体键控，键形状对齐真实 Store 的 `ScopeKey`，用户级也带租户。 */
@@ -509,6 +510,7 @@ export function isExternalLoginAvailable(config: MockExternalLoginConfig): boole
 
 /** 当前可用的提供方标识，按标识排序：登录入口与绑定列表读这一份。 */
 export function availableExternalProviders(): string[] {
+  if (environment.preview) return [];
   return externalLoginConfigs()
     .filter(isExternalLoginAvailable)
     .map((config) => config.provider);

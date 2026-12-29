@@ -10,6 +10,41 @@ import { PERMISSIONS } from '../../shared/constants/permission.constants';
 export const PLATFORM_ROUTES: Routes = [
   {
     path: '',
+    providers: [provideTranslocoScope('platform')],
+    resolve: { translations: resolveTranslationScopes },
+    loadComponent: () =>
+      import('./components/relay-dashboard/relay-dashboard').then((m) => m.RelayDashboard),
+  },
+  {
+    path: 'accounts',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.accounts.default, titleKey: 'accounts' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'groups',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.groups.default, titleKey: 'groups' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'subscriptions',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.subscriptions.default, titleKey: 'subscriptions' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'usage',
+    canActivate: [permissionGuard],
+    data: { permission: PERMISSIONS.usage.default, titleKey: 'usage' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'sign-ins',
     // 裁剪后只剩一项时 prettier 会要求折成一行；固定书写形态
     // prettier-ignore
     providers: [

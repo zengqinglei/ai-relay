@@ -55,6 +55,32 @@ export const PERMISSION_DEFINITIONS = [
     displayName: 'Work',
     permissions: [
       {
+        name: PERMISSIONS.accounts.default,
+        displayName: 'Accounts',
+        parentName: undefined,
+        children: [leaf(PERMISSIONS.accounts.manage, 'Manage', PERMISSIONS.accounts.default)],
+      },
+      {
+        name: PERMISSIONS.groups.default,
+        displayName: 'Groups',
+        parentName: undefined,
+        children: [leaf(PERMISSIONS.groups.manage, 'Manage', PERMISSIONS.groups.default)],
+      },
+      {
+        name: PERMISSIONS.subscriptions.default,
+        displayName: 'Subscriptions',
+        parentName: undefined,
+        children: [
+          leaf(PERMISSIONS.subscriptions.manage, 'Manage', PERMISSIONS.subscriptions.default),
+        ],
+      },
+      {
+        name: PERMISSIONS.usage.default,
+        displayName: 'Usage records',
+        parentName: undefined,
+        children: [],
+      },
+      {
         name: PERMISSIONS.dashboard.default,
         displayName: 'Dashboard',
         parentName: undefined,

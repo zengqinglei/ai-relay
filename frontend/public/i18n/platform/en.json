@@ -77,5 +77,34 @@
     "quick": {
       "title": "Quick links"
     }
+  },
+  "relay": {
+    "title": "Platform dashboard",
+    "usage": "Usage trends",
+    "requests": "Requests",
+    "requestInfo": "Requests in the selected period and change from the previous period",
+    "cost": "Total cost",
+    "costInfo": "Billed cost in Chinese yuan",
+    "input": "Input",
+    "output": "Output",
+    "active": "Active subscriptions",
+    "activeInfo": "Currently active API keys",
+    "expires": "Expiring within 7 days",
+    "health": "Account success rate",
+    "healthInfo": "Successful request share over the past 24 hours",
+    "failed": "Failed requests",
+    "models": "Model distribution",
+    "byKey": "Requests by API key",
+    "refresh": "Refresh",
+    "auto": "Auto-refresh",
+    "off": "Off",
+    "seconds": "{{value}} sec",
+    "identity": "Sign-in statistics",
+    "units": "Metric",
+    "tokens": "Tokens",
+    "empty": "No usage data yet",
+    "denied": "You don’t have permission to view statistics",
+    "previous": "vs. previous period",
+    "rps": "req/s"
   }
 }

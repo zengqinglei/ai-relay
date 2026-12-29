@@ -3,6 +3,10 @@ import { Router, isActive } from '@angular/router';
 import { translateObjectSignal, translateSignal } from '@jsverse/transloco';
 // prettier-ignore
 import {
+  lucideChartColumn,
+  lucideKeyRound,
+  lucideMessagesSquare,
+  lucideServer,
   lucideCog,
   lucideDatabase,
   lucideGauge,
@@ -27,6 +31,10 @@ const SIDEBAR_PREFIX = 'layout.sidebar.';
  */
 // prettier-ignore
 export const NAVIGATION_ICONS = {
+  lucideChartColumn,
+  lucideKeyRound,
+  lucideMessagesSquare,
+  lucideServer,
   lucideCog,
   lucideDatabase,
   lucideGauge,
@@ -98,7 +106,39 @@ export class NavigationService {
         },
       ],
     },
-    // 管理侧的业务菜单加在这里（工作之后、身份与访问之前）：管理员先看业务，再管人和系统。
+    {
+      label: 'layout.sidebar.groupBusiness',
+      items: [
+        {
+          label: 'layout.sidebar.accounts',
+          side: 'both',
+          icon: 'lucideServer',
+          route: '/platform/accounts',
+          permissions: [PERMISSIONS.accounts.default],
+        },
+        {
+          label: 'layout.sidebar.groups',
+          side: 'both',
+          icon: 'lucideLayers',
+          route: '/platform/groups',
+          permissions: [PERMISSIONS.groups.default],
+        },
+        {
+          label: 'layout.sidebar.subscriptions',
+          side: 'both',
+          icon: 'lucideKeyRound',
+          route: '/platform/subscriptions',
+          permissions: [PERMISSIONS.subscriptions.default],
+        },
+        {
+          label: 'layout.sidebar.usage',
+          side: 'both',
+          icon: 'lucideChartColumn',
+          route: '/platform/usage',
+          permissions: [PERMISSIONS.usage.default],
+        },
+      ],
+    },
     {
       label: 'layout.sidebar.groupIdentity',
       items: [
@@ -175,15 +215,25 @@ export class NavigationService {
       ],
     },
     {
-      // 模板在这里只放一个示例模块：下游项目把它换成自己的业务入口，
-      // 分组本身与判据留着，新入口就不必再重新想一遍该摆哪。
       label: 'layout.sidebar.groupBusiness',
       items: [
         {
-          label: 'layout.sidebar.exampleModule',
+          label: 'layout.sidebar.chat',
           side: 'tenant',
-          icon: 'lucideLayers',
-          route: '/workspace/placeholder',
+          icon: 'lucideMessagesSquare',
+          route: '/workspace/chat',
+        },
+        {
+          label: 'layout.sidebar.myKeys',
+          side: 'tenant',
+          icon: 'lucideKeyRound',
+          route: '/workspace/subscriptions',
+        },
+        {
+          label: 'layout.sidebar.myUsage',
+          side: 'tenant',
+          icon: 'lucideChartColumn',
+          route: '/workspace/usage',
         },
       ],
     },

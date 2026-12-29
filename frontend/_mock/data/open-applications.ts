@@ -1,3 +1,4 @@
+import {environment} from '../../src/environments/environment';
 import {
   OpenApplicationOutputDto,
   OpenApplicationScopeOutputDto,
@@ -17,7 +18,7 @@ export const OPEN_APPLICATIONS: MockOpenApplication[] = [
     clientId: 'airelay-web',
     displayName: 'AiRelay Web',
     homeUrl: 'https://app.example.com/',
-    showInSwitcher: true,
+    showInSwitcher: !environment.preview,
     applicationType: 'web',
     clientType: 'public',
     redirectUris: ['http://localhost:4200/auth/callback'],

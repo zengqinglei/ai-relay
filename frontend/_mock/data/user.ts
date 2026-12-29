@@ -1,5 +1,6 @@
 import { UserManagementOutputDto } from '../../src/app/features/platform/dtos/user-management.dto';
 import { UserOutputDto } from '../../src/app/shared/dtos/auth.dto';
+import { environment } from '../../src/environments/environment';
 import { ROLES } from './authorization';
 
 /** 一把已登记的通行密钥：Mock 只记浏览器交回的凭据 Id 与展示字段，不存公钥、不校验签名。 */
@@ -171,7 +172,7 @@ export const USERS: MockUser[] = [
 export const MOCK_TWO_FACTOR_CODE = '123456';
 
 /** Mock 部署视为配置了通行密钥的依赖方（RP ID 取当前页面的域名）。 */
-export const MOCK_PASSKEYS_AVAILABLE = true;
+export const MOCK_PASSKEYS_AVAILABLE = !environment.preview;
 
 /** 有独立因子（身份验证器或至少一把通行密钥）：满足组织"要求两步验证"，并持有恢复码。 */
 export function hasIndependentFactor(user: MockUser): boolean {
@@ -217,6 +218,14 @@ const DELETED_USERS_STORAGE_KEY = 'mock_deleted_users';
 
 /** 用本页 sessionStorage 里上次的用户数据替换初始数据；没有存过时保持初始数据。 */
 export function restoreMockUsers(): void {
+  if(environment.preview){
+    USERS.forEach((user,index)=>{
+      const serial=String(index+1).padStart(2,'0');
+      user.displayName='Demo '+serial;
+      if(index>1)user.username='demo'+serial;
+      user.email='demo'+serial+'@example.invalid';
+    });
+  }
   restoreInto(USERS, USERS_STORAGE_KEY);
   restoreInto(DELETED_USERS, DELETED_USERS_STORAGE_KEY);
 }

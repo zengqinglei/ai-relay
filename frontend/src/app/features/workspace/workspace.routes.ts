@@ -57,10 +57,21 @@ export const WORKSPACE_ROUTES: Routes = [
     ],
   },
   {
-    path: 'placeholder',
-    providers: [provideTranslocoScope('workspace')],
-    resolve: { translations: resolveTranslationScopes },
+    path: 'chat',
+    data: { titleKey: 'chat' },
     loadComponent: () =>
-      import('./components/placeholder/workspace-placeholder').then((m) => m.WorkspacePlaceholder),
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'subscriptions',
+    data: { titleKey: 'myKeys' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
+  },
+  {
+    path: 'usage',
+    data: { titleKey: 'myUsage' },
+    loadComponent: () =>
+      import('../../core/components/migration-page/migration-page').then((m) => m.MigrationPage),
   },
 ];

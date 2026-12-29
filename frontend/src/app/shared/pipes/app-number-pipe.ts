@@ -10,6 +10,14 @@ import { Pipe, PipeTransform } from '@angular/core';
  * - `share`：需按原精度展示的份额（持股比例等），输入是**比例**（0.2499 表示 24.99%），最多两位小数。
  */
 const SLOTS = {
+  cost: { style: 'currency', currency: 'CNY', minimumFractionDigits: 2, maximumFractionDigits: 2 },
+  charge: {
+    style: 'currency',
+    currency: 'CNY',
+    minimumFractionDigits: 4,
+    maximumFractionDigits: 6,
+  },
+  decimal: { maximumFractionDigits: 2 },
   integer: { maximumFractionDigits: 0 },
   compact: { notation: 'compact', maximumFractionDigits: 1 },
   change: { style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 0 },

@@ -14,6 +14,10 @@ export const PERMISSIONS = {
   dashboard: {
     default: 'App.Dashboard',
   },
+  accounts: { default: 'App.AccountTokens', manage: 'App.AccountTokens.Manage' },
+  groups: { default: 'App.ProviderGroups', manage: 'App.ProviderGroups.Manage' },
+  subscriptions: { default: 'App.ApiKeys', manage: 'App.ApiKeys.Manage' },
+  usage: { default: 'App.UsageRecords' },
   users: {
     default: 'App.Users',
     create: 'App.Users.Create',
@@ -62,6 +66,10 @@ export const PERMISSIONS = {
 export const PLATFORM_ENTRY_PERMISSIONS = [
   // 只持有仪表盘权限也能进平台看统计：仪表盘本身就是平台首页
   PERMISSIONS.dashboard.default,
+  PERMISSIONS.accounts.default,
+  PERMISSIONS.groups.default,
+  PERMISSIONS.subscriptions.default,
+  PERMISSIONS.usage.default,
   PERMISSIONS.users.default,
   PERMISSIONS.roles.default,
   PERMISSIONS.openApplications.default,
