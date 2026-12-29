@@ -32,7 +32,7 @@ describe('Workspace HTTP scope', () => {
       keys.metrics().subscribe();
       http.expectOne(`${prefix}/api-keys/metrics`).flush({});
       records.list({ authMethod: 'apiKey' }).subscribe();
-      const usage = http.expectOne((req) => req.url === prefix + '/usage-records');
+      const usage = http.expectOne((req) => req.url === `${prefix}/usage-records`);
       expect(usage.request.params.get('authMethod')).toBe(mine ? null : 'apiKey');
       usage.flush({ items: [], totalCount: 0 });
       records.detail('two').subscribe();

@@ -47,7 +47,7 @@ describe('ChatStreamService', () => {
     (code) => {
       const { request, error } = open();
       const content = '<strong>Check input</strong>';
-      request.flush('data: ' + JSON.stringify({ type: 'Error', code, content }) + '\n\n');
+      request.flush(`data: ${JSON.stringify({ type: 'Error', code, content })}\n\n`);
       expect(error).toHaveBeenCalledOnce();
       const failure = error.mock.calls[0]?.[0] as ChatStreamFailure;
       expect(failure).toBeInstanceOf(ChatStreamFailure);

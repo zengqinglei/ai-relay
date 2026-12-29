@@ -88,7 +88,9 @@ const upstream = createServer(async (req, res) => {
   }
   if (mode === 'invalid') {
     res.writeHead(400, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ error: { type: 'invalid_request_error', message: invalidMessage } }));
+    return res.end(
+      JSON.stringify({ error: { type: 'invalid_request_error', message: invalidMessage } }),
+    );
   }
   if (mode === 'error') {
     res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '3' });
@@ -399,22 +401,60 @@ async function authorizationCode(page, clientId) {
   check(info.ok() && (await info.json()).sub, 'user info');
 }
 const usageFields = new Set([
-  'id', 'creationTime', 'source', 'apiKeyName', 'sessionId',
-  'provider', 'providerGroupName', 'downModelId', 'upModelId', 'downRequestUrl',
-  'downRequestMethod', 'isStreaming', 'downUserAgent', 'downClientIp', 'inputTokens',
-  'outputTokens', 'cacheReadTokens', 'cacheCreationTokens', 'totalTokens', 'finalCost',
-  'status', 'durationMs', 'attemptCount', 'upStatusCode', 'downStatusCode', 'statusDescription',
+  'id',
+  'creationTime',
+  'source',
+  'apiKeyName',
+  'sessionId',
+  'provider',
+  'providerGroupName',
+  'downModelId',
+  'upModelId',
+  'downRequestUrl',
+  'downRequestMethod',
+  'isStreaming',
+  'downUserAgent',
+  'downClientIp',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheCreationTokens',
+  'totalTokens',
+  'finalCost',
+  'status',
+  'durationMs',
+  'attemptCount',
+  'upStatusCode',
+  'downStatusCode',
+  'statusDescription',
 ]);
 const detailFields = new Set([
-  'usageRecordId', 'totalTokens', 'source', 'apiKeyName', 'downRequestUrl',
-  'downRequestHeaders', 'downRequestBody', 'downResponseBody', 'attempts',
+  'usageRecordId',
+  'totalTokens',
+  'source',
+  'apiKeyName',
+  'downRequestUrl',
+  'downRequestHeaders',
+  'downRequestBody',
+  'downResponseBody',
+  'attempts',
 ]);
 const attemptFields = new Set([
-  'attemptNumber', 'provider', 'upModelId', 'upStatusCode', 'durationMs', 'status',
-  'startTime', 'endTime', 'statusDescription',
+  'attemptNumber',
+  'provider',
+  'upModelId',
+  'upStatusCode',
+  'durationMs',
+  'status',
+  'startTime',
+  'endTime',
+  'statusDescription',
 ]);
 function verifyFields(value, allowed) {
-  check(Object.keys(value).every((key) => allowed.has(key)), 'unexpected workspace field');
+  check(
+    Object.keys(value).every((key) => allowed.has(key)),
+    'unexpected workspace field',
+  );
 }
 
 async function runProfile(browser, profile) {
@@ -618,7 +658,11 @@ async function runProfile(browser, profile) {
   const accountState = async () => (await api(page, 'account-tokens/' + account.id)).status;
   const visibleToMember = (value) => {
     const body = JSON.stringify(value);
-    check(!body.includes('127.0.0.1:18087') && !Object.values(accounts).some((a) => body.includes(a.name)), 'upstream data exposed');
+    check(
+      !body.includes('127.0.0.1:18087') &&
+        !Object.values(accounts).some((a) => body.includes(a.name)),
+      'upstream data exposed',
+    );
   };
   const retry = personal.getByTestId('retry-chat');
   const alert = personal.getByTestId('chat-error');
@@ -645,11 +689,16 @@ async function runProfile(browser, profile) {
     await personal.getByTestId('chat-send').waitFor();
   }
   const afterInput = await waitSettled(6);
-  check(afterInput.filter((r) => r.upStatusCode === 400 && r.status === 'failed').length === 2, 'two rejected requests');
+  check(
+    afterInput.filter((r) => r.upStatusCode === 400 && r.status === 'failed').length === 2,
+    'two rejected requests',
+  );
   step(id + ' 503 and automatic recovery');
   await send('error');
   await expect(alert).toHaveText(
-    id === 'en' ? 'Service temporarily unavailable. Please try again later.' : '服务暂时不可用，请稍后重试',
+    id === 'en'
+      ? 'Service temporarily unavailable. Please try again later.'
+      : '服务暂时不可用，请稍后重试',
     { timeout: 20000 },
   );
   check((await accountState()) === 'rateLimited', '503 should open the circuit');
@@ -664,21 +713,41 @@ async function runProfile(browser, profile) {
   await capture(personal, id + '-chat');
   step(id + ' retry settlement');
   const final = await waitSettled(8);
-  check(final.filter((r) => r.status === 'success' && r.totalTokens === 16 && close(r.finalCost, 0.315)).length === 4, 'retry settlement');
-  check(final.filter((r) => r.status === 'failed' && !r.totalTokens && !r.finalCost).length === 4, 'failed settlement');
-  check((await api(page, usagePath)).totalCount === 0, 'other workspace cannot read member history');
+  check(
+    final.filter((r) => r.status === 'success' && r.totalTokens === 16 && close(r.finalCost, 0.315))
+      .length === 4,
+    'retry settlement',
+  );
+  check(
+    final.filter((r) => r.status === 'failed' && !r.totalTokens && !r.finalCost).length === 4,
+    'failed settlement',
+  );
+  check(
+    (await api(page, usagePath)).totalCount === 0,
+    'other workspace cannot read member history',
+  );
   step(id + ' workspace response projection');
   visibleToMember(final);
-  check((await api(personal, usagePath + '&authMethod=oAuth')).totalCount === final.length, 'workspace ignores auth filter');
+  check(
+    (await api(personal, usagePath + '&authMethod=oAuth')).totalCount === final.length,
+    'workspace ignores auth filter',
+  );
   for (const row of final) {
     verifyFields(row, usageFields);
     const detail = await api(personal, 'workspace/usage-records/' + row.id + '/detail');
     verifyFields(detail, detailFields);
     visibleToMember(detail);
-    check(detail.usageRecordId === row.id && detail.attempts.length === row.attemptCount, 'attempt count');
+    check(
+      detail.usageRecordId === row.id && detail.attempts.length === row.attemptCount,
+      'attempt count',
+    );
     for (const attempt of detail.attempts) verifyFields(attempt, attemptFields);
   }
-  check((await api(personal, usagePath + '&keyword=' + encodeURIComponent(account.name))).totalCount === 0, 'account search isolation');
+  check(
+    (await api(personal, usagePath + '&keyword=' + encodeURIComponent(account.name))).totalCount ===
+      0,
+    'account search isolation',
+  );
   await personal.goto('/workspace/usage?sessionId=' + sessionId);
   await personal.locator('app-usage tbody tr').filter({ hasText: 'relay-demo' }).first().waitFor();
   await expect(personal.getByTestId('usage-auth')).toHaveCount(0);

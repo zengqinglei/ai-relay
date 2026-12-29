@@ -17,10 +17,10 @@ import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmTextarea } from '@spartan-ng/helm/textarea';
 import { Subscription, switchMap, finalize, catchError, of } from 'rxjs';
 
+import { ChatStreamFailure } from '../../../../../../core/services/chat-stream-service';
 import { ModelPicker } from '../../../../../../shared/components/model-picker/model-picker';
 import { AccountTokenOutputDto } from '../../../../../../shared/dtos/account-token.dto';
 import { inlineImage } from '../../../../../../shared/utils/inline-image';
-import { ChatStreamFailure } from '../../../../../../core/services/chat-stream-service';
 import { AccountTokenService } from '../../../../services/account-token-service';
 
 @Component({
@@ -107,7 +107,8 @@ export class ModelTest {
           }
         },
         error: (reason: unknown) => {
-          if (reason instanceof ChatStreamFailure) this.failureDetail.set(reason.event.content ?? '');
+          if (reason instanceof ChatStreamFailure)
+            this.failureDetail.set(reason.event.content ?? '');
           this.failed.set(true);
         },
       });

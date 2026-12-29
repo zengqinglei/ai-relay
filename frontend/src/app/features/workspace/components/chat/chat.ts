@@ -413,10 +413,13 @@ export class Chat {
           if (following) this.scroll();
         },
         error: (reason: unknown) => {
-          const requestError = reason instanceof ChatStreamFailure ? reason.publicMessage : undefined;
+          const requestError =
+            reason instanceof ChatStreamFailure ? reason.publicMessage : undefined;
           this.messages.update((rows) =>
             rows.map((row) =>
-              row.id === reply ? { ...row, requestError, failedRequest: { content, attachments } } : row,
+              row.id === reply
+                ? { ...row, requestError, failedRequest: { content, attachments } }
+                : row,
             ),
           );
           this.scroll();
