@@ -30,12 +30,20 @@ jobs:
       - run: dotnet restore
       - run: dotnet build -c Release --no-restore -p:TreatWarningsAsErrors=true
       - name: Start isolated relay test services
+        id: db
         run: |
           docker run -d --name relay-postgres -p 127.0.0.1::5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-alpine
           docker run -d --name relay-redis -p 127.0.0.1::6379 redis:7-alpine
           echo "AIRELAY_TEST_POSTGRES_PORT=$(docker port relay-postgres 5432 | cut -d: -f2)" >> "$GITHUB_ENV"
           echo "AIRELAY_TEST_REDIS_PORT=$(docker port relay-redis 6379 | cut -d: -f2)" >> "$GITHUB_ENV"
+      - name: Replay relay contracts and concurrency tests
+        run: >
+          dotnet test -c Release --no-build
+          --filter "FullyQualifiedName~ProxyContracts|FullyQualifiedName~ApiKeys|FullyQualifiedName~UsageRecords|FullyQualifiedName~ProviderGroups|FullyQualifiedName~ModelRoutes|FullyQualifiedName~LockRegistration|FullyQualifiedName~EntityModelConvention|FullyQualifiedName~DbContextAccess|FullyQualifiedName~RouteConvention|FullyQualifiedName~ApiExceptionMappings|FullyQualifiedName~ServiceRegistration|FullyQualifiedName~AccessPolicyTests|FullyQualifiedName~PermissionCatalog|FullyQualifiedName~RelayManagement|FullyQualifiedName~LegacyUpgrade|FullyQualifiedName~IdentityCompatibility|FullyQualifiedName~PasswordHashing|FullyQualifiedName~OpenIddictAuthorization|FullyQualifiedName~ServiceAccessTests"
+          --logger "console;verbosity=minimal"
+          --logger "junit;LogFilePath=$GITHUB_WORKSPACE/relay-{assembly}.xml"
       - name: Locate prior EF script syntax in an isolated transaction
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         shell: bash
         run: |
           cat > tests/AiRelay.IntegrationTests/MigrationSyntaxProbe.cs <<'CS'
@@ -98,12 +106,6 @@ jobs:
             exit 1
           }
           grep -E '^ *Script probe [0-9]+ (completed|SQLSTATE)' "$RUNNER_TEMP/probe.log"
-      - name: Replay relay contracts and concurrency tests
-        run: >
-          dotnet test -c Release --no-build
-          --filter "FullyQualifiedName~ProxyContracts|FullyQualifiedName~ApiKeys|FullyQualifiedName~UsageRecords|FullyQualifiedName~ProviderGroups|FullyQualifiedName~ModelRoutes|FullyQualifiedName~LockRegistration|FullyQualifiedName~EntityModelConvention|FullyQualifiedName~DbContextAccess|FullyQualifiedName~RouteConvention|FullyQualifiedName~ApiExceptionMappings|FullyQualifiedName~ServiceRegistration|FullyQualifiedName~AccessPolicyTests|FullyQualifiedName~PermissionCatalog|FullyQualifiedName~RelayManagement|FullyQualifiedName~LegacyUpgrade|FullyQualifiedName~IdentityCompatibility|FullyQualifiedName~PasswordHashing|FullyQualifiedName~OpenIddictAuthorization|FullyQualifiedName~ServiceAccessTests"
-          --logger "console;verbosity=minimal"
-          --logger "junit;LogFilePath=$GITHUB_WORKSPACE/relay-{assembly}.xml"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
