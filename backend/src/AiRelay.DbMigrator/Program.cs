@@ -1,6 +1,5 @@
 using AiRelay.DbMigrator;
 using AiRelay.Domain.Shared.Security.Aes.Options;
-using AiRelay.Infrastructure;
 using AiRelay.Infrastructure.Shared.Security.Aes;
 using Microsoft.Extensions.Options;
 using AiRelay.DbMigrator.Runners;

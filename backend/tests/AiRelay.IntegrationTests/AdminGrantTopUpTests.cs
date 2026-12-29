@@ -132,6 +132,7 @@ public sealed class AdminGrantTopUpTests
         start.ArgumentList.Add(typeof(DatabaseMigrationRunner).Assembly.Location);
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         start.Environment["DOTNET_ENVIRONMENT"] = "Testing";
+        start.Environment["Encryption__Key"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         start.Environment["ConnectionStrings__Default"] = env.Connection;
         start.Environment["ConnectionStrings__Redis"] = "";
         // 与 API 共用密钥环：独立库的连接串由 API 加密登记，命令要解得开

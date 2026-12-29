@@ -634,8 +634,7 @@ namespace AiRelay.Infrastructure.Persistence.Migrations.Identity
                         .HasColumnType("uuid");
 
                     b.Property<string>("AccessToken")
-                        .HasMaxLength(4096)
-                        .HasColumnType("character varying(4096)");
+                        .HasColumnType("text");
 
                     b.Property<bool>("AllowOfficialClientMimic")
                         .HasColumnType("boolean");
@@ -744,8 +743,7 @@ namespace AiRelay.Infrastructure.Persistence.Migrations.Identity
                         .HasColumnType("character varying(64)");
 
                     b.Property<string>("RefreshToken")
-                        .HasMaxLength(2048)
-                        .HasColumnType("character varying(2048)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("StatsDate")
                         .HasColumnType("timestamp with time zone");

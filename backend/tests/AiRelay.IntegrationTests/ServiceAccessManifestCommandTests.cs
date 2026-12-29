@@ -282,6 +282,7 @@ public sealed class ServiceAccessManifestCommandTests(ProjectWebApplicationFacto
         start.ArgumentList.Add("--service-access");
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         start.Environment["DOTNET_ENVIRONMENT"] = environment;
+        start.Environment["Encryption__Key"] = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
         start.Environment["ConnectionStrings__Default"] = connection;
         start.Environment["ConnectionStrings__Redis"] = "";
         start.Environment["DataProtection__KeysPath"] = Path.Combine(Path.GetTempPath(), $"ProjectTests-service-access-keys-{Guid.NewGuid():N}");
